@@ -52,6 +52,13 @@ Hold It!, Sign Quest, home, and Sign Card screens. There are **70 tests**,
 all passing. In the browser, the simulated A confirms in 0.6s for +15 XP, and
 a wrong sign (B) is rejected with correct coaching.
 
+**Tested with a real webcam (Dec 15):** A, B, C, and D are all recognized
+from a live hand in Chrome. The classifier was tuned only on Fireworks'
+synthetic hand fixtures and needed no changes for real hands. One
+bundler issue showed up only in the real browser (Metro can't bundle
+MediaPipe's dynamic `import()`). Claude diagnosed it, and Fireworks applied
+the CDN-loading fix in 2 rounds.
+
 ### Workflow bugs found (and fixed in `fw-task`)
 
 | Bug | Cost | Fix |
