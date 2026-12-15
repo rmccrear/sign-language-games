@@ -2,8 +2,10 @@ import { describe, expect, test } from 'bun:test';
 import { MATCH_THRESHOLD, SIGN_LETTERS, type SignLetter } from './hand';
 import { rankLetters, scoreLetter } from './classify';
 import { makeHand, type MakeHandOptions } from './hand-fixtures';
+import { LETTER_FAMILY } from './context';
 
-const LETTERS: readonly SignLetter[] = ['A', 'B', 'C', 'D'];
+const LETTERS: readonly SignLetter[] = SIGN_LETTERS;
+const FIST_FAMILY: readonly SignLetter[] = ['A', 'S', 'T', 'E'];
 
 const TRANSFORMS: MakeHandOptions[] = [
   {},
@@ -11,6 +13,8 @@ const TRANSFORMS: MakeHandOptions[] = [
   { scale: 2 },
   { rotateDeg: 25 },
   { rotateDeg: -25 },
+  { rotateDeg: 90 },
+  { rotateDeg: -90 },
   { mirror: true },
   { translate: { x: 0.2, y: -0.1 } },
   ...[1, 2, 3, 4, 5].map((seed) => ({ jitter: 0.004, seed })),
@@ -33,10 +37,42 @@ describe('classify letters', () => {
     });
   }
 
+  test('no false positives between letters', () => {
+    const options: MakeHandOptions[] = [{}, { mirror: true }];
+    for (const pose of SIGN_LETTERS) {
+      for (const opts of options) {
+        const hand = makeHand(pose, opts);
+        for (const other of SIGN_LETTERS) {
+          if (other === pose) continue;
+          if (LETTER_FAMILY[pose] === LETTER_FAMILY[other]) continue;
+          expect(scoreLetter(hand, other).score).toBeLessThan(MATCH_THRESHOLD);
+        }
+      }
+    }
+  });
+
+  test('fist family: own letter ranks first', () => {
+    for (const pose of FIST_FAMILY) {
+      for (const opts of [{}, { mirror: true }] as MakeHandOptions[]) {
+        const hand = makeHand(pose, opts);
+        const ranked = rankLetters(hand, FIST_FAMILY);
+        expect(ranked[0]?.letter).toBe(pose);
+      }
+    }
+  });
+
   test('open and fist are rejected appropriately', () => {
     const open = makeHand('open');
     for (const letter of ['A', 'C', 'D'] as const) {
       expect(scoreLetter(open, letter).score).toBeLessThan(MATCH_THRESHOLD);
+    }
+    for (const letter of ['O', 'L', 'I', 'Y', 'F', 'G', 'T', 'S', 'E'] as const) {
+      expect(scoreLetter(open, letter).score).toBeLessThan(MATCH_THRESHOLD);
+    }
+
+    const fist = makeHand('fist');
+    for (const letter of ['O', 'L', 'I', 'Y', 'F', 'G'] as const) {
+      expect(scoreLetter(fist, letter).score).toBeLessThan(MATCH_THRESHOLD);
     }
 
     const fistRanked = rankLetters(makeHand('fist'));

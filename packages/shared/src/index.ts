@@ -8,3 +8,5 @@ export * from './progress-logic';
 export * from './classify';
 export * from './hand-fixtures';
 export * from './load-progress';
+export * from './context';
+export * from './spell';

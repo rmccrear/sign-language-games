@@ -72,6 +72,14 @@ repetition), which keeps the streak going.
 - **Grade only what's asked.** The recognizer checks only the target sign or
   the current scene's four choices, never the whole alphabet at once. This
   keeps it fast and forgiving.
+- **Grade in context.** A webcam reliably tells handshape *families* apart
+  (fist, flat, round …), but not the small differences inside one (A / S / T
+  / E). When the game knows which letter should come next, a hand in the
+  right family counts as **close**: it is accepted and coached ("Close! That
+  looked like A. Tuck your thumb between …"). Only **exact** signs build
+  mastery. Readers of fingerspelling use context the same way. While a word
+  is being spelled, the candidate words narrow what is expected next, like
+  autocomplete.
 - **Grading stays on the device.** Webcam frames never leave the browser.
   MediaPipe Hand Landmarker plus explainable rule-based classifiers, with
   k-NN on landmarks as a later upgrade.

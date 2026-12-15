@@ -187,3 +187,108 @@ version changes, security and secrets, and final review.
   double-quoted task string. Fireworks still produced the right code from
   the surrounding text, but task specs should be passed with single quotes
   or a heredoc.
+## Gameplay session (Dec 15)
+
+Gameplay and UX work on its own branch. Claude wrote the specs and checks, and
+Fireworks wrote the code.
+
+| Task | Model | Rounds | Result |
+| --- | --- | --- | --- |
+| Sign Quest choices as "Sign A" prompts (handshape picture, "Sign A to…", live "Hold it…" bar, quiet tap fallback) | deepseek-ultrafast | 1 (5.3s) | ✅ verified in the browser with simulated B and with tap |
+
+- **Why:** player feedback. The old A/B/C/D badges on clickable cards looked
+  like a multiple-choice quiz to click, not a sign to make.
+- **The check asserted the design positively:** the image is used, the
+  "Sign {id}" label and the "or tap to choose" link exist, the old badge
+  styles are gone, `choose(id)` appears exactly once (only the fallback
+  link), and there is no `as any`. Fireworks met every point on the first try.
+| Per-letter learning phase: `signPhase()` + tests, Sign Quest hides the picture once a letter is practiced ("from memory", with a peek link) | deepseek-ultrafast | 2 | ✅ fixed its own Pressable style type error in round 2; verified with B at 'practiced' |
+| Sign Quest camera as a feedback mirror: bigger view, green/red highlight, live status overlay, placement tip, camera above the choices on narrow screens | deepseek-ultrafast | 3 (marked FAIL) | ✅ **false fail**: the code was right, but my check required the literal `{cameraPanel}` and Fireworks wrote `{narrow ? cameraPanel : null}` |
+
+- **Lesson (checks):** grep checks should assert *what* must exist, not the
+  exact *spelling* of the JSX. The empty check output gave Fireworks nothing
+  to fix, so it spent 3 rounds re-sending correct code. → Make each grep print
+  what is missing (`grep -q X || { echo "missing X"; false; }`), so a
+  failure gives feedback it can act on.
+- **The contract-first split worked again:** Claude wrote `SignPhase`,
+  `PHASE_2_MASTERY` and `SignPhaseOf` into `progress.ts`, and Fireworks
+  implemented them against that contract without inventing an API.
+
+
+### Letter pack 2 (O L I Y F G)
+
+| Task | Model | Rounds | Result |
+| --- | --- | --- | --- |
+| Fixtures for 6 new handshapes (plus optional thumb depth for O/F) and fixture tests | deepseek-ultrafast | 3 (marked FAIL) | ✅ **false fail again**: the poses and tests were right; my check also ran a classifier test that could only pass after the *next* task |
+| Lessons for 6 letters + `normalizeProgress` (old A–D saves gain the new letters) + tests | deepseek-ultrafast | 1 (15s) | ✅ accurate ASL tips |
+| `isPackUnlocked` / `unlockedLetters` + tests | deepseek-ultrafast | 1 (10s) | ✅ reused `signPhase` as required |
+| Classifier rules for 6 letters, exhaustive `switch`, rotation ±90° for sideways G, "no false positives between any two letters" test | deepseek-ultrafast | 4 | ✅ but rounds 1–3 were **cut off at 40k output tokens** (no JSON). Same pattern as the first classifier: heavy geometry burns the budget on reasoning |
+| Web plumbing: images + `fitSign`, sim keys, load saves through `normalizeProgress` | deepseek-ultrafast | 1 (14s) | ✅ (my check's second `cd` was broken, which hid a real story type error; caught by running tsc myself) |
+| Home deck grouped by pack with lock and unlock, Hold It! "next" within unlocked letters, `fitSign` everywhere, story type fix | deepseek → glm-5p3 | 2 | ✅ round 1 replaced the story's start scene with an invented `INTRO_SCENE_ID_PLACEHOLDER`; round 2 put it back |
+
+- **Sign images:** the prototype's old crops were rough (L included its
+  label and the hand was cut off). Claude cropped the 6 new letters from the
+  author's chart with rough boxes, then a stdlib-only pixel pass
+  (`scripts/crop-signs.py`, which keeps the largest connected drawing). No
+  vision call was needed when the boxes are easy to eyeball. Code makes the
+  crop exact, as in session 3.
+- **Classifier and real hands:** to stop G/L/O from matching A/D, Fireworks
+  tightened A ("thumb not out") and D (thumb-to-middle window 0.5 → 0.4).
+  This is fine on synthetic hands, but **A and D need a real-webcam re-check**,
+  like the six new letters.
+- **Check-writing lessons (my side):** 3 of 7 problems this session were in
+  *my* checks, not Fireworks' code. Checks should print what's missing, use
+  one `cd` per subshell, and never include tests that belong to a later task.
+
+### Mobile pass
+
+| Task | Model | Rounds | Result |
+| --- | --- | --- | --- |
+| Home + Sign Card: `Link asChild` + Pressable (web `Link` renders inline, which broke tile layout), 4 tiles per row | deepseek-ultrafast | 1 (9s) | ⚠️ passed tsc, but the home screen **crashed at runtime**: expo-router rejects style arrays on an `asChild` child |
+| ↳ fix with the browser error pasted in, check greps for arrays under `asChild` | deepseek-ultrafast | 1 | ✅ `StyleSheet.flatten` |
+| Hold It! compact on phones; Sign Quest camera **pinned to the top** on phones so the hand stays visible while scrolling choices | deepseek → glm-5p3 | 2 | ⚠️ passed, but GLM wrote a literal `n` after a JSX `>` (its escaped-newline typo, now 3 times) → "Unexpected text node" warning. Fixed by hand. |
+
+- **Browser QA found both runtime bugs**: the `asChild` style-array crash and
+  GLM's stray `n`. Types can't see either one. → For screen tasks, checks
+  should also grep `'>n +<'`, and every screen change needs a browser look at
+  phone width.
+
+### Context grading + Phase 3 spelling + letter pack 3 (T S E)
+
+The user's idea: humans read fingerspelling in context, so grade the
+**expected** letter instead of telling every look-alike apart. Claude wrote
+the contracts (`context.ts`: families, tiers; `spell.ts`: the spelling state
+machine; `StoryChoice.word`; `exact` on progress events). Fireworks
+implemented 11 tasks:
+
+| Task | Model | Rounds | Result |
+| --- | --- | --- | --- |
+| T/S/E fixtures | glm-5p3 | 1 (212s) | ✅ |
+| Spelling state machine + 11 tests | deepseek-ultrafast | 1 (7.5s) | ✅ |
+| Story words (FOOD/LOST/CAB/BYE …) + validation | deepseek-ultrafast | 1 (28s) | ✅ |
+| Close-sign XP, word XP, T/S/E lessons | glm-5p3 | 1 (78s) | ✅ |
+| T/S/E classifier rules | deepseek-ultrafast | 3 | ✅ rounds 1–2 **cut off at 40k tokens** (the geometry pattern, 3rd time) |
+| Context grading + tests | deepseek → **kimi-k3p1-pro-ultrafast** | 2 | ✅ a 3rd model appeared on `auto` and fixed a test-typing error in 10s |
+| `SpellWord` tile component | deepseek-ultrafast | 1 (5.8s) | ✅ |
+| Hook: context grades, `currentGrade`, grade passed to `onConfirm` | deepseek-ultrafast | 1 (13s) | ✅ |
+| Hold It! exact/close feedback | deepseek-ultrafast | 1 (11s) | ✅ |
+| Sign Quest spelling mode | glm-5p3 | 1 (134s) | ⚠️ "passed" with a stray `n` as a fake **JSX attribute** (`<SpellWord n word=…>`), its 4th stray-`n` |
+| Double letters + simulator parity (found in browser QA) | glm-5p3 | 1 (98s) | ✅ |
+
+- **Browser QA found a real design bug that tests couldn't:** FOOD could not
+  be spelled. (1) The keyboard simulator stopped sending frames on key-up,
+  so the hold never reset. (2) With a real camera, signers don't drop the
+  hand between double letters, so O-O never re-triggered. The fix is
+  hold-longer-to-repeat (`repeatHoldMs`) plus a "Double letter — keep
+  holding O" prompt.
+- **Verified in the browser:** an A hand on a T target gives "Close! That
+  looked like A" with a coaching tip and +5 XP; B on T is ignored; T is
+  "Perfect". In Sign Quest, L-O-**A**-T spells LOST (the S tile turns yellow,
+  coached) and moves to the next scene; FOOD works both ways (drop between
+  O's, or hold O longer).
+- **Check-writing trap (mine):** `cmd | grep -q X` under `set -o pipefail`
+  can report failure when X *is* found, because grep exits early and the
+  upstream gets SIGPIPE. My "tsc reported story errors" test was inverted
+  that way, so the stray-`n` type error "passed". → Capture output in a
+  variable (`out=$(tsc); test -z "$out"`), never pipe to `grep -q` when
+  checking for presence.

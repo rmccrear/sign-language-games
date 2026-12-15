@@ -1,8 +1,22 @@
 import { Link } from 'expo-router';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LESSONS, type Mastery } from '@sign-language-games/shared';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import {
+  LETTER_PACKS,
+  isPackUnlocked,
+  lessonsInPack,
+  signPhase,
+  type Mastery,
+} from '@sign-language-games/shared';
 import { useProgress } from '../src/progress/ProgressProvider';
-import { SIGN_ASPECT, SIGN_IMAGES } from '../src/lib/signImages';
+import { SIGN_IMAGES, fitSign } from '../src/lib/signImages';
 
 const MASTERY_BADGE: Record<Mastery, { label: string; color: string }> = {
   new: { label: 'new', color: '#B0A99F' },
@@ -11,17 +25,20 @@ const MASTERY_BADGE: Record<Mastery, { label: string; color: string }> = {
   fluent: { label: 'fluent', color: '#2EC4B6' },
 };
 
-const TILE_IMAGE_HEIGHT = 64;
-
 export default function Home() {
   const { progress, level } = useProgress();
+  const { width } = useWindowDimensions();
+  const contentWidth = Math.min(width - 48, 480);
+  const tileWidth = Math.floor((contentWidth - 3 * 10) / 4);
   const levelSpan = level.intoLevel + level.forNext;
   const levelPct = levelSpan > 0 ? Math.round((level.intoLevel / levelSpan) * 100) : 0;
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
       <Text style={styles.emoji}>👋 ✋ 🤟</Text>
-      <Text style={styles.title}>Sign Language Games</Text>
+      <Text style={[styles.title, { fontSize: width < 480 ? 28 : 32 }]}>
+        Sign Language Games
+      </Text>
       <Text style={styles.tagline}>Your hands are the controller</Text>
 
       {/* Stats bar */}
@@ -48,56 +65,122 @@ export default function Home() {
       {/* Sign Deck */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>🗂️ Sign Deck</Text>
-        <View style={styles.row}>
-          {LESSONS.map((lesson) => {
-            const record = progress.deck[lesson.letter];
-            const badge = MASTERY_BADGE[record.mastery];
-            const tileImageHeight = TILE_IMAGE_HEIGHT;
-            const tileImageWidth = tileImageHeight * SIGN_ASPECT[lesson.letter];
-            return (
-              <Link key={lesson.letter} href={`/learn/${lesson.letter}`} style={styles.tile}>
-                <Image
-                  source={SIGN_IMAGES[lesson.letter]}
-                  style={{ height: tileImageHeight, width: tileImageWidth }}
-                  resizeMode="contain"
-                  accessibilityLabel={`${lesson.letter} handshape ${lesson.emoji}`}
-                />
-                <Text style={styles.tileLetter}>{lesson.letter}</Text>
-                <View style={[styles.badge, { backgroundColor: badge.color }]}>
-                  <Text style={styles.badgeText}>{badge.label}</Text>
+        {LETTER_PACKS.map((packLetters, i) => {
+          const lessons = lessonsInPack(i);
+          const unlocked = isPackUnlocked(progress, i);
+          const fromMemory = packLetters.filter(
+            (letter) => signPhase(progress.deck[letter]) === 2,
+          ).length;
+          const prevPack = i > 0 ? LETTER_PACKS[i - 1] : undefined;
+          const isNewPack =
+            unlocked &&
+            i > 0 &&
+            packLetters.every((letter) => progress.deck[letter].hits <= 0);
+
+          return (
+            <View key={i} style={styles.pack}>
+              <View style={styles.packHeader}>
+                <View style={styles.packTitleRow}>
+                  <Text style={styles.packTitle}>Pack {i + 1}</Text>
+                  {isNewPack ? (
+                    <View style={styles.newPill}>
+                      <Text style={styles.newPillText}>🎉 New!</Text>
+                    </View>
+                  ) : null}
                 </View>
-              </Link>
-            );
-          })}
-        </View>
+                <Text style={styles.packProgress}>
+                  {fromMemory}/{packLetters.length} from memory
+                </Text>
+              </View>
+
+              <View style={styles.row}>
+                {lessons.map((lesson) => {
+                  const record = progress.deck[lesson.letter];
+                  const badge = MASTERY_BADGE[record.mastery];
+                  const imageSize = fitSign(lesson.letter, tileWidth - 14, 52);
+                  if (!unlocked) {
+                    return (
+                      <View
+                        key={lesson.letter}
+                        style={[styles.tile, styles.tileLocked, { width: tileWidth }]}
+                      >
+                        <Image
+                          source={SIGN_IMAGES[lesson.letter]}
+                          style={imageSize}
+                          resizeMode="contain"
+                          accessibilityLabel={`${lesson.letter} handshape ${lesson.emoji}`}
+                        />
+                        <Text style={styles.tileLetter}>{lesson.letter}</Text>
+                        <View style={[styles.badge, styles.lockedBadge]}>
+                          <Text style={styles.badgeText}>🔒</Text>
+                        </View>
+                      </View>
+                    );
+                  }
+                  return (
+                    <Link key={lesson.letter} href={`/learn/${lesson.letter}`} asChild>
+                      <Pressable
+                        style={StyleSheet.flatten([styles.tile, { width: tileWidth }])}
+                        accessibilityRole="link"
+                      >
+                        <Image
+                          source={SIGN_IMAGES[lesson.letter]}
+                          style={imageSize}
+                          resizeMode="contain"
+                          accessibilityLabel={`${lesson.letter} handshape ${lesson.emoji}`}
+                        />
+                        <Text style={styles.tileLetter}>{lesson.letter}</Text>
+                        <View style={[styles.badge, { backgroundColor: badge.color }]}>
+                          <Text style={styles.badgeText}>{badge.label}</Text>
+                        </View>
+                      </Pressable>
+                    </Link>
+                  );
+                })}
+              </View>
+
+              {!unlocked && prevPack ? (
+                <Text style={styles.lockCaption}>
+                  Unlocks when you can sign {prevPack.join(', ')} from memory.
+                </Text>
+              ) : null}
+            </View>
+          );
+        })}
       </View>
 
       {/* Game modes */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>🎮 Choose a game</Text>
-        <Link href="/learn/A" style={[styles.card, styles.modeCard]}>
-          <Text style={styles.modeEmoji}>📘</Text>
-          <View style={styles.modeText}>
-            <Text style={styles.modeTitle}>Sign Cards</Text>
-            <Text style={styles.modeDesc}>Watch &amp; learn each handshape</Text>
-          </View>
-          <Text style={styles.modeArrow}>→</Text>
+        <Link href="/learn/A" asChild>
+          <Pressable style={StyleSheet.flatten([styles.card, styles.modeCard])} accessibilityRole="link">
+            <Text style={styles.modeEmoji}>📘</Text>
+            <View style={styles.modeText}>
+              <Text style={styles.modeTitle}>Sign Cards</Text>
+              <Text style={styles.modeDesc}>Watch &amp; learn each handshape</Text>
+            </View>
+            <Text style={styles.modeArrow}>→</Text>
+          </Pressable>
         </Link>
-        <Link href="/practice/A" style={[styles.card, styles.modeCard]}>
-          <Text style={styles.modeEmoji}>🎯</Text>
-          <View style={styles.modeText}>
-            <Text style={styles.modeTitle}>Hold It!</Text>
-            <Text style={styles.modeDesc}>Sign on webcam to score</Text>
-          </View>
-          <Text style={styles.modeArrow}>→</Text>
+        <Link href="/practice/A" asChild>
+          <Pressable style={StyleSheet.flatten([styles.card, styles.modeCard])} accessibilityRole="link">
+            <Text style={styles.modeEmoji}>🎯</Text>
+            <View style={styles.modeText}>
+              <Text style={styles.modeTitle}>Hold It!</Text>
+              <Text style={styles.modeDesc}>Sign on webcam to score</Text>
+            </View>
+            <Text style={styles.modeArrow}>→</Text>
+          </Pressable>
         </Link>
-        <Link href="/story" style={[styles.card, styles.modeCard]}>
-          <Text style={styles.modeEmoji}>🗺️</Text>
-          <View style={styles.modeText}>
-            <Text style={styles.modeTitle}>Sign Quest</Text>
-            <Text style={styles.modeDesc}>Sign to choose your path</Text>
-          </View>
-          <Text style={styles.modeArrow}>→</Text>
+        <Link href="/story" asChild>
+          <Pressable style={StyleSheet.flatten([styles.card, styles.modeCard])} accessibilityRole="link">
+            <Text style={styles.modeEmoji}>🗺️</Text>
+            <View style={styles.modeText}>
+              <Text style={styles.modeTitle}>Sign Quest</Text>
+              <Text style={styles.modeDesc}>Sign to choose your path</Text>
+            </View>
+            <Text style={styles.modeArrow}>→</Text>
+          </Pressable>
         </Link>
       </View>
 
@@ -115,7 +198,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   emoji: { fontSize: 40, marginBottom: 4 },
-  title: { fontSize: 32, fontWeight: '900', color: '#2B2D42', textAlign: 'center' },
+  title: { fontWeight: '900', color: '#2B2D42', textAlign: 'center' },
   tagline: {
     fontSize: 16,
     fontWeight: '700',
@@ -161,29 +244,55 @@ const styles = StyleSheet.create({
   section: { width: '100%', maxWidth: 480, marginTop: 20 },
   sectionTitle: { fontSize: 18, fontWeight: '900', color: '#2B2D42', marginBottom: 10 },
 
+  /* Sign Deck packs */
+  pack: { marginBottom: 18 },
+  packHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  packTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  packTitle: { fontSize: 16, fontWeight: '900', color: '#2B2D42' },
+  packProgress: { fontSize: 13, fontWeight: '800', color: '#7A6A55' },
+  newPill: {
+    backgroundColor: '#DFF5F2',
+    borderRadius: 999,
+    paddingVertical: 3,
+    paddingHorizontal: 10,
+  },
+  newPillText: { fontSize: 12, fontWeight: '900', color: '#2EC4B6' },
+  lockCaption: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#7A6A55',
+    marginTop: 8,
+  },
+
   /* Sign Deck tiles */
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
-    paddingVertical: 14,
-    paddingHorizontal: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
     alignItems: 'center',
-    width: 100,
     shadowColor: '#000',
     shadowOpacity: 0.1,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
   },
-  tileLetter: { fontSize: 24, fontWeight: '900', color: '#2B2D42', marginTop: 6 },
+  tileLocked: { opacity: 0.45 },
+  tileLetter: { fontSize: 20, fontWeight: '900', color: '#2B2D42', marginTop: 6 },
   badge: {
     marginTop: 8,
     borderRadius: 10,
     paddingVertical: 3,
-    paddingHorizontal: 10,
+    paddingHorizontal: 6,
   },
-  badgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
+  lockedBadge: { backgroundColor: '#B0A99F' },
+  badgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800' },
 
   /* Mode cards */
   card: {

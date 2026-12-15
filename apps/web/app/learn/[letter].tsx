@@ -1,10 +1,18 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { LESSONS, getLesson } from '@sign-language-games/shared';
 import { useProgress } from '../../src/progress/ProgressProvider';
 import XpToast from '../../src/progress/XpToast';
-import { SIGN_ASPECT, SIGN_IMAGES } from '../../src/lib/signImages';
+import { SIGN_IMAGES, fitSign } from '../../src/lib/signImages';
 
 const HERO_IMAGE_HEIGHT = 220;
 
@@ -13,6 +21,8 @@ export default function LearnLetter() {
   const upper = (letter ?? '').toUpperCase();
   const lesson = getLesson(upper);
   const { dispatch } = useProgress();
+  const { width } = useWindowDimensions();
+  const narrow = width < 480;
   const viewedRef = useRef<string | null>(null);
   const [toast, setToast] = useState<{ amount: number; visible: boolean }>({
     amount: 0,
@@ -46,8 +56,10 @@ export default function LearnLetter() {
           </Text>
           <View style={styles.row}>
             {LESSONS.map((l) => (
-              <Link key={l.letter} href={`/learn/${l.letter}`} style={styles.miniLink}>
-                <Text style={styles.miniLinkText}>{l.letter}</Text>
+              <Link key={l.letter} href={`/learn/${l.letter}`} asChild>
+                <Pressable style={styles.miniLink} accessibilityRole="link">
+                  <Text style={styles.miniLinkText}>{l.letter}</Text>
+                </Pressable>
               </Link>
             ))}
           </View>
@@ -60,8 +72,9 @@ export default function LearnLetter() {
   const prev = idx > 0 ? LESSONS[idx - 1] : null;
   const next = idx >= 0 && idx < LESSONS.length - 1 ? LESSONS[idx + 1] : null;
 
-  const heroImageHeight = HERO_IMAGE_HEIGHT;
-  const heroImageWidth = heroImageHeight * SIGN_ASPECT[lesson.letter];
+  const heroImageSize = narrow
+    ? fitSign(lesson.letter, width - 150, HERO_IMAGE_HEIGHT)
+    : fitSign(lesson.letter, 220, HERO_IMAGE_HEIGHT);
 
   return (
     <View style={styles.container}>
@@ -71,7 +84,7 @@ export default function LearnLetter() {
           <View style={styles.hero}>
             <Image
               source={SIGN_IMAGES[lesson.letter]}
-              style={{ height: heroImageHeight, width: heroImageWidth }}
+              style={heroImageSize}
               resizeMode="contain"
               accessibilityLabel={`${lesson.letter} handshape ${lesson.emoji}`}
             />
@@ -93,8 +106,10 @@ export default function LearnLetter() {
 
         <View style={styles.navRow}>
           {prev ? (
-            <Link href={`/learn/${prev.letter}`} style={styles.navButton}>
-              <Text style={styles.navButtonText}>← {prev.letter}</Text>
+            <Link href={`/learn/${prev.letter}`} asChild>
+              <Pressable style={styles.navButton} accessibilityRole="link">
+                <Text style={styles.navButtonText}>← {prev.letter}</Text>
+              </Pressable>
             </Link>
           ) : (
             <View style={[styles.navButton, styles.navDisabled]}>
@@ -102,8 +117,10 @@ export default function LearnLetter() {
             </View>
           )}
           {next ? (
-            <Link href={`/learn/${next.letter}`} style={styles.navButton}>
-              <Text style={styles.navButtonText}>{next.letter} →</Text>
+            <Link href={`/learn/${next.letter}`} asChild>
+              <Pressable style={styles.navButton} accessibilityRole="link">
+                <Text style={styles.navButtonText}>{next.letter} →</Text>
+              </Pressable>
             </Link>
           ) : (
             <View style={[styles.navButton, styles.navDisabled]}>
@@ -112,8 +129,10 @@ export default function LearnLetter() {
           )}
         </View>
 
-        <Link href={`/practice/${lesson.letter}`} style={styles.button}>
-          <Text style={styles.buttonText}>Practice it on webcam →</Text>
+        <Link href={`/practice/${lesson.letter}`} asChild>
+          <Pressable style={styles.button} accessibilityRole="link">
+            <Text style={styles.buttonText}>Practice it on webcam →</Text>
+          </Pressable>
         </Link>
       </ScrollView>
     </View>
@@ -196,11 +215,12 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     paddingVertical: 12,
     alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 2,
     borderColor: '#FFE8A3',
   },
   navDisabled: { opacity: 0.5 },
-  navButtonText: { fontSize: 17, fontWeight: '900', color: '#2B2D42' },
+  navButtonText: { fontSize: 17, fontWeight: '900', color: '#2B2D42', textAlign: 'center' },
   navDisabledText: { color: '#B0A99F' },
 
   button: {

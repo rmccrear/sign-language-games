@@ -1,47 +1,70 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { getLesson, LESSONS, type SignLetter } from '@sign-language-games/shared';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import {
+  getLesson,
+  LESSONS,
+  unlockedLetters,
+  type ContextGrade,
+  type SignLetter,
+} from '@sign-language-games/shared';
 import { DebugOverlay } from '../../src/hand/DebugOverlay';
 import { HandCamera } from '../../src/hand/HandCamera';
 import { useSignInput } from '../../src/hand/useSignInput';
 import { useProgress } from '../../src/progress/ProgressProvider';
 import XpToast from '../../src/progress/XpToast';
-import { SIGN_ASPECT, SIGN_IMAGES } from '../../src/lib/signImages';
-
-const TARGET_IMAGE_HEIGHT = 110;
+import { SIGN_IMAGES, fitSign } from '../../src/lib/signImages';
 
 export default function HoldItPractice() {
+  const { width } = useWindowDimensions();
+  const narrow = width < 600;
+
   const { letter, debug } = useLocalSearchParams<{ letter?: string; debug?: string }>();
   const showDebug = debug === '1';
   const upper = (letter ?? 'A').toUpperCase();
   const lesson = getLesson(upper) ?? getLesson('A') ?? LESSONS[0]!;
 
-  const { dispatch } = useProgress();
+  const { dispatch, progress } = useProgress();
 
   const [xp, setXp] = useState(0);
   const [toastKey, setToastKey] = useState(0);
   const [showSuccess, setShowSuccess] = useState(false);
   const [lastHoldMs, setLastHoldMs] = useState(0);
   const [lastTotalMs, setLastTotalMs] = useState(0);
+  const [lastExact, setLastExact] = useState(true);
+  const [lastLookalike, setLastLookalike] = useState<SignLetter | null>(null);
+  const [lastHint, setLastHint] = useState<string | null>(null);
   const [streak, setStreak] = useState(0);
   const [bestTotalMs, setBestTotalMs] = useState<number | null>(null);
 
   const handleConfirm = useCallback(
-    (confirmed: SignLetter, holdMs: number, totalMs?: number) => {
+    (confirmed: SignLetter, holdMs: number, totalMs?: number, grade?: ContextGrade) => {
       const total = totalMs ?? holdMs;
+      const exact = grade?.tier !== 'close';
       const { xpGained } = dispatch({
         type: 'sign-confirmed',
         letter: confirmed,
         ms: total,
         source: 'practice',
+        exact,
       });
       setXp(xpGained);
       setToastKey((k) => k + 1);
       setLastHoldMs(holdMs);
       setLastTotalMs(total);
+      setLastExact(exact);
+      setLastLookalike(grade?.lookalike ?? null);
+      setLastHint(grade?.hints[1] ?? grade?.hints[0] ?? null);
       setShowSuccess(true);
-      setStreak((s) => s + 1);
+      setStreak((s) => (exact ? s + 1 : s));
       setBestTotalMs((b) => (b === null || total < b ? total : b));
     },
     [dispatch],
@@ -65,6 +88,9 @@ export default function HoldItPractice() {
     setXp(0);
     setLastHoldMs(0);
     setLastTotalMs(0);
+    setLastExact(true);
+    setLastLookalike(null);
+    setLastHint(null);
     if (didInitialResetRef.current) {
       // Auto-continue: the hand that just confirmed may still be held, so wait
       // for it to be dropped before grading the new letter.
@@ -80,113 +106,167 @@ export default function HoldItPractice() {
     setXp(0);
     setLastHoldMs(0);
     setLastTotalMs(0);
+    setLastExact(true);
+    setLastLookalike(null);
+    setLastHint(null);
     // The confirming hand is still up: require a release before retrying.
     resetRef.current({ requireRelease: true });
   }, []);
 
   const handleNext = useCallback(() => {
-    const index = LESSONS.findIndex((l) => l.letter === lesson.letter);
-    const nextLesson = LESSONS[(index + 1) % LESSONS.length];
+    const unlocked = unlockedLetters(progress);
+    const index = unlocked.indexOf(lesson.letter);
+    const nextLetter =
+      index >= 0 ? unlocked[(index + 1) % unlocked.length] : unlocked[0];
     setShowSuccess(false);
-    router.replace(`/practice/${nextLesson ? nextLesson.letter : lesson.letter}`);
-  }, [lesson.letter]);
+    router.replace(`/practice/${nextLetter ?? lesson.letter}`);
+  }, [lesson.letter, progress]);
 
   const matched = Boolean(input.current.letter);
   const score = input.current.score;
   const hints = input.current.hints ?? [];
-  const progress = Math.max(0, Math.min(1, input.hold.progress));
-  const pct = Math.round(progress * 100);
+  const holdProgress = Math.max(0, Math.min(1, input.hold.progress));
+  const pct = Math.round(holdProgress * 100);
 
   const highlight = matched ? 'good' : score > 0 ? 'bad' : 'none';
   const barColor = matched ? '#2EC4B6' : score > 0 ? '#FF6B6B' : '#FFD166';
 
   let status = 'Show your hand';
-  if (matched || progress > 0) {
-    status = 'Hold it…';
+  if (matched || holdProgress > 0) {
+    status =
+      input.currentGrade?.tier === 'close' && holdProgress > 0
+        ? 'Close… hold it'
+        : 'Hold it…';
   } else if (score > 0) {
     status = hints.length > 0 ? `Almost! ${hints[0]}` : 'Almost!';
   }
 
-  const targetImageHeight = TARGET_IMAGE_HEIGHT;
-  const targetImageWidth = targetImageHeight * SIGN_ASPECT[lesson.letter];
+  const targetImageSize = narrow
+    ? fitSign(lesson.letter, 90, 80)
+    : fitSign(lesson.letter, 150, 110);
+
+  const targetCard = (
+    <View style={[styles.targetCard, narrow && styles.targetCardNarrow]}>
+      <View style={[styles.letterBadge, narrow && styles.letterBadgeNarrow]}>
+        <Text style={[styles.letterText, narrow && styles.letterTextNarrow]}>
+          {lesson.letter}
+        </Text>
+      </View>
+      <View style={styles.targetInfo}>
+        <Image
+          source={SIGN_IMAGES[lesson.letter]}
+          style={targetImageSize}
+          resizeMode="contain"
+          accessibilityLabel={`${lesson.letter} handshape ${lesson.emoji}`}
+        />
+        <Text style={[styles.tipText, narrow && styles.tipTextNarrow]}>{lesson.tip}</Text>
+      </View>
+    </View>
+  );
+
+  const statsRow = (
+    <View style={styles.statsRow}>
+      <View style={[styles.statPill, { backgroundColor: '#FFF1C9' }]}>
+        <Text style={styles.statLabel}>Streak</Text>
+        <Text style={styles.statValue}>🔥 {streak}</Text>
+      </View>
+      <View style={[styles.statPill, { backgroundColor: '#D9F5F0' }]}>
+        <Text style={styles.statLabel}>Best time</Text>
+        <Text style={styles.statValue}>
+          {bestTotalMs === null ? '—' : `${(bestTotalMs / 1000).toFixed(1)}s`}
+        </Text>
+      </View>
+    </View>
+  );
+
+  const cameraCard = (
+    <View style={styles.cameraCard}>
+      <HandCamera onHand={input.onHand} highlight={highlight} debug={showDebug}>
+        <View style={styles.overlay}>
+          <View style={styles.holdTrack}>
+            <View
+              style={[
+                styles.holdFill,
+                { width: `${pct}%` as `${number}%`, backgroundColor: barColor },
+              ]}
+            />
+          </View>
+          <Text style={styles.statusText}>{status}</Text>
+        </View>
+      </HandCamera>
+    </View>
+  );
+
+  const debugOverlay = showDebug ? (
+    <DebugOverlay
+      scores={input.scores}
+      hold={input.hold}
+      waitingForRelease={input.waitingForRelease}
+    />
+  ) : null;
+
+  const hintsCard =
+    !matched && hints.length > 0 ? (
+      <View style={styles.hintsCard}>
+        <Text style={styles.hintsTitle}>Hints</Text>
+        {hints.map((hint, i) => (
+          <Text key={`${i}-${hint}`} style={styles.hintItem}>
+            • {hint}
+          </Text>
+        ))}
+      </View>
+    ) : null;
+
+  const keyboardHint = (
+    <Text style={styles.keyboardHint}>
+      {`No camera? Hold the letter's key (like ${lesson.letter}) to simulate a sign.`}
+    </Text>
+  );
+
+  const successTitle = lastExact
+    ? `✅ Perfect ${lesson.letter}! held ${(lastHoldMs / 1000).toFixed(1)}s`
+    : lastLookalike !== null && lastLookalike !== lesson.letter
+      ? `👍 Close! That looked like ${lastLookalike}`
+      : '👍 Close!';
 
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.targetCard}>
-          <View style={styles.letterBadge}>
-            <Text style={styles.letterText}>{lesson.letter}</Text>
-          </View>
-          <View style={styles.targetInfo}>
-            <Image
-              source={SIGN_IMAGES[lesson.letter]}
-              style={{ height: targetImageHeight, width: targetImageWidth }}
-              resizeMode="contain"
-              accessibilityLabel={`${lesson.letter} handshape ${lesson.emoji}`}
-            />
-            <Text style={styles.tipText}>{lesson.tip}</Text>
-          </View>
-        </View>
-
-        <View style={styles.statsRow}>
-          <View style={[styles.statPill, { backgroundColor: '#FFF1C9' }]}>
-            <Text style={styles.statLabel}>Streak</Text>
-            <Text style={styles.statValue}>🔥 {streak}</Text>
-          </View>
-          <View style={[styles.statPill, { backgroundColor: '#D9F5F0' }]}>
-            <Text style={styles.statLabel}>Best time</Text>
-            <Text style={styles.statValue}>
-              {bestTotalMs === null ? '—' : `${(bestTotalMs / 1000).toFixed(1)}s`}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.cameraCard}>
-          <HandCamera onHand={input.onHand} highlight={highlight} debug={showDebug}>
-            <View style={styles.overlay}>
-              <View style={styles.holdTrack}>
-                <View
-                  style={[
-                    styles.holdFill,
-                    { width: `${pct}%` as `${number}%`, backgroundColor: barColor },
-                  ]}
-                />
-              </View>
-              <Text style={styles.statusText}>{status}</Text>
-            </View>
-          </HandCamera>
-        </View>
-
-        {showDebug ? (
-          <DebugOverlay
-            scores={input.scores}
-            hold={input.hold}
-            waitingForRelease={input.waitingForRelease}
-          />
-        ) : null}
-
-        {!matched && hints.length > 0 ? (
-          <View style={styles.hintsCard}>
-            <Text style={styles.hintsTitle}>Hints</Text>
-            {hints.map((hint, i) => (
-              <Text key={`${i}-${hint}`} style={styles.hintItem}>
-                • {hint}
-              </Text>
-            ))}
-          </View>
-        ) : null}
-
-        <Text style={styles.keyboardHint}>
-          No camera? Hold the A/B/C/D key to simulate a sign.
-        </Text>
+        {narrow ? (
+          <>
+            {targetCard}
+            {cameraCard}
+            {debugOverlay}
+            {statsRow}
+            {hintsCard}
+            {keyboardHint}
+          </>
+        ) : (
+          <>
+            {targetCard}
+            {statsRow}
+            {cameraCard}
+            {debugOverlay}
+            {hintsCard}
+            {keyboardHint}
+          </>
+        )}
       </ScrollView>
 
       {showSuccess ? (
         <View style={styles.successBackdrop}>
-          <View style={styles.successCard}>
-            <Text style={styles.successTitle}>
-              ✅ Nice {lesson.letter}! held {(lastHoldMs / 1000).toFixed(1)}s
+          <View style={[styles.successCard, narrow && styles.successCardNarrow]}>
+            <Text style={[styles.successTitle, narrow && styles.successTitleNarrow]}>
+              {successTitle}
             </Text>
+            {!lastExact && lastHint ? (
+              <Text style={styles.closeHint}>{lastHint}</Text>
+            ) : null}
+            {!lastExact ? (
+              <Text style={styles.closeCaption}>
+                Counts for XP — sign it exactly to level it up.
+              </Text>
+            ) : null}
             <Text style={styles.successTotal}>
               found it in {(lastTotalMs / 1000).toFixed(1)}s
             </Text>
@@ -241,6 +321,10 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 3,
   },
+  targetCardNarrow: {
+    padding: 14,
+    gap: 12,
+  },
   letterBadge: {
     width: 96,
     height: 96,
@@ -249,10 +333,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  letterBadgeNarrow: {
+    width: 64,
+    height: 64,
+    borderRadius: 16,
+  },
   letterText: {
     fontSize: 56,
     fontWeight: '900',
     color: '#FFFFFF',
+  },
+  letterTextNarrow: {
+    fontSize: 38,
   },
   targetInfo: {
     flex: 1,
@@ -263,6 +355,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#2B2D42',
     lineHeight: 24,
+  },
+  tipTextNarrow: {
+    fontSize: 15,
+    lineHeight: 21,
   },
   statsRow: {
     flexDirection: 'row',
@@ -291,7 +387,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     overflow: 'hidden',
     backgroundColor: '#2B2D42',
-    minHeight: 320,
+    alignItems: 'center',
     shadowColor: '#2B2D42',
     shadowOpacity: 0.12,
     shadowRadius: 12,
@@ -370,10 +466,28 @@ const styles = StyleSheet.create({
     gap: 12,
     alignItems: 'stretch',
   },
+  successCardNarrow: {
+    padding: 18,
+  },
   successTitle: {
     fontSize: 26,
     fontWeight: '900',
     color: '#2B2D42',
+    textAlign: 'center',
+  },
+  successTitleNarrow: {
+    fontSize: 22,
+  },
+  closeHint: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#FF6B6B',
+    textAlign: 'center',
+  },
+  closeCaption: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#8A7A66',
     textAlign: 'center',
   },
   successTotal: {

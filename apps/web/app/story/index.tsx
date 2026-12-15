@@ -1,7 +1,16 @@
 import {
   CHOICE_IDS,
   INTRO_SCENE_ID,
+  SIGN_LETTERS,
   getScene,
+  isPackUnlocked,
+  signPhase,
+  spellExpected,
+  spellStart,
+  spellStep,
+  type ContextGrade,
+  type SignLetter,
+  type SpellState,
   type StoryChoice,
   type StoryChoiceId,
   type StoryScene,
@@ -10,6 +19,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -22,8 +32,10 @@ import { DebugOverlay } from '../../src/hand/DebugOverlay';
 import { HandCamera } from '../../src/hand/HandCamera';
 import { useSignInput } from '../../src/hand/useSignInput';
 import { postJSON } from '../../src/lib/api';
+import { SIGN_ASPECT, SIGN_IMAGES, fitSign } from '../../src/lib/signImages';
 import { useProgress } from '../../src/progress/ProgressProvider';
 import XpToast from '../../src/progress/XpToast';
+import { SpellWord, type SpellWordProps } from '../../src/spell/SpellWord';
 
 const KNOWN_SIGNS: readonly string[] = [
   'hello',
@@ -72,11 +84,15 @@ function isChoiceId(value: string): value is StoryChoiceId {
   return value === 'A' || value === 'B' || value === 'C' || value === 'D';
 }
 
+function isSignLetter(value: string): value is SignLetter {
+  return (SIGN_LETTERS as readonly string[]).includes(value);
+}
+
 export default function Story() {
   const { width } = useWindowDimensions();
   const narrow = width < 760;
 
-  const { debug } = useLocalSearchParams<{ debug?: string }>();
+  const { debug, spell: spellParam } = useLocalSearchParams<{ debug?: string; spell?: string }>();
   const showDebug = debug === '1';
 
   const [sceneId, setSceneId] = useState<string>(INTRO_SCENE_ID);
@@ -89,25 +105,38 @@ export default function Story() {
   const [outcome, setOutcome] = useState<StoryChoice | null>(null);
   const [xpToast, setXpToast] = useState<{ id: number; xp: number } | null>(null);
   const [celebrate, setCelebrate] = useState<string | null>(null);
+  const [peeked, setPeeked] = useState<ReadonlySet<StoryChoiceId>>(new Set());
+  const [spell, setSpell] = useState<SpellState | null>(null);
+  const [spellTiers, setSpellTiers] = useState<('exact' | 'close')[]>([]);
+  const [coach, setCoach] = useState<string | null>(null);
 
-  const { dispatch } = useProgress();
+  const { dispatch, progress } = useProgress();
+
+  // Phase 3 (spelling) opens once every pack-1 letter (A-D) is signed from
+  // memory; ?spell=1 forces it on for demos. Generated scenes never spell.
+  const spellMode =
+    !!scene &&
+    !isGenerated &&
+    scene.choices.length === 4 &&
+    scene.choices.every((c) => !!c.word) &&
+    (spellParam === '1' || isPackUnlocked(progress, 1));
 
   // The confirm handler is created after `useSignInput` (it needs `input.reset`),
   // so we route the callback through a ref to avoid a cycle.
-  const confirmRef = useRef<(letter: StoryChoiceId) => void>(() => {});
+  const confirmRef = useRef<(letter: SignLetter, grade?: ContextGrade) => void>(() => {});
 
   const input = useSignInput({
     mode: 'choose',
-    candidates: CHOICE_IDS,
-    onConfirm: (letter: string) => {
-      if (isChoiceId(letter)) {
-        confirmRef.current(letter);
-      }
+    candidates: spellMode && spell ? spellExpected(spell) : CHOICE_IDS,
+    repeatHoldMs: spellMode ? 900 : undefined,
+    onConfirm: (letter, _holdMs, _totalMs, grade) => {
+      confirmRef.current(letter, grade);
     },
   });
 
   // --- existing data behaviour: load the scene for the current sceneId ---
   useEffect(() => {
+    setPeeked(new Set());
     setLoading(true);
     setError(null);
     try {
@@ -121,6 +150,15 @@ export default function Story() {
     setOutcome(null);
   }, [sceneId]);
 
+  // --- spelling state follows the scene / mode ---
+  useEffect(() => {
+    setSpell(
+      spellMode && scene ? spellStart(scene.choices.map((c) => c.word ?? '')) : null,
+    );
+    setSpellTiers([]);
+    setCoach(null);
+  }, [scene?.id, spellMode, isGenerated]);
+
   useEffect(() => {
     if (!xpToast) return;
     const timer = setTimeout(() => setXpToast(null), 2200);
@@ -132,6 +170,12 @@ export default function Story() {
     const timer = setTimeout(() => setCelebrate(null), 2600);
     return () => clearTimeout(timer);
   }, [celebrate]);
+
+  useEffect(() => {
+    if (!coach) return;
+    const timer = setTimeout(() => setCoach(null), 2500);
+    return () => clearTimeout(timer);
+  }, [coach]);
 
   const awardXp = useCallback((amount: number) => {
     setXpToast({ id: Date.now(), xp: amount });
@@ -173,9 +217,56 @@ export default function Story() {
     [scene, isGenerated, dispatch, awardXp, input],
   );
 
+  const handleConfirm = useCallback(
+    (letter: SignLetter, grade?: ContextGrade) => {
+      if (!spellMode) {
+        if (isChoiceId(letter)) choose(letter);
+        return;
+      }
+
+      if (!spell || spell.done !== null) return;
+
+      const tier: 'exact' | 'close' = grade?.tier === 'close' ? 'close' : 'exact';
+      const next = spellStep(spell, letter, tier);
+      // A miss (or a no-op step): nothing changes, do not disturb the word.
+      if (next === spell || next.typed === spell.typed) return;
+
+      dispatch({ type: 'sign-confirmed', letter, ms: 0, source: 'spell', exact: tier === 'exact' });
+      setSpell(next);
+      setSpellTiers((t) => [...t, tier]);
+
+      if (tier === 'close') {
+        const hint0 = grade?.hints[0];
+        const hint1 = grade?.hints[1] ?? '';
+        setCoach(hint0 ? `${hint0} ${hint1}`.trim() : 'Close!');
+      }
+
+      if (next.done !== null) {
+        const doneWord = next.done;
+        const wordRes = dispatch({
+          type: 'word-spelled',
+          word: doneWord,
+          closeCount: next.closeCount,
+        });
+        const choice = scene
+          ? scene.choices.find((c) => (c.word ?? '').toUpperCase() === doneWord)
+          : undefined;
+        if (choice) {
+          // The existing path awards story XP, advances the scene and gates
+          // input on a hand release.
+          choose(choice.id);
+        }
+        // Add the word-spelled XP to the toast amount (choose already toasted
+        // the story XP; this replaces it with the combined total).
+        awardXp(wordRes.xpGained + (choice ? XP_PER_CHOICE : 0));
+      }
+    },
+    [spellMode, spell, scene, choose, dispatch, awardXp],
+  );
+
   useEffect(() => {
-    confirmRef.current = choose;
-  }, [choose]);
+    confirmRef.current = handleConfirm;
+  }, [handleConfirm]);
 
   const generateNewScene = async () => {
     setGenerating(true);
@@ -190,6 +281,7 @@ export default function Story() {
       setIsGenerated(true);
       setOutcome(null);
       setCelebrate(null);
+      setPeeked(new Set());
       input.reset({ requireRelease: true });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not reach the story generator.');
@@ -203,20 +295,168 @@ export default function Story() {
     setIsGenerated(false);
     setCelebrate(null);
     setStep(1);
+    setPeeked(new Set());
     setScene(getScene(INTRO_SCENE_ID) ?? null);
     setSceneId(INTRO_SCENE_ID);
     input.reset({ requireRelease: true });
   };
 
   const activeLetter = input.current.letter ?? null;
+  const activeChoice =
+    activeLetter && isChoiceId(activeLetter) ? activeLetter : null;
   const holdProgress = Math.min(1, Math.max(0, input.hold.progress));
   const holdWidth = `${Math.round(holdProgress * 100)}%` as `${number}%`;
+  const handSeen = input.current.score > 0;
+  const cameraHighlight: 'none' | 'good' | 'bad' = activeLetter
+    ? 'good'
+    : handSeen
+      ? 'bad'
+      : 'none';
+
+  /**
+   * The next-letter picture hint for one spell-mode card (only for letters
+   * still learned with pictures, phase 1).
+   */
+  const spellNextHint = (word: string, active: boolean): SpellWordProps['nextHint'] => {
+    if (!spellMode || !spell || !active) return null;
+    const nextLetter = word[spell.typed.length];
+    if (nextLetter === undefined || !isSignLetter(nextLetter)) return null;
+    if (signPhase(progress.deck[nextLetter]) !== 1) return null;
+    return { letter: nextLetter, source: SIGN_IMAGES[nextLetter], ...fitSign(nextLetter, 40, 40) };
+  };
+
+  /**
+   * The one status message used by both the dark overlay (wide) and the light
+   * camera bar (narrow), so the wording never drifts between layouts.
+   */
+  const renderStatus = (onLight: boolean) => {
+    const textStyle = onLight ? styles.barStatusText : styles.cameraStatusText;
+    const hintStyle = onLight ? styles.barStatusHint : styles.cameraStatusHint;
+    const trackStyle = onLight ? styles.barHoldTrack : styles.cameraHoldTrack;
+    const coachStyle = onLight ? styles.coachTextLight : styles.coachTextDark;
+    const spellingLine =
+      spellMode && spell && spell.typed.length > 0 ? (
+        <Text style={textStyle}>Spelling: {spell.typed}…</Text>
+      ) : null;
+    const coachLine = coach ? <Text style={coachStyle}>{coach}</Text> : null;
+    const lastTyped = spell ? spell.typed.slice(-1) : '';
+    const doubleLine =
+      spellMode &&
+      spell &&
+      spell.typed.length > 0 &&
+      spellExpected(spell).some((l) => l === lastTyped) ? (
+        <Text style={coachStyle}>Double letter — keep holding {lastTyped}</Text>
+      ) : null;
+
+    if (input.waitingForRelease) {
+      return (
+        <>
+          {spellingLine}
+          <Text style={textStyle}>Drop your hand to sign the next choice ✋</Text>
+          {coachLine}
+          {doubleLine}
+        </>
+      );
+    }
+
+    if (activeLetter) {
+      // In spell mode the active letter can be any SignLetter; accents stay
+      // narrowed to choice ids, everything else uses a neutral blue.
+      const accent = isChoiceId(activeLetter) ? ACCENTS[activeLetter] : COLORS.blue;
+      const closeNow = spellMode && input.currentGrade?.tier === 'close';
+      return (
+        <>
+          {spellingLine}
+          <Text style={textStyle}>
+            {closeNow
+              ? `Close… ${activeLetter}? hold it`
+              : `Signing ${activeLetter}… hold it!`}
+          </Text>
+          <View style={trackStyle}>
+            <View
+              style={[styles.cameraHoldFill, { width: holdWidth, backgroundColor: accent }]}
+            />
+          </View>
+          {coachLine}
+          {doubleLine}
+        </>
+      );
+    }
+
+    if (handSeen) {
+      return (
+        <>
+          {spellingLine}
+          <Text style={textStyle}>I see your hand — make a handshape</Text>
+          {input.current.hints[0] ? (
+            <Text style={hintStyle}>{input.current.hints[0]}</Text>
+          ) : null}
+          {coachLine}
+          {doubleLine}
+        </>
+      );
+    }
+
+    return (
+      <>
+        {spellingLine}
+        <Text style={textStyle}>Raise your hand into the frame 👋</Text>
+        {coachLine}
+        {doubleLine}
+      </>
+    );
+  };
+
+  const cameraPanel = (
+    <View style={styles.cameraDock}>
+      <HandCamera
+        onHand={input.onHand}
+        size={332}
+        highlight={cameraHighlight}
+        debug={showDebug}
+      >
+        <View style={styles.cameraStatus}>{renderStatus(false)}</View>
+      </HandCamera>
+      {showDebug ? (
+        <DebugOverlay
+          scores={input.scores}
+          hold={input.hold}
+          waitingForRelease={input.waitingForRelease}
+        />
+      ) : null}
+      <Text style={styles.placementTip}>
+        Keep your whole hand in the frame, palm toward the camera, about an arm's length away.
+      </Text>
+      <Text style={styles.noCameraHint}>
+        No camera? Hold a letter key (like A) to simulate a sign.
+      </Text>
+    </View>
+  );
 
   return (
     <View style={styles.root}>
+      {narrow ? (
+        <View style={styles.cameraBar}>
+          <HandCamera
+            onHand={input.onHand}
+            size={150}
+            highlight={cameraHighlight}
+            debug={showDebug}
+          />
+          <View style={styles.cameraBarBody}>{renderStatus(true)}</View>
+        </View>
+      ) : null}
+
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>🗺️ Sign Quest</Text>
-        <Text style={styles.subtitle}>Sign A, B, C or D to choose your next move.</Text>
+        <Text style={styles.subtitle}>
+          {spellMode
+            ? 'Fingerspell a word to choose what happens next.'
+            : 'Make a handshape and hold it to choose what happens next.'}
+        </Text>
+        <Text style={styles.phaseLegend}>
+          Pictures fade away once you've practiced a sign — then it's from memory!
+        </Text>
 
         <View style={[styles.layout, narrow && styles.layoutNarrow]}>
           <View style={styles.main}>
@@ -236,7 +476,9 @@ export default function Story() {
                     <Text style={styles.counter}>
                       {isGenerated ? '✨ New scene' : `Scene ${step}`}
                     </Text>
-                    <Text style={styles.counterHint}>Sign your answer</Text>
+                    <Text style={styles.counterHint}>
+                      {spellMode ? 'Spell your answer' : 'Sign your answer'}
+                    </Text>
                   </View>
                   <Text style={styles.promptText}>{scene.prompt}</Text>
                 </View>
@@ -266,31 +508,104 @@ export default function Story() {
                       const choice = scene.choices.find((c) => c.id === id);
                       if (!choice) return null;
                       const accent = ACCENTS[id];
-                      const isActive = activeLetter === id;
+                      const isActive = activeChoice === id;
                       const darkBadge = id === 'D';
                       const tagColor = darkBadge ? COLORS.ink : accent;
                       const tagBg = darkBadge ? '#FFF3D0' : `${accent}1A`;
+                      const phase = signPhase(progress.deck[id]);
+                      const showPicture = phase === 1 || peeked.has(id);
+                      const pictureSize = narrow
+                        ? fitSign(id, 60, 56)
+                        : { height: 64, width: 64 * SIGN_ASPECT[id] };
+                      const word = choice.word ?? '';
+                      const spellActive =
+                        !spellMode || !spell || spell.candidates.includes(word);
+                      const nextHint = spellNextHint(word, spellActive);
 
                       return (
-                        <Pressable
+                        <View
                           key={id}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Choice ${id}: ${choice.text}`}
-                          onPress={() => choose(id)}
                           style={[
                             styles.choiceCard,
                             { borderColor: isActive ? accent : COLORS.border },
                             isActive && styles.choiceCardActive,
+                            spellMode && !spellActive && styles.choiceCardDim,
                           ]}
                         >
-                          <View style={[styles.badge, { backgroundColor: accent }]}>
-                            <Text style={[styles.badgeText, darkBadge && styles.badgeTextDark]}>
-                              {id}
-                            </Text>
-                          </View>
+                          {spellMode ? null : (
+                            <View style={[styles.signKey, narrow && styles.signKeyNarrow]}>
+                              {showPicture ? (
+                                <Image
+                                  source={SIGN_IMAGES[id]}
+                                  style={pictureSize}
+                                  resizeMode="contain"
+                                  accessibilityLabel={`ASL letter ${id} handshape`}
+                                />
+                              ) : (
+                                <View
+                                  style={[styles.memoryBox, { backgroundColor: `${accent}1A` }]}
+                                >
+                                  <Text
+                                    style={[
+                                      styles.memoryLetter,
+                                      { color: darkBadge ? COLORS.ink : accent },
+                                    ]}
+                                  >
+                                    {id}
+                                  </Text>
+                                </View>
+                              )}
+                              <View style={[styles.signPill, { backgroundColor: accent }]}>
+                                <Text
+                                  style={[
+                                    styles.signPillText,
+                                    darkBadge && { color: COLORS.ink },
+                                  ]}
+                                >
+                                  Sign {id}
+                                </Text>
+                              </View>
+                              {phase === 2 && !peeked.has(id) ? (
+                                <Pressable
+                                  accessibilityRole="button"
+                                  accessibilityLabel={`Show the ${id} handshape picture`}
+                                  onPress={() => setPeeked((prev) => new Set(prev).add(id))}
+                                  style={styles.peekButton}
+                                >
+                                  <Text style={styles.peekLink}>👀 peek</Text>
+                                </Pressable>
+                              ) : null}
+                            </View>
+                          )}
 
                           <View style={styles.choiceBody}>
+                            {spellMode ? (
+                              <SpellWord
+                                word={word}
+                                typed={spell ? spell.typed : ''}
+                                tiers={spellTiers}
+                                active={spellActive}
+                                accent={accent}
+                                compact={narrow}
+                                nextHint={nextHint}
+                              />
+                            ) : null}
+
+                            <Text
+                              style={[
+                                styles.kicker,
+                                { color: darkBadge ? COLORS.ink : accent },
+                              ]}
+                            >
+                              {spellMode
+                                ? `✋ Spell ${word} to…`
+                                : phase === 1
+                                  ? `✋ Sign ${id} to…`
+                                  : `🧠 Sign ${id} from memory to…`}
+                            </Text>
+
                             <Text style={styles.choiceText}>{choice.text}</Text>
+
                             <View style={styles.tagRow}>
                               <View style={[styles.tag, { backgroundColor: tagBg }]}>
                                 <Text style={[styles.tagText, { color: tagColor }]}>
@@ -300,17 +615,36 @@ export default function Story() {
                             </View>
 
                             {isActive ? (
-                              <View style={styles.holdTrack}>
-                                <View
+                              <>
+                                <View style={styles.holdTrack}>
+                                  <View
+                                    style={[
+                                      styles.holdFill,
+                                      { width: holdWidth, backgroundColor: accent },
+                                    ]}
+                                  />
+                                </View>
+                                <Text
                                   style={[
-                                    styles.holdFill,
-                                    { width: holdWidth, backgroundColor: accent },
+                                    styles.holdLabel,
+                                    { color: darkBadge ? COLORS.ink : accent },
                                   ]}
-                                />
-                              </View>
+                                >
+                                  Hold it…
+                                </Text>
+                              </>
                             ) : null}
+
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`Choose ${id} without signing: ${choice.text}`}
+                              onPress={() => choose(id)}
+                              style={styles.tapLink}
+                            >
+                              <Text style={styles.tapLink}>or tap to choose</Text>
+                            </Pressable>
                           </View>
-                        </Pressable>
+                        </View>
                       );
                     })}
                   </View>
@@ -331,28 +665,26 @@ export default function Story() {
                 {generating ? 'Generating… ✨' : 'Generate new scene ✨'}
               </Text>
             </Pressable>
+
+            {narrow ? (
+              <Text style={styles.placementTip}>
+                Keep your whole hand in the frame, palm toward the camera, about an arm's
+                length away.
+              </Text>
+            ) : null}
           </View>
 
-          <View style={[styles.cameraDock, narrow && styles.cameraDockNarrow]}>
-            <HandCamera onHand={input.onHand} size={240} debug={showDebug} />
-            {showDebug ? (
-              <DebugOverlay
-                scores={input.scores}
-                hold={input.hold}
-                waitingForRelease={input.waitingForRelease}
-              />
-            ) : null}
-            <Text style={styles.cameraHint}>
-              {input.waitingForRelease
-                ? 'Drop your hand to sign the next choice ✋'
-                : 'Hold a sign to choose ✋'}
-            </Text>
-            <Text style={styles.noCameraHint}>
-              No camera? Hold the A/B/C/D key to simulate a sign.
-            </Text>
-          </View>
+          {narrow ? null : cameraPanel}
         </View>
       </ScrollView>
+
+      {narrow && showDebug ? (
+        <DebugOverlay
+          scores={input.scores}
+          hold={input.hold}
+          waitingForRelease={input.waitingForRelease}
+        />
+      ) : null}
 
       <XpToast amount={xpToast ? xpToast.xp : 0} visible={xpToast !== null} />
     </View>
@@ -370,6 +702,39 @@ const styles = StyleSheet.create({
     marginTop: 4,
     marginBottom: 18,
     textAlign: 'center',
+  },
+  phaseLegend: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.muted,
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  cameraBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 10,
+    backgroundColor: COLORS.card,
+    borderBottomWidth: 2,
+    borderColor: COLORS.border,
+  },
+  cameraBarBody: { flex: 1, gap: 6 },
+  barStatusText: {
+    color: COLORS.ink,
+    fontSize: 14,
+    fontWeight: '900',
+  },
+  barStatusHint: {
+    color: COLORS.muted,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  barHoldTrack: {
+    height: 8,
+    borderRadius: 999,
+    backgroundColor: COLORS.track,
+    overflow: 'hidden',
   },
   layout: {
     width: '100%',
@@ -444,16 +809,33 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   choiceCardActive: { backgroundColor: '#FFFDF6', shadowOpacity: 0.2, elevation: 6 },
-  badge: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
+  choiceCardDim: { opacity: 0.55 },
+  signKey: { alignItems: 'center', gap: 8, width: 88 },
+  signKeyNarrow: { width: 72 },
+  memoryBox: {
+    height: 64,
+    width: 64,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { fontSize: 26, fontWeight: '900', color: '#FFFFFF' },
-  badgeTextDark: { color: COLORS.ink },
+  memoryLetter: { fontSize: 34, fontWeight: '900' },
+  peekButton: { alignItems: 'center', paddingVertical: 2, paddingHorizontal: 4 },
+  peekLink: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.muted,
+    textDecorationLine: 'underline',
+  },
+  signPill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  signPillText: { fontSize: 12, fontWeight: '900', color: '#FFFFFF', letterSpacing: 0.4 },
   choiceBody: { flex: 1, gap: 8 },
+  kicker: {
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+  },
   choiceText: { fontSize: 16, lineHeight: 23, fontWeight: '700', color: COLORS.ink },
   tagRow: { flexDirection: 'row' },
   tag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
@@ -465,6 +847,14 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   holdFill: { height: 12, borderRadius: 999 },
+  holdLabel: { fontSize: 12, fontWeight: '900' },
+  tapLink: {
+    alignSelf: 'flex-end',
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.muted,
+    textDecorationLine: 'underline',
+  },
   outcomeCard: {
     backgroundColor: COLORS.card,
     borderRadius: 20,
@@ -511,7 +901,7 @@ const styles = StyleSheet.create({
   generateButtonText: { color: '#FFFFFF', fontSize: 17, fontWeight: '900' },
   error: { color: COLORS.coral, fontWeight: '800', textAlign: 'center' },
   cameraDock: {
-    width: 280,
+    width: 360,
     alignItems: 'center',
     gap: 8,
     backgroundColor: COLORS.card,
@@ -525,8 +915,55 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 3,
   },
-  cameraDockNarrow: { width: '100%' },
-  cameraHint: { fontSize: 13, fontWeight: '900', color: COLORS.ink, textAlign: 'center' },
+  cameraStatus: {
+    alignSelf: 'stretch',
+    margin: 10,
+    marginTop: 'auto',
+    borderRadius: 14,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    backgroundColor: 'rgba(43,45,66,0.78)',
+    gap: 6,
+  },
+  cameraStatusText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '900',
+    textAlign: 'center',
+  },
+  cameraStatusHint: {
+    color: '#FFE8A3',
+    fontSize: 12,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  cameraHoldTrack: {
+    height: 8,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.3)',
+    overflow: 'hidden',
+  },
+  cameraHoldFill: {
+    height: 8,
+    borderRadius: 999,
+  },
+  coachTextLight: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FF6B6B',
+  },
+  coachTextDark: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFE8A3',
+    textAlign: 'center',
+  },
+  placementTip: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.ink,
+    textAlign: 'center',
+  },
   noCameraHint: {
     fontSize: 12,
     fontWeight: '600',
@@ -534,7 +971,3 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 });
-
-// CHOICE_IDS is re-exported here for tooling/lint friendliness; the scene's own
-// choices drive the cards rendered above.
-export const _choiceIds = CHOICE_IDS;

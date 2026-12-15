@@ -26,9 +26,26 @@ export const LM = {
   PINKY_MCP: 17, PINKY_PIP: 18, PINKY_DIP: 19, PINKY_TIP: 20,
 } as const;
 
-/** Letters the recognizer supports in the MVP. */
-export type SignLetter = 'A' | 'B' | 'C' | 'D';
-export const SIGN_LETTERS: readonly SignLetter[] = ['A', 'B', 'C', 'D'];
+/** Letters the recognizer supports (static handshapes only, no motion letters yet). */
+export type SignLetter =
+  | 'A' | 'B' | 'C' | 'D'
+  | 'O' | 'L' | 'I' | 'Y' | 'F' | 'G'
+  | 'T' | 'S' | 'E';
+
+/**
+ * Letters are learned in packs. Each pack goes picture -> from memory ->
+ * spelling words with every letter unlocked so far, then the next pack opens.
+ * Pack 2 is chosen for handshapes a rule classifier can separate and for the
+ * words it unlocks (DOG, FOOD, GOLD, BIG, FLAG ...). Pack 3 (T, S, E) are
+ * fist-family letters that look very close to A on a webcam: they rely on
+ * context grading (context.ts), where the expected letter decides.
+ */
+export const LETTER_PACKS: readonly (readonly SignLetter[])[] = [
+  ['A', 'B', 'C', 'D'],
+  ['O', 'L', 'I', 'Y', 'F', 'G'],
+  ['T', 'S', 'E'],
+];
+export const SIGN_LETTERS: readonly SignLetter[] = LETTER_PACKS.flat();
 
 export type FingerName = 'thumb' | 'index' | 'middle' | 'ring' | 'pinky';
 

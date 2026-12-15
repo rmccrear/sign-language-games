@@ -2,7 +2,9 @@ import { describe, expect, test } from 'bun:test';
 import { makeHand, type FixturePose } from './hand-fixtures';
 import { LM, type Landmark } from './hand';
 
-const ALL_POSES: FixturePose[] = ['A', 'B', 'C', 'D', 'open', 'fist'];
+const ALL_POSES: FixturePose[] = [
+  'A', 'B', 'C', 'D', 'O', 'L', 'I', 'Y', 'F', 'G', 'T', 'S', 'E', 'open', 'fist',
+];
 
 type Pt = { x: number; y: number };
 
@@ -17,8 +19,42 @@ function dist(a: Pt, b: Pt): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
+function dist3(a: Landmark, b: Landmark): number {
+  return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
 function palmSize(hand: readonly Landmark[]): number {
   return dist(at(hand, LM.WRIST), at(hand, LM.MIDDLE_MCP));
+}
+
+/** Palm-normalized 3D distance between two landmarks. */
+function gap3(hand: readonly Landmark[], i: number, j: number): number {
+  return dist3(at(hand, i), at(hand, j)) / palmSize(hand);
+}
+
+/** Angle in degrees between two 3D landmark vectors (a0->a1 and b0->b1). */
+function angleDeg(
+  hand: readonly Landmark[],
+  a0i: number,
+  a1i: number,
+  b0i: number,
+  b1i: number,
+): number {
+  const a0 = at(hand, a0i);
+  const a1 = at(hand, a1i);
+  const b0 = at(hand, b0i);
+  const b1 = at(hand, b1i);
+  const ax = a1.x - a0.x;
+  const ay = a1.y - a0.y;
+  const az = a1.z - a0.z;
+  const bx = b1.x - b0.x;
+  const by = b1.y - b0.y;
+  const bz = b1.z - b0.z;
+  const dot = ax * bx + ay * by + az * bz;
+  const magA = Math.hypot(ax, ay, az);
+  const magB = Math.hypot(bx, by, bz);
+  const cos = Math.min(1, Math.max(-1, dot / (magA * magB)));
+  return (Math.acos(cos) * 180) / Math.PI;
 }
 
 /** (TIP, PIP) index pairs for the four fingers, in order. */
@@ -135,6 +171,112 @@ describe('makeHand: transforms', () => {
     for (let i = 0; i < 21; i++) {
       expect(Math.abs(at(a, i).x - at(clean, i).x)).toBeLessThanOrEqual(0.01);
       expect(Math.abs(at(a, i).y - at(clean, i).y)).toBeLessThanOrEqual(0.01);
+    }
+  });
+});
+
+describe('makeHand: pack 2 poses', () => {
+  test('O and F: thumb tip touches the index tip', () => {
+    for (const pose of ['O', 'F'] as FixturePose[]) {
+      const hand = makeHand(pose);
+      expect(gap3(hand, LM.THUMB_TIP, LM.INDEX_TIP)).toBeLessThan(0.3);
+    }
+  });
+
+  test('C: thumb keeps a clear gap from the index tip', () => {
+    const hand = makeHand('C');
+    expect(gap3(hand, LM.THUMB_TIP, LM.INDEX_TIP)).toBeGreaterThan(0.35);
+  });
+
+  test('L, G, D: index tip is above the index PIP', () => {
+    for (const pose of ['L', 'G', 'D'] as FixturePose[]) {
+      const hand = makeHand(pose);
+      expect(at(hand, LM.INDEX_TIP).y).toBeLessThan(at(hand, LM.INDEX_PIP).y);
+    }
+  });
+
+  test('L and Y: thumb tip is far from the index MCP', () => {
+    for (const pose of ['L', 'Y'] as FixturePose[]) {
+      const hand = makeHand(pose);
+      expect(gap3(hand, LM.THUMB_TIP, LM.INDEX_MCP)).toBeGreaterThan(0.7);
+    }
+  });
+
+  test('I and Y: pinky up, index curled', () => {
+    for (const pose of ['I', 'Y'] as FixturePose[]) {
+      const hand = makeHand(pose);
+      expect(at(hand, LM.PINKY_TIP).y).toBeLessThan(at(hand, LM.PINKY_PIP).y);
+      expect(at(hand, LM.INDEX_TIP).y).toBeGreaterThan(at(hand, LM.INDEX_PIP).y);
+    }
+  });
+
+  test('F: middle, ring and pinky are straight', () => {
+    const hand = makeHand('F');
+    for (const [tip, pip] of CURL_PAIRS.slice(1)) {
+      expect(at(hand, tip).y).toBeLessThan(at(hand, pip).y);
+    }
+  });
+
+  test('G: thumb parallel to index; L: thumb ~perpendicular to index', () => {
+    const gAngle = angleDeg(
+      makeHand('G'),
+      LM.THUMB_MCP,
+      LM.THUMB_TIP,
+      LM.INDEX_MCP,
+      LM.INDEX_TIP,
+    );
+    expect(gAngle).toBeLessThan(35);
+    const lAngle = angleDeg(
+      makeHand('L'),
+      LM.THUMB_MCP,
+      LM.THUMB_TIP,
+      LM.INDEX_MCP,
+      LM.INDEX_TIP,
+    );
+    expect(lAngle).toBeGreaterThan(55);
+  });
+
+  test('G rotated -90deg still yields 21 finite landmarks', () => {
+    const hand = makeHand('G', { rotateDeg: -90 });
+    expect(hand).toHaveLength(21);
+    for (const p of hand) {
+      expect(Number.isFinite(p.x)).toBe(true);
+      expect(Number.isFinite(p.y)).toBe(true);
+      expect(Number.isFinite(p.z)).toBe(true);
+    }
+  });
+});
+
+describe('makeHand: pack 3 poses', () => {
+  test('T: thumb tip pokes up between the fingers, near the index PIP', () => {
+    const hand = makeHand('T');
+    expect(gap3(hand, LM.THUMB_TIP, LM.INDEX_PIP)).toBeLessThan(0.3);
+  });
+
+  test('S: thumb tip wraps across the front to the middle PIP', () => {
+    const hand = makeHand('S');
+    expect(gap3(hand, LM.THUMB_TIP, LM.MIDDLE_PIP)).toBeLessThan(0.45);
+    // the thumb lies across the front: its tip x is between the index and
+    // ring MCPs, not out on the thumb side or past the pinky side.
+    const x = at(hand, LM.THUMB_TIP).x;
+    expect(x).toBeGreaterThan(at(hand, LM.INDEX_MCP).x);
+    expect(x).toBeLessThan(at(hand, LM.RING_MCP).x);
+  });
+
+  test('E: index and middle fingertips rest on the folded thumb', () => {
+    const hand = makeHand('E');
+    expect(gap3(hand, LM.THUMB_TIP, LM.INDEX_TIP)).toBeLessThan(0.45);
+    expect(gap3(hand, LM.THUMB_TIP, LM.MIDDLE_TIP)).toBeLessThan(0.45);
+    // the index is bent down onto the thumb: its tip is below its PIP
+    expect(at(hand, LM.INDEX_TIP).y).toBeGreaterThan(at(hand, LM.INDEX_PIP).y);
+  });
+
+  test('A, S, T, E: all four fingertips are below their PIP joints', () => {
+    for (const pose of ['A', 'S', 'T', 'E'] as FixturePose[]) {
+      const hand = makeHand(pose);
+      for (const [tip, pip] of CURL_PAIRS) {
+        expect(at(hand, tip).y).toBeGreaterThan(at(hand, pip).y);
+      }
     }
   });
 });
