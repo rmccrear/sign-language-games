@@ -167,3 +167,15 @@ Fireworks wrote the code.
   "Sign {id}" label and the "or tap to choose" link exist, the old badge
   styles are gone, `choose(id)` appears exactly once (only the fallback
   link), and there is no `as any`. Fireworks met every point on the first try.
+| Per-letter learning phase: `signPhase()` + tests, Sign Quest hides the picture once a letter is practiced ("from memory", with a peek link) | deepseek-ultrafast | 2 | ✅ fixed its own Pressable style type error in round 2; verified with B at 'practiced' |
+| Sign Quest camera as a feedback mirror: bigger view, green/red highlight, live status overlay, placement tip, camera above the choices on narrow screens | deepseek-ultrafast | 3 (marked FAIL) | ✅ **false fail**: the code was right, but my check required the literal `{cameraPanel}` and Fireworks wrote `{narrow ? cameraPanel : null}` |
+
+- **Lesson (checks):** grep checks should assert *what* must exist, not the
+  exact *spelling* of the JSX. The empty check output gave Fireworks nothing
+  to fix, so it spent 3 rounds re-sending correct code. → Make each grep print
+  what is missing (`grep -q X || { echo "missing X"; false; }`), so a
+  failure gives feedback it can act on.
+- **The contract-first split worked again:** Claude wrote `SignPhase`,
+  `PHASE_2_MASTERY` and `SignPhaseOf` into `progress.ts`, and Fireworks
+  implemented them against that contract without inventing an API.
+
