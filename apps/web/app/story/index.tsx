@@ -113,10 +113,11 @@ export default function Story() {
   const { dispatch, progress } = useProgress();
 
   // Phase 3 (spelling) opens once every pack-1 letter (A-D) is signed from
-  // memory; ?spell=1 forces it on for demos. Generated scenes never spell.
+  // memory; ?spell=1 forces it on for demos. Generated scenes spell too when
+  // the API supplied a valid word for all four choices (otherwise the API
+  // drops the words and the scene falls back to single-letter mode).
   const spellMode =
     !!scene &&
-    !isGenerated &&
     scene.choices.length === 4 &&
     scene.choices.every((c) => !!c.word) &&
     (spellParam === '1' || isPackUnlocked(progress, 1));
