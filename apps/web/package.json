@@ -4,8 +4,8 @@
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
-    "dev": "expo start --web --port 24680",
-    "export": "expo export --platform web",
+    "dev": "bun ../../scripts/fetch-mediapipe.ts && expo start --web --port 24680",
+    "export": "bun ../../scripts/fetch-mediapipe.ts && expo export --platform web",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

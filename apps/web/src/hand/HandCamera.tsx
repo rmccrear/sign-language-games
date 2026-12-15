@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ViewStyle } from 'react-native';
+import { loadView } from '@sign-language-games/shared';
 import type { HandLandmarks } from './useHandTracker';
-import { loadVision, useHandTracker } from './useHandTracker';
+import {
+  loadVision,
+  preloadHandTracker,
+  useHandTracker,
+  useHandTrackerLoad,
+} from './useHandTracker';
 import { useWebcam } from './useWebcam';
 
 export type HandCameraProps = {
@@ -34,6 +40,9 @@ const VIDEO_WIDTH = 640;
 const VIDEO_HEIGHT = 480;
 /** The frame is always 4:3, exactly like the video stream. */
 const ASPECT_RATIO = 4 / 3;
+
+/** How often the time-dependent load view (warmup easing, slow warnings) refreshes. */
+const LOAD_TICK_MS = 500;
 
 /** Absolute-fill style (this react-native version lacks absoluteFillObject). */
 const ABSOLUTE_FILL = {
@@ -75,13 +84,28 @@ function WebHandCamera({
     error: cameraError,
   } = useWebcam(true);
 
+  // Always enabled: the detect loop waits for the video itself, so the model
+  // download and the camera permission prompt run in parallel.
   const {
     status: trackerStatus,
     error: trackerError,
     hand,
     handedness,
     fps,
-  } = useHandTracker(videoRef, { enabled: cameraStatus === 'ready' });
+  } = useHandTracker(videoRef, { enabled: true });
+
+  const load = useHandTrackerLoad();
+
+  // Re-render every 500ms while loading so the warmup easing / slow warnings move.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (trackerStatus === 'ready') return;
+    const id = setInterval(() => setTick((t) => t + 1), LOAD_TICK_MS);
+    return () => clearInterval(id);
+  }, [trackerStatus]);
+
+  const trackingReady = trackerStatus === 'ready';
+  const view = loadView(load, Date.now());
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [connections, setConnections] = useState<Array<readonly [number, number]>>([]);
@@ -120,7 +144,7 @@ function WebHandCamera({
     onHandRef.current?.(hand, handedness);
   }, [hand, handedness]);
 
-  // Draw the 21 landmarks + bones onto the overlay canvas.
+  // Draw the 21 landmarks + bones onto the overlay canvas (only once tracking is ready).
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -131,6 +155,7 @@ function WebHandCamera({
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
 
+    if (trackerStatus !== 'ready') return;
     if (!hand || hand.length < 21) return;
 
     const color = SKELETON_COLORS[highlight];
@@ -157,7 +182,7 @@ function WebHandCamera({
       ctx.arc(p.x * w, p.y * h, i === 0 ? 6 : 4, 0, Math.PI * 2);
       ctx.fill();
     }
-  }, [hand, connections, highlight]);
+  }, [hand, connections, highlight, trackerStatus]);
 
   const statusText = (() => {
     if (cameraStatus === 'requesting') return 'Starting camera…';
@@ -168,13 +193,24 @@ function WebHandCamera({
     if (cameraStatus === 'error') return cameraError ?? 'Could not start the camera.';
 
     if (cameraStatus === 'ready') {
-      if (trackerStatus === 'loading') return 'Loading hand tracking…';
       if (trackerStatus === 'error') return trackerError ?? 'Could not load hand tracking.';
       if (trackerStatus === 'ready' && !hand) return 'Hold your hand up to the camera ✋';
     }
 
     return null;
   })();
+
+  const cameraLine =
+    cameraStatus === 'ready'
+      ? 'Camera ready ✓'
+      : cameraStatus === 'error'
+        ? (cameraError ?? 'Camera unavailable')
+        : 'Waiting for camera permission…';
+
+  const barFillStyle: ViewStyle = {
+    width: `${view.percent}%`,
+    transition: 'width 300ms ease',
+  } as unknown as ViewStyle;
 
   // The outer box is exactly the 4:3 frame: fixed width when `size` is given,
   // otherwise the full available width capped at 640 — never a larger dark box.
@@ -185,13 +221,13 @@ function WebHandCamera({
     <View
       style={[styles.container, sizeStyle, { borderColor: BORDER_COLORS[highlight] }]}
     >
-      {/* Mirrored selfie view */}
+      {/* Mirrored selfie view — stays mounted while loading so the camera warms up */}
       <video
         ref={videoRef}
         autoPlay
         muted
         playsInline
-        style={videoStyle}
+        style={{ ...videoStyle, opacity: trackingReady ? 1 : 0 }}
       />
       {/* Same mirroring so the skeleton lines up with the video */}
       <canvas
@@ -201,13 +237,40 @@ function WebHandCamera({
         style={canvasStyle}
       />
 
+      {!trackingReady ? (
+        <View style={styles.loadingPanel}>
+          <Text style={styles.loadingEmoji}>✋</Text>
+          <Text style={styles.loadingLabel}>{view.label}</Text>
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, barFillStyle]} />
+          </View>
+          <Text style={styles.percentText}>{`${view.percent}%`}</Text>
+          {view.detail != null ? (
+            <Text style={styles.detailText}>{view.detail}</Text>
+          ) : null}
+          <Text style={styles.cameraText}>{cameraLine}</Text>
+          {trackerStatus === 'error' || load.phase === 'error' ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                preloadHandTracker();
+                if (typeof window !== 'undefined') window.location.reload();
+              }}
+              style={styles.retryButton}
+            >
+              <Text style={styles.retryText}>Try again</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+
       {debug ? (
         <View style={styles.debugBadge} pointerEvents="none">
           <Text style={styles.debugText}>{`${fps} fps · ${trackerStatus}`}</Text>
         </View>
       ) : null}
 
-      {statusText ? (
+      {trackingReady && statusText ? (
         <View style={styles.statusOverlay} pointerEvents="none">
           <Text style={styles.statusText}>{statusText}</Text>
         </View>
@@ -230,6 +293,7 @@ const videoStyle: CSSProperties = {
   transform: 'scaleX(-1)',
   backgroundColor: '#000000',
   pointerEvents: 'none',
+  transition: 'opacity 250ms ease',
 };
 
 const canvasStyle: CSSProperties = {
@@ -270,6 +334,66 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 3,
     backgroundColor: '#000000',
+  },
+  loadingPanel: {
+    ...ABSOLUTE_FILL,
+    backgroundColor: '#1f2235',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  loadingEmoji: {
+    fontSize: 40,
+    marginBottom: 8,
+  },
+  loadingLabel: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 16,
+    textAlign: 'center',
+  },
+  progressTrack: {
+    width: '100%',
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    overflow: 'hidden',
+    marginTop: 12,
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 5,
+    backgroundColor: '#f2c14e',
+  },
+  percentText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+    marginTop: 8,
+  },
+  detailText: {
+    color: '#CBD5E1',
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: 8,
+  },
+  cameraText: {
+    color: '#CBD5E1',
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: 10,
+  },
+  retryButton: {
+    marginTop: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: '#f2c14e',
+  },
+  retryText: {
+    color: '#1f2235',
+    fontSize: 14,
+    fontWeight: '700',
   },
   debugBadge: {
     position: 'absolute',

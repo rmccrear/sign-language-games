@@ -17,3 +17,6 @@ expo-env.d.ts
 
 # local Claude Code settings
 .claude/settings.local.json
+
+# MediaPipe runtime + model (scripts/fetch-mediapipe.ts)
+apps/web/public/mediapipe/
