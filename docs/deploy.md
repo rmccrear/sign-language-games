@@ -37,7 +37,16 @@ cd apps/api && security find-generic-password -s FireworksAI -a fireworks-api-ke
 ## Protection
 
 - `/story/generate` is rate-limited per IP to **10 requests per 60s**
-  (`STORY_LIMITER` binding) to protect the Nexus quota.
+  (`STORY_LIMITER` binding) to protect the Nexus quota. The limiter runs
+  before body validation, so rejected requests still count.
+  - **Tested live (Dec 15):** it enforces, but loosely, as Cloudflare
+    documents (per-location counters, synced asynchronously). From one IP,
+    about 33 requests got through in the first 60s before the first 429.
+    After that, responses mixed 400 and 429, and a 30-request parallel burst
+    was mostly 429. It resets after the window.
+  - Treat the real ceiling as **roughly 3× the configured limit**. For a
+    hard cap (for example a daily per-IP budget), use a Durable Object
+    counter.
 - CORS allows only `ALLOWED_ORIGINS` (localhost, the live web origin) and
   `*.sign-language-games.pages.dev`.
 
