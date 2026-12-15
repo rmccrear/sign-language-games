@@ -20,3 +20,5 @@ expo-env.d.ts
 
 # exported signer samples (local data)
 samples/
+# MediaPipe runtime + model (scripts/fetch-mediapipe.ts)
+apps/web/public/mediapipe/

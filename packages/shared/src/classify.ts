@@ -135,6 +135,20 @@ function halfPartial(ratio: number): number {
   return clamp01(1 - extendedPartial(ratio) - curledPartial(ratio));
 }
 
+const FINGERS_C = ['index', 'middle', 'ring', 'pinky'] as const;
+const C_STRAIGHT_CENTER = 1.29;
+const C_STRAIGHT_WIDTH = 0.035;
+const C_CURL_CENTER = 0.88;
+const C_CURL_WIDTH = 0.05;
+
+/** Bent-but-not-a-fist, with a wide window for loose C hands. */
+function cBentPartial(ratio: number): number {
+  return (
+    sigmoid((C_STRAIGHT_CENTER - ratio) / C_STRAIGHT_WIDTH) *
+    sigmoid((ratio - C_CURL_CENTER) / C_CURL_WIDTH)
+  );
+}
+
 function togetherPartial(gap: number): number {
   return sigmoid((TOGETHER_CENTER - gap) / TOGETHER_WIDTH);
 }
@@ -202,15 +216,20 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
   }
 
   if (letter === 'C') {
+    // Real C hands are often loose: fingers anywhere from clearly bent to
+    // almost straight, and the pinky tends to stay straighter. Score the four
+    // fingers together (one straighter finger should not sink the sign) and
+    // use the thumb position to keep B (thumb folded across palm) out.
+    const bent = (FINGERS_C.map((name) => ({ name, score: cBentPartial(ratios[name]) })));
+    const mean = bent.reduce((acc, b) => acc + b.score, 0) / bent.length;
+    const worst = bent.reduce((a, b) => (b.score < a.score ? b : a));
     return makeScore('C', [
-      { score: halfPartial(ratios.index), hint: 'Bend your index finger into a C' },
-      { score: halfPartial(ratios.middle), hint: 'Bend your middle finger into a C' },
-      { score: halfPartial(ratios.ring), hint: 'Bend your ring finger into a C' },
-      { score: halfPartial(ratios.pinky), hint: 'Bend your pinky finger into a C' },
+      { score: mean, hint: worst.score < 0.4 && worst.name !== 'pinky' ? `Curve your ${worst.name} finger into a C` : 'Curve all your fingers into a C shape' },
       {
         score: openGapPartial(features.thumbToIndexTip),
         hint: 'Open the gap between your thumb and index finger',
       },
+      { score: 1 - acrossPartial(acrossMargin), hint: 'Move your thumb under your fingers, not across your palm' },
     ]);
   }
 

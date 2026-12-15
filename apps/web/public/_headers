@@ -1,0 +1,3 @@
+# Hand-tracking runtime + model (pinned to @mediapipe/tasks-vision version; see scripts/fetch-mediapipe.ts)
+/mediapipe/*
+  Cache-Control: public, max-age=604800

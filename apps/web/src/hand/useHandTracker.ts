@@ -1,5 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { RefObject } from 'react';
+import {
+  initialLoadSnapshot,
+  type LoadSnapshot,
+} from '@sign-language-games/shared';
 
 /**
  * Hand-landmark contract (mirrors @sign-language-games/shared hand.ts).
@@ -25,32 +29,37 @@ export type UseHandTrackerResult = {
   fps: number;
 };
 
-const WASM_FILESET_URL =
-  'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm';
-const MODEL_ASSET_URL =
-  'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+/* ------------------------------------------------------------------ *
+ * Self-hosted MediaPipe assets (apps/web/public/mediapipe/).
+ * Everything is served same-origin: no CDN, no third-party round trip.
+ * ------------------------------------------------------------------ */
 
 /**
- * The MediaPipe ESM bundle is fetched from a CDN at runtime instead of being
- * bundled: its own code performs a dynamic import that Metro cannot parse
+ * The MediaPipe ESM bundle is fetched at runtime instead of being bundled:
+ * its own code performs a dynamic import that Metro cannot parse
  * ("vision_bundle.mjs: Invalid call at line 1"). Nothing in this file may be a
  * runtime import of the package.
  */
-export const MEDIAPIPE_ESM =
-  'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/vision_bundle.mjs';
+export const MEDIAPIPE_ESM = '/mediapipe/vision_bundle.mjs';
+const WASM_LOADER_PATH = '/mediapipe/vision_wasm_internal.js';
+const WASM_BINARY_PATH = '/mediapipe/vision_wasm_internal.wasm';
+const MODEL_PATH = '/mediapipe/hand_landmarker.task';
+
+/** Absolute, same-origin URL for a public asset path. */
+function assetUrl(path: string): string {
+  return new URL(path, window.location.origin).href;
+}
 
 /**
  * The pieces of the vision module this app actually touches, described
  * structurally so the package stays type-only and is never resolved by the
- * bundler.
+ * bundler. The fileset is passed as a plain object, so the module's
+ * FilesetResolver is not part of the contract anymore.
  */
 type VisionModule = {
-  FilesetResolver: {
-    forVisionTasks(basePath: string): Promise<unknown>;
-  };
   HandLandmarker: {
     createFromOptions(
-      filesetResolver: unknown,
+      fileset: unknown,
       options: unknown,
     ): Promise<HandLandmarkerInstance>;
     HAND_CONNECTIONS: unknown;
@@ -60,8 +69,8 @@ type VisionModule = {
 let visionPromise: Promise<VisionModule> | null = null;
 
 /**
- * Loads the vision bundle from the CDN using a runtime import Metro can never
- * see (the specifier is opaque to the bundler). Cached at module level so every
+ * Loads the vision bundle using a runtime import Metro can never see (the
+ * specifier is opaque to the bundler). Cached at module level so every
  * consumer shares one network request.
  */
 export function loadVision(): Promise<VisionModule> {
@@ -70,7 +79,7 @@ export function loadVision(): Promise<VisionModule> {
       u: string,
     ) => Promise<unknown>;
 
-    visionPromise = nativeImport(MEDIAPIPE_ESM)
+    visionPromise = nativeImport(assetUrl(MEDIAPIPE_ESM))
       .then((mod) => mod as VisionModule)
       .catch((err) => {
         visionPromise = null; // let a later mount retry
@@ -80,66 +89,232 @@ export function loadVision(): Promise<VisionModule> {
   return visionPromise;
 }
 
+/* ------------------------------------------------------------------ *
+ * Module-level load store: byte progress + phase, shared by every screen
+ * (the loading UI subscribes to it through useHandTrackerLoad()).
+ * ------------------------------------------------------------------ */
+
+let loadSnapshot: LoadSnapshot = initialLoadSnapshot;
+const loadListeners = new Set<() => void>();
+
+function setLoad(patch: Partial<LoadSnapshot>): void {
+  loadSnapshot = { ...loadSnapshot, ...patch };
+  for (const listener of loadListeners) listener();
+}
+
+export function getLoadSnapshot(): LoadSnapshot {
+  return loadSnapshot;
+}
+
+export function subscribeLoad(listener: () => void): () => void {
+  loadListeners.add(listener);
+  return () => {
+    loadListeners.delete(listener);
+  };
+}
+
+export function useHandTrackerLoad(): LoadSnapshot {
+  return useSyncExternalStore(subscribeLoad, getLoadSnapshot, getLoadSnapshot);
+}
+
+/** Byte-progress notifications are throttled to ~10 Hz. */
+const BYTE_NOTIFY_INTERVAL_MS = 100;
+
+let lastByteNotifyAt = 0;
+let pendingBytes: { engineBytes?: number; modelBytes?: number } | null = null;
+let byteFlushTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Push any pending byte counts into the store immediately. */
+function flushBytes(): void {
+  if (byteFlushTimer != null) {
+    clearTimeout(byteFlushTimer);
+    byteFlushTimer = null;
+  }
+  const patch = pendingBytes;
+  pendingBytes = null;
+  if (!patch) return;
+  lastByteNotifyAt = Date.now();
+  setLoad(patch);
+}
+
+function reportBytes(patch: { engineBytes?: number; modelBytes?: number }): void {
+  pendingBytes = { ...(pendingBytes ?? {}), ...patch };
+  const elapsed = Date.now() - lastByteNotifyAt;
+  if (elapsed >= BYTE_NOTIFY_INTERVAL_MS) {
+    flushBytes();
+    return;
+  }
+  if (byteFlushTimer == null) {
+    byteFlushTimer = setTimeout(flushBytes, BYTE_NOTIFY_INTERVAL_MS - elapsed);
+  }
+}
+
+function resetByteThrottle(): void {
+  if (byteFlushTimer != null) {
+    clearTimeout(byteFlushTimer);
+    byteFlushTimer = null;
+  }
+  pendingBytes = null;
+  lastByteNotifyAt = 0;
+}
+
+/* ------------------------------------------------------------------ *
+ * Streaming download with real byte progress.
+ * ------------------------------------------------------------------ */
+
+async function fetchWithProgress(
+  url: string,
+  onBytes: (loaded: number) => void,
+): Promise<Uint8Array> {
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`Could not download ${url} (HTTP ${res.status}).`);
+  }
+
+  if (!res.body) {
+    const buf = await res.arrayBuffer();
+    onBytes(buf.byteLength);
+    return new Uint8Array(buf);
+  }
+
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let loaded = 0;
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    chunks.push(value);
+    loaded += value.byteLength;
+    onBytes(loaded);
+  }
+
+  const out = new Uint8Array(loaded);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  onBytes(loaded);
+  return out;
+}
+
+/**
+ * A BlobPart must be backed by a plain ArrayBuffer (never a SharedArrayBuffer),
+ * so copy the bytes into one before handing them to URL.createObjectURL.
+ */
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return copy.buffer;
+}
+
 /** Inference runs every animation frame, but React state only updates ~30x/s. */
 const MIN_STATE_INTERVAL_MS = 1000 / 30;
 const FPS_WINDOW_MS = 500;
 
 /* ------------------------------------------------------------------ *
- * Shared HandLandmarker: one instance for every hook consumer.
+ * Shared HandLandmarker: one instance for the whole page session.
  * The module is fetched at runtime so native bundles never execute it.
  * ------------------------------------------------------------------ */
 
 let landmarkerPromise: Promise<HandLandmarkerInstance> | null = null;
-let landmarkerUsers = 0;
 
 async function createLandmarker(): Promise<HandLandmarkerInstance> {
-  const vision = await loadVision();
-  const fileset = await vision.FilesetResolver.forVisionTasks(WASM_FILESET_URL);
-
-  const options = {
-    baseOptions: { modelAssetPath: MODEL_ASSET_URL, delegate: 'GPU' as const },
-    runningMode: 'VIDEO' as const,
-    numHands: 1,
-  };
+  resetByteThrottle();
+  setLoad({
+    phase: 'downloading',
+    engineBytes: 0,
+    modelBytes: 0,
+    startedAt: Date.now(),
+    warmupStartedAt: null,
+    error: null,
+  });
 
   try {
-    return await vision.HandLandmarker.createFromOptions(fileset, options);
-  } catch {
-    // Some browsers/GPUs cannot create a WebGL context; fall back to CPU.
-    return await vision.HandLandmarker.createFromOptions(fileset, {
-      ...options,
-      baseOptions: { modelAssetPath: MODEL_ASSET_URL, delegate: 'CPU' as const },
+    // The engine (wasm binary), the model and the JS bundle all load at once.
+    const [vision, wasmBytes, modelBytes] = await Promise.all([
+      loadVision(),
+      fetchWithProgress(assetUrl(WASM_BINARY_PATH), (loaded) =>
+        reportBytes({ engineBytes: loaded }),
+      ),
+      fetchWithProgress(assetUrl(MODEL_PATH), (loaded) =>
+        reportBytes({ modelBytes: loaded }),
+      ),
+    ]);
+
+    // Always land on the true final byte counts before leaving the download phase.
+    flushBytes();
+    setLoad({
+      phase: 'warmup',
+      warmupStartedAt: Date.now(),
+      engineBytes: wasmBytes.byteLength,
+      modelBytes: modelBytes.byteLength,
     });
+
+    const fileset = {
+      wasmLoaderPath: assetUrl(WASM_LOADER_PATH),
+      wasmBinaryPath: URL.createObjectURL(
+        new Blob([toArrayBuffer(wasmBytes)], { type: 'application/wasm' }),
+      ),
+    };
+
+    const makeOptions = (delegate: 'GPU' | 'CPU') => ({
+      baseOptions: {
+        // A fresh copy per attempt: the runtime takes ownership of the buffer.
+        modelAssetBuffer: new Uint8Array(modelBytes),
+        delegate,
+      },
+      runningMode: 'VIDEO' as const,
+      numHands: 1,
+    });
+
+    let landmarker: HandLandmarkerInstance;
+    try {
+      landmarker = await vision.HandLandmarker.createFromOptions(
+        fileset,
+        makeOptions('GPU'),
+      );
+    } catch {
+      // Some browsers/GPUs cannot create a WebGL context; fall back to CPU.
+      landmarker = await vision.HandLandmarker.createFromOptions(
+        fileset,
+        makeOptions('CPU'),
+      );
+    }
+
+    setLoad({ phase: 'ready', error: null });
+    return landmarker;
+  } catch (err) {
+    flushBytes();
+    const message =
+      err instanceof Error ? err.message : 'Could not load the hand tracking model.';
+    setLoad({ phase: 'error', error: message });
+    throw err;
   }
 }
 
 function acquireLandmarker(): Promise<HandLandmarkerInstance> {
   if (!landmarkerPromise) {
     landmarkerPromise = createLandmarker().catch((err) => {
-      landmarkerPromise = null; // let a later mount retry
+      landmarkerPromise = null; // let a later call retry
       throw err;
     });
   }
   return landmarkerPromise;
 }
 
-function releaseLandmarker(): void {
-  landmarkerUsers = Math.max(0, landmarkerUsers - 1);
-  if (landmarkerUsers === 0 && landmarkerPromise) {
-    const pending = landmarkerPromise;
-    landmarkerPromise = null;
-    void pending
-      .then((landmarker) => {
-        try {
-          landmarker.close();
-        } catch {
-          // already closed
-        }
-      })
-      .catch(() => {
-        // never created
-      });
-  }
+/**
+ * Kick off the download/warmup as early as possible (e.g. on app start), so the
+ * model is already warm by the time a screen mounts a HandCamera. Never throws:
+ * the outcome is reported through the load store.
+ */
+export function preloadHandTracker(): void {
+  if (typeof window === 'undefined') return;
+  acquireLandmarker().catch(() => {
+    // The failure is already recorded in the load snapshot; a later call retries.
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -183,7 +358,6 @@ export function useHandTracker(
 
     setStatus('loading');
     setError(null);
-    landmarkerUsers += 1;
 
     const loop = () => {
       if (cancelled) return;
@@ -251,7 +425,8 @@ export function useHandTracker(
       cancelled = true;
       cancelAnimationFrame(rafId);
       landmarker = null;
-      releaseLandmarker();
+      // The shared landmarker stays alive for the whole page session, so
+      // navigating between screens never re-downloads or re-initializes it.
     };
   }, [enabled, videoRef]);
 

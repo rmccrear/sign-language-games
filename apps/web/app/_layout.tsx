@@ -1,9 +1,25 @@
+import { useEffect } from 'react';
+import { Platform } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ProgressProvider } from '../src/progress/ProgressProvider';
+import { preloadHandTracker } from '../src/hand/useHandTracker';
+
+/** Delay before the background model preload, so the home screen paints first. */
+const PRELOAD_DELAY_MS = 300;
 
 export default function RootLayout() {
+  // Web only: start downloading the hand-tracking model right after the first
+  // paint so it is usually warm before a game screen mounts a HandCamera.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const id = setTimeout(() => {
+      preloadHandTracker();
+    }, PRELOAD_DELAY_MS);
+    return () => clearTimeout(id);
+  }, []);
+
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />

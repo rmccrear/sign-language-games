@@ -164,6 +164,30 @@ version changes, security and secrets, and final review.
   habit. Claude replaced it by excluding tests from the Worker tsconfig,
   which keeps Bun types out of Worker code.
 
+## Session 4: load speed + loose C (Dec 15, evening)
+
+| Task | Model | Rounds | Result |
+| --- | --- | --- | --- |
+| `load-progress.ts` (shared progress model + tests) | deepseek-ultrafast | 1 (12s) | ✅ |
+| Tracker loader: self-hosted assets, streamed byte progress, parallel downloads, preload, keep-alive | deepseek-ultrafast | 2 (14s + 10s) | ✅ (round 1: `Uint8Array` → `BlobPart` type error, fixed itself) |
+| Loading card UI + early preload in the layout | deepseek-ultrafast | 1 (13s) | ✅ |
+
+- **Root cause (found by Claude reading the code):** three things made loading
+  slow. Hand tracking only began after camera permission. The tracker was
+  closed on every screen change. The runtime came from two third-party CDNs.
+  The fix serves the files from the app's own origin (about 12 MB
+  compressed, with a 1-week cache), starts the download at app start, and
+  keeps one tracker for the whole session. It's ready in under 1s locally,
+  with no camera needed.
+- **Loose C (from a real-webcam report):** Claude made this change directly,
+  as tuning work. C now averages a wide "bent" window across the four
+  fingers and adds a thumb-not-across-palm guard against B. A regression test
+  blends the C pose 30–60% toward B.
+- **Workflow bug:** zsh printed `bad substitution` for a `${...}` inside the
+  double-quoted task string. Fireworks still produced the right code from
+  the surrounding text, but task specs should be passed with single quotes
+  or a heredoc.
+
 ## Signer capture session (Dec 15, evening)
 
 Goal: a "Contribute signs" mode. Experienced signers record labeled takes of
