@@ -3,12 +3,25 @@ import {
   INTRO_SCENE_ID,
   getScene,
   type StoryChoice,
+  type StoryChoiceId,
   type StoryScene,
 } from '@sign-language-games/shared';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 
+import { HandCamera } from '../../src/hand/HandCamera';
+import { useSignInput } from '../../src/hand/useSignInput';
 import { postJSON } from '../../src/lib/api';
+import { useProgress } from '../../src/progress/ProgressProvider';
+import XpToast from '../../src/progress/XpToast';
 
 const KNOWN_SIGNS: readonly string[] = [
   'hello',
@@ -22,16 +35,73 @@ const KNOWN_SIGNS: readonly string[] = [
 ];
 const SETTING = 'a busy station cafe';
 const GOAL = 'order something to eat and find your way around the station';
+const XP_PER_CHOICE = 15;
 
 type GenerateResponse = { scene: StoryScene };
 
+const COLORS = {
+  bg: '#FFF9EC',
+  coral: '#FF6B6B',
+  green: '#2EC4B6',
+  blue: '#3A86FF',
+  yellow: '#FFD166',
+  ink: '#2B2D42',
+  card: '#FFFFFF',
+  border: '#F0E4CC',
+  muted: '#8A7F70',
+  track: '#F1E8D6',
+};
+
+const ACCENTS: Record<StoryChoiceId, string> = {
+  A: COLORS.coral,
+  B: COLORS.green,
+  C: COLORS.blue,
+  D: COLORS.yellow,
+};
+
+/** A scene is terminal when every choice loops back to the intro (or it is missing). */
+function isTerminalScene(scene: StoryScene | undefined): boolean {
+  if (!scene) return true;
+  if (scene.choices.length === 0) return true;
+  return scene.choices.every((choice) => choice.nextSceneId === INTRO_SCENE_ID);
+}
+
+function isChoiceId(value: string): value is StoryChoiceId {
+  return value === 'A' || value === 'B' || value === 'C' || value === 'D';
+}
+
 export default function Story() {
+  const { width } = useWindowDimensions();
+  const narrow = width < 760;
+
   const [sceneId, setSceneId] = useState<string>(INTRO_SCENE_ID);
   const [scene, setScene] = useState<StoryScene | null>(null);
+  const [isGenerated, setIsGenerated] = useState(false);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [step, setStep] = useState(1);
+  const [outcome, setOutcome] = useState<StoryChoice | null>(null);
+  const [xpToast, setXpToast] = useState<{ id: number; xp: number } | null>(null);
+  const [celebrate, setCelebrate] = useState<string | null>(null);
 
+  const { dispatch } = useProgress();
+
+  // The confirm handler is created after `useSignInput` (it needs `input.reset`),
+  // so we route the callback through a ref to avoid a cycle.
+  const confirmRef = useRef<(letter: StoryChoiceId) => void>(() => {});
+
+  const input = useSignInput({
+    mode: 'choose',
+    candidates: CHOICE_IDS,
+    onConfirm: (letter: string) => {
+      if (isChoiceId(letter)) {
+        confirmRef.current(letter);
+      }
+    },
+  });
+
+  // --- existing data behaviour: load the scene for the current sceneId ---
   useEffect(() => {
     setLoading(true);
     setError(null);
@@ -42,12 +112,65 @@ export default function Story() {
     } finally {
       setLoading(false);
     }
+    setIsGenerated(false);
+    setOutcome(null);
   }, [sceneId]);
 
-  const choose = (choice: StoryChoice) => {
-    if (!scene) return;
-    setSceneId(choice.nextSceneId);
-  };
+  useEffect(() => {
+    if (!xpToast) return;
+    const timer = setTimeout(() => setXpToast(null), 2200);
+    return () => clearTimeout(timer);
+  }, [xpToast]);
+
+  useEffect(() => {
+    if (!celebrate) return;
+    const timer = setTimeout(() => setCelebrate(null), 2600);
+    return () => clearTimeout(timer);
+  }, [celebrate]);
+
+  const awardXp = useCallback((amount: number) => {
+    setXpToast({ id: Date.now(), xp: amount });
+  }, []);
+
+  const choose = useCallback(
+    (letter: StoryChoiceId) => {
+      if (!scene) return;
+      const choice = scene.choices.find((c) => c.id === letter);
+      if (!choice) return;
+
+      setCelebrate(null);
+      dispatch({ type: 'story-choice', sceneId: scene.id, letter });
+
+      // Generated scenes point at scene ids that do not exist in shared data,
+      // so they always resolve to an outcome card instead of a new scene.
+      if (isGenerated) {
+        dispatch({ type: 'ending-reached', sceneId: choice.nextSceneId });
+        setOutcome(choice);
+        awardXp(XP_PER_CHOICE);
+        // The hand that confirmed is usually still held: wait for a release.
+        input.reset({ requireRelease: true });
+        return;
+      }
+
+      const nextSceneId = choice.nextSceneId;
+      if (isTerminalScene(getScene(nextSceneId))) {
+        dispatch({ type: 'ending-reached', sceneId: nextSceneId });
+        setCelebrate('🎉 Scene complete!');
+      }
+
+      awardXp(XP_PER_CHOICE);
+      setStep((current) => current + 1);
+      setSceneId(nextSceneId);
+      // The hand that confirmed is usually still held: wait for a release so
+      // we do not instantly confirm the next scene's choice too.
+      input.reset({ requireRelease: true });
+    },
+    [scene, isGenerated, dispatch, awardXp, input],
+  );
+
+  useEffect(() => {
+    confirmRef.current = choose;
+  }, [choose]);
 
   const generateNewScene = async () => {
     setGenerating(true);
@@ -59,6 +182,10 @@ export default function Story() {
         knownSigns: [...KNOWN_SIGNS],
       });
       setScene(data.scene);
+      setIsGenerated(true);
+      setOutcome(null);
+      setCelebrate(null);
+      input.reset({ requireRelease: true });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not reach the story generator.');
     } finally {
@@ -66,98 +193,336 @@ export default function Story() {
     }
   };
 
-  return (
-    <View style={styles.container}>
-      <Text style={styles.heading}>🗺️ Sign Quest</Text>
+  const backToCafe = () => {
+    setOutcome(null);
+    setIsGenerated(false);
+    setCelebrate(null);
+    setStep(1);
+    setScene(getScene(INTRO_SCENE_ID) ?? null);
+    setSceneId(INTRO_SCENE_ID);
+    input.reset({ requireRelease: true });
+  };
 
-      {loading ? (
-        <ActivityIndicator size="large" color="#EF476F" />
-      ) : !scene ? (
-        <View style={styles.card}>
-          <Text style={styles.sceneText}>The adventure needs a fresh start…</Text>
-          <Text style={styles.hint}>Try generating a new scene below! ✨</Text>
-        </View>
-      ) : (
-        <View style={styles.card}>
-          <Text style={styles.sceneText}>{scene.prompt}</Text>
-          <View style={styles.choices}>
-            {scene.choices.map((choice) => (
-              <View key={choice.id} style={styles.choiceWrap}>
-                <Text
-                  accessibilityRole="button"
-                  onPress={() => choose(choice)}
-                  style={styles.choiceButton}
-                >
-                  {choice.text}
-                </Text>
+  const activeLetter = input.current.letter ?? null;
+  const holdProgress = Math.min(1, Math.max(0, input.hold.progress));
+  const holdWidth = `${Math.round(holdProgress * 100)}%` as `${number}%`;
+
+  return (
+    <View style={styles.root}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <Text style={styles.title}>🗺️ Sign Quest</Text>
+        <Text style={styles.subtitle}>Sign A, B, C or D to choose your next move.</Text>
+
+        <View style={[styles.layout, narrow && styles.layoutNarrow]}>
+          <View style={styles.main}>
+            {loading ? (
+              <View style={styles.loadingBox}>
+                <ActivityIndicator size="large" color={COLORS.coral} />
               </View>
-            ))}
+            ) : !scene ? (
+              <View style={styles.promptCard}>
+                <Text style={styles.promptText}>The adventure needs a fresh start…</Text>
+                <Text style={styles.hint}>Try generating a new scene below! ✨</Text>
+              </View>
+            ) : (
+              <>
+                <View style={styles.promptCard}>
+                  <View style={styles.promptTop}>
+                    <Text style={styles.counter}>
+                      {isGenerated ? '✨ New scene' : `Scene ${step}`}
+                    </Text>
+                    <Text style={styles.counterHint}>Sign your answer</Text>
+                  </View>
+                  <Text style={styles.promptText}>{scene.prompt}</Text>
+                </View>
+
+                {celebrate ? (
+                  <View style={styles.celebrate}>
+                    <Text style={styles.celebrateText}>{celebrate}</Text>
+                  </View>
+                ) : null}
+
+                {outcome ? (
+                  <View style={styles.outcomeCard}>
+                    <Text style={styles.outcomeKicker}>Outcome</Text>
+                    <Text style={styles.outcomeTitle}>You chose: {outcome.intent}</Text>
+                    <Text style={styles.outcomeText}>{outcome.text}</Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={backToCafe}
+                      style={styles.backButton}
+                    >
+                      <Text style={styles.backButtonText}>Back to the cafe</Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <View style={styles.choiceList}>
+                    {CHOICE_IDS.map((id) => {
+                      const choice = scene.choices.find((c) => c.id === id);
+                      if (!choice) return null;
+                      const accent = ACCENTS[id];
+                      const isActive = activeLetter === id;
+                      const darkBadge = id === 'D';
+                      const tagColor = darkBadge ? COLORS.ink : accent;
+                      const tagBg = darkBadge ? '#FFF3D0' : `${accent}1A`;
+
+                      return (
+                        <Pressable
+                          key={id}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Choice ${id}: ${choice.text}`}
+                          onPress={() => choose(id)}
+                          style={[
+                            styles.choiceCard,
+                            { borderColor: isActive ? accent : COLORS.border },
+                            isActive && styles.choiceCardActive,
+                          ]}
+                        >
+                          <View style={[styles.badge, { backgroundColor: accent }]}>
+                            <Text style={[styles.badgeText, darkBadge && styles.badgeTextDark]}>
+                              {id}
+                            </Text>
+                          </View>
+
+                          <View style={styles.choiceBody}>
+                            <Text style={styles.choiceText}>{choice.text}</Text>
+                            <View style={styles.tagRow}>
+                              <View style={[styles.tag, { backgroundColor: tagBg }]}>
+                                <Text style={[styles.tagText, { color: tagColor }]}>
+                                  {choice.intent}
+                                </Text>
+                              </View>
+                            </View>
+
+                            {isActive ? (
+                              <View style={styles.holdTrack}>
+                                <View
+                                  style={[
+                                    styles.holdFill,
+                                    { width: holdWidth, backgroundColor: accent },
+                                  ]}
+                                />
+                              </View>
+                            ) : null}
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                )}
+              </>
+            )}
+
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={generating ? undefined : generateNewScene}
+              disabled={generating}
+              style={[styles.generateButton, generating && styles.generateButtonDisabled]}
+            >
+              {generating ? <ActivityIndicator color="#FFFFFF" /> : null}
+              <Text style={styles.generateButtonText}>
+                {generating ? 'Generating… ✨' : 'Generate new scene ✨'}
+              </Text>
+            </Pressable>
+          </View>
+
+          <View style={[styles.cameraDock, narrow && styles.cameraDockNarrow]}>
+            <HandCamera onHand={input.onHand} size={240} />
+            <Text style={styles.cameraHint}>
+              {input.waitingForRelease
+                ? 'Drop your hand to sign the next choice ✋'
+                : 'Hold a sign to choose ✋'}
+            </Text>
+            <Text style={styles.noCameraHint}>
+              No camera? Hold the A/B/C/D key to simulate a sign.
+            </Text>
           </View>
         </View>
-      )}
+      </ScrollView>
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-
-      <Text
-        accessibilityRole="button"
-        onPress={generating ? undefined : generateNewScene}
-        style={[styles.generateButton, generating && styles.generateButtonDisabled]}
-      >
-        {generating ? 'Generating… ✨' : 'Generate new scene 🎲'}
-      </Text>
+      <XpToast amount={xpToast ? xpToast.xp : 0} visible={xpToast !== null} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFF9EC',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
+  root: { flex: 1, backgroundColor: COLORS.bg },
+  scroll: { padding: 20, paddingBottom: 48, alignItems: 'center' },
+  title: { fontSize: 30, fontWeight: '900', color: COLORS.ink, marginTop: 8 },
+  subtitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.muted,
+    marginTop: 4,
+    marginBottom: 18,
+    textAlign: 'center',
   },
-  heading: { fontSize: 24, fontWeight: '900', color: '#4A3B2A', marginBottom: 16 },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 28,
+  layout: {
     width: '100%',
-    maxWidth: 480,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
+    maxWidth: 1040,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 20,
+  },
+  layoutNarrow: { flexDirection: 'column', alignItems: 'stretch' },
+  main: { flex: 1, gap: 14 },
+  loadingBox: { paddingVertical: 48, alignItems: 'center' },
+  promptCard: {
+    backgroundColor: COLORS.card,
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 3,
+    borderColor: COLORS.border,
+    shadowColor: COLORS.ink,
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
     elevation: 3,
   },
-  sceneText: { fontSize: 18, color: '#4A3B2A', textAlign: 'center', lineHeight: 26 },
-  hint: { fontSize: 14, color: '#7A6A55', marginTop: 10 },
-  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 24 },
-  choiceWrap: { borderRadius: 18, overflow: 'hidden' },
-  choiceButton: {
-    backgroundColor: '#FFD166',
-    color: '#4A3B2A',
-    fontSize: 16,
-    fontWeight: '800',
-    paddingHorizontal: 24,
-    paddingVertical: 14,
+  promptTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
   },
-  generateButton: {
-    marginTop: 24,
-    backgroundColor: '#118AB2',
-    color: '#FFFFFF',
-    fontSize: 17,
-    fontWeight: '800',
-    borderRadius: 16,
-    paddingHorizontal: 28,
-    paddingVertical: 14,
+  counter: {
+    backgroundColor: COLORS.yellow,
+    color: COLORS.ink,
+    fontSize: 13,
+    fontWeight: '900',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
     overflow: 'hidden',
   },
+  counterHint: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: COLORS.muted,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+  },
+  promptText: { fontSize: 19, lineHeight: 27, fontWeight: '700', color: COLORS.ink },
+  hint: { fontSize: 14, fontWeight: '700', color: COLORS.muted, marginTop: 10 },
+  celebrate: {
+    backgroundColor: '#E9FBF8',
+    borderWidth: 3,
+    borderColor: COLORS.green,
+    borderRadius: 20,
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+    alignItems: 'center',
+  },
+  celebrateText: { fontSize: 16, fontWeight: '900', color: COLORS.ink },
+  choiceList: { gap: 12 },
+  choiceCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 14,
+    backgroundColor: COLORS.card,
+    borderRadius: 20,
+    borderWidth: 3,
+    padding: 16,
+    shadowColor: COLORS.ink,
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
+  },
+  choiceCardActive: { backgroundColor: '#FFFDF6', shadowOpacity: 0.2, elevation: 6 },
+  badge: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { fontSize: 26, fontWeight: '900', color: '#FFFFFF' },
+  badgeTextDark: { color: COLORS.ink },
+  choiceBody: { flex: 1, gap: 8 },
+  choiceText: { fontSize: 16, lineHeight: 23, fontWeight: '700', color: COLORS.ink },
+  tagRow: { flexDirection: 'row' },
+  tag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  tagText: { fontSize: 11, fontWeight: '900', letterSpacing: 0.5, textTransform: 'uppercase' },
+  holdTrack: {
+    height: 12,
+    borderRadius: 999,
+    backgroundColor: COLORS.track,
+    overflow: 'hidden',
+  },
+  holdFill: { height: 12, borderRadius: 999 },
+  outcomeCard: {
+    backgroundColor: COLORS.card,
+    borderRadius: 20,
+    borderWidth: 3,
+    borderColor: COLORS.green,
+    padding: 20,
+    gap: 10,
+    shadowColor: COLORS.ink,
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
+  outcomeKicker: {
+    fontSize: 12,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    color: COLORS.green,
+  },
+  outcomeTitle: { fontSize: 20, fontWeight: '900', color: COLORS.ink },
+  outcomeText: { fontSize: 16, lineHeight: 23, fontWeight: '600', color: COLORS.muted },
+  backButton: {
+    alignSelf: 'flex-start',
+    marginTop: 4,
+    backgroundColor: COLORS.green,
+    borderRadius: 20,
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+  },
+  backButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '900' },
+  generateButton: {
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 4,
+    backgroundColor: COLORS.blue,
+    borderRadius: 20,
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+  },
   generateButtonDisabled: { opacity: 0.6 },
-  error: { color: '#EF476F', marginTop: 12, textAlign: 'center' },
+  generateButtonText: { color: '#FFFFFF', fontSize: 17, fontWeight: '900' },
+  error: { color: COLORS.coral, fontWeight: '800', textAlign: 'center' },
+  cameraDock: {
+    width: 280,
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.card,
+    borderRadius: 20,
+    borderWidth: 3,
+    borderColor: COLORS.border,
+    padding: 14,
+    shadowColor: COLORS.ink,
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
+  cameraDockNarrow: { width: '100%' },
+  cameraHint: { fontSize: 13, fontWeight: '900', color: COLORS.ink, textAlign: 'center' },
+  noCameraHint: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.muted,
+    textAlign: 'center',
+  },
 });
 
 // CHOICE_IDS is re-exported here for tooling/lint friendliness; the scene's own
-// choices drive the buttons rendered above.
+// choices drive the cards rendered above.
 export const _choiceIds = CHOICE_IDS;

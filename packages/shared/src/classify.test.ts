@@ -1,0 +1,72 @@
+import { describe, expect, test } from 'bun:test';
+import { MATCH_THRESHOLD, SIGN_LETTERS, type SignLetter } from './hand';
+import { rankLetters, scoreLetter } from './classify';
+import { makeHand, type MakeHandOptions } from './hand-fixtures';
+
+const LETTERS: readonly SignLetter[] = ['A', 'B', 'C', 'D'];
+
+const TRANSFORMS: MakeHandOptions[] = [
+  {},
+  { scale: 0.5 },
+  { scale: 2 },
+  { rotateDeg: 25 },
+  { rotateDeg: -25 },
+  { mirror: true },
+  { translate: { x: 0.2, y: -0.1 } },
+  ...[1, 2, 3, 4, 5].map((seed) => ({ jitter: 0.004, seed })),
+];
+
+describe('classify letters', () => {
+  for (const letter of LETTERS) {
+    test(`${letter} matches and ranks first across transforms`, () => {
+      for (const opts of TRANSFORMS) {
+        const hand = makeHand(letter, opts);
+        const own = scoreLetter(hand, letter);
+        expect(own.score).toBeGreaterThanOrEqual(MATCH_THRESHOLD);
+
+        const ranked = rankLetters(hand);
+        expect(ranked[0]?.letter).toBe(letter);
+
+        const rankedOwn = ranked.find((r) => r.letter === letter);
+        expect(rankedOwn?.score).toBeGreaterThanOrEqual(MATCH_THRESHOLD);
+      }
+    });
+  }
+
+  test('open and fist are rejected appropriately', () => {
+    const open = makeHand('open');
+    for (const letter of ['A', 'C', 'D'] as const) {
+      expect(scoreLetter(open, letter).score).toBeLessThan(MATCH_THRESHOLD);
+    }
+
+    const fistRanked = rankLetters(makeHand('fist'));
+    expect(fistRanked[0]?.letter).not.toBe('B');
+  });
+
+  test('rankLetters respects candidates and sorts descending', () => {
+    const hand = makeHand('C');
+    const candidates: readonly SignLetter[] = ['A', 'C', 'D'];
+    const ranked = rankLetters(hand, candidates);
+
+    expect(ranked.map((r) => r.letter).sort()).toEqual([...candidates].sort());
+    expect(ranked[0]?.letter).toBe('C');
+
+    for (let i = 1; i < ranked.length; i++) {
+      expect(ranked[i - 1]!.score).toBeGreaterThanOrEqual(ranked[i]!.score);
+    }
+
+    expect(rankLetters(hand).map((r) => r.letter).sort()).toEqual([...SIGN_LETTERS].sort());
+  });
+
+  test('low-confidence scores include hints', () => {
+    for (const pose of ['open', 'fist'] as const) {
+      const hand = makeHand(pose);
+      for (const letter of SIGN_LETTERS) {
+        const result = scoreLetter(hand, letter);
+        if (result.score < MATCH_THRESHOLD) {
+          expect(result.hints.length).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+});

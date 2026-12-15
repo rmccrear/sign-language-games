@@ -23,6 +23,59 @@ Runtime use, where Fireworks powers the game itself: `/story/generate` returns
 a valid, mostly intent-distinct scene in about 2s, and it works from the
 browser UI.
 
+## Session 2: building the playable app (Dec 15, afternoon)
+
+Claude wrote the contracts (`hand.ts`, `lessons.ts`, `progress.ts`, and the
+MediaPipe API excerpt) and Fireworks wrote the implementation, through
+`fw-task`.
+
+**Totals:**
+- 17 tasks, 30 rounds, about 45 minutes of model time, about 490k output
+  tokens.
+- 8 tasks passed on the first round.
+- 2 tasks failed after 4 rounds, both caused by workflow bugs (listed below).
+- 1 task "passed" with an empty file (also listed below).
+
+| Model (via `auto`) | Calls | Avg time | Avg output |
+| --- | --- | --- | --- |
+| deepseek-v4p1-flash-ultrafast | 12+ | **~17s** | ~16k tok |
+| glm-5p3 | 17 | **~140s** | ~17k tok |
+
+The same tasks pass on either model. GLM is about 8× slower, and on Pro we
+can't choose the model (only `auto`).
+
+What Fireworks built: the A–D hand classifier (scale, rotation, and mirror
+invariant, with coaching hints), the synthetic hand fixtures, the
+hold-to-confirm state machine, progress, XP, levels and streaks, the MediaPipe
+webcam layer, the `useSignInput` hook with keyboard simulation, and the
+Hold It!, Sign Quest, home, and Sign Card screens. There are **70 tests**,
+all passing. In the browser, the simulated A confirms in 0.6s for +15 XP, and
+a wrong sign (B) is rejected with correct coaching.
+
+### Workflow bugs found (and fixed in `fw-task`)
+
+| Bug | Cost | Fix |
+| --- | --- | --- |
+| Parallel runs shared prompt filenames (same millisecond), so tasks got each other's prompts | about 15 min plus a failed classifier task | pid and random suffix on prompt files |
+| An empty file "passed" because the check only looked for errors *mentioning* the file | a false pass; 2 later tasks worked around the missing hook (one duplicated its logic) | reject empty files; checks must assert positively (required exports and usages) |
+| `bun test \| tail` hid failing tests | risk of a false pass | `set -o pipefail` in checks |
+| Cut-off replies gave a generic "bad JSON" message | wasted rounds | detect max_tokens and tell the model to think briefly |
+| zsh expanded `[letter]` paths in the shell | 1 aborted run | quote route paths |
+| Per-file tsc missed the package's `noUncheckedIndexedAccess` | a late-found type error | checks use the package tsconfig |
+
+### Model behaviors to watch
+
+- **Big math plus a fixture task in one call** ran out of tokens on
+  reasoning 4 times. Split into fixtures, then the classifier, it passed in 2
+  rounds and 1 round.
+- **It works around a missing contract instead of reporting it**: it copied
+  types, cast to `as any`, or re-implemented the missing hook. → Checks forbid
+  `as any` and local re-implementations, and require the real import.
+- **It repeated the stray-`n` JSX typo** (GLM, twice).
+- **A behavior bug that types can't catch** (a held sign confirmed twice
+  across scenes) was found in browser QA. Fireworks fixed it in 1 round once
+  it was described.
+
 ## What it's good at
 
 - **Contained grunt work given real context:** fixing code against types it

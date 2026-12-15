@@ -1,0 +1,229 @@
+import { describe, expect, test } from 'bun:test';
+import {
+  applyProgressEvent,
+  initialProgress,
+  levelFromXp,
+} from './progress-logic';
+import { XP, MASTERY_HITS, type Progress } from './progress';
+import type { SignLetter } from './hand';
+
+const TODAY = '2024-06-10';
+
+function withLastPlayed(p: Progress, lastPlayed: string | null, streak = 3): Progress {
+  return { ...p, lastPlayed, streak };
+}
+
+describe('initialProgress', () => {
+  test('fresh state', () => {
+    const p = initialProgress();
+    expect(p.xp).toBe(0);
+    expect(p.streak).toBe(0);
+    expect(p.lastPlayed).toBeNull();
+    expect(p.endings).toEqual([]);
+    for (const letter of ['A', 'B', 'C', 'D'] as SignLetter[]) {
+      expect(p.deck[letter]).toEqual({ mastery: 'new', hits: 0, bestMs: null });
+    }
+  });
+
+  test('returns a fresh object each call', () => {
+    const a = initialProgress();
+    const b = initialProgress();
+    expect(a).not.toBe(b);
+    expect(a.deck).not.toBe(b.deck);
+  });
+});
+
+describe('streak', () => {
+  test('first ever event starts streak at 1', () => {
+    const out = applyProgressEvent(initialProgress(), { type: 'story-choice', sceneId: 's1', letter: 'A' }, TODAY);
+    expect(out.streak).toBe(1);
+    expect(out.lastPlayed).toBe(TODAY);
+  });
+
+  test('same day keeps streak', () => {
+    const p = withLastPlayed(initialProgress(), TODAY, 4);
+    const out = applyProgressEvent(p, { type: 'story-choice', sceneId: 's1', letter: 'A' }, TODAY);
+    expect(out.streak).toBe(4);
+  });
+
+  test('yesterday increments streak', () => {
+    const p = withLastPlayed(initialProgress(), '2024-06-09', 4);
+    const out = applyProgressEvent(p, { type: 'story-choice', sceneId: 's1', letter: 'A' }, TODAY);
+    expect(out.streak).toBe(5);
+  });
+
+  test('gap resets streak to 1', () => {
+    const p = withLastPlayed(initialProgress(), '2024-06-07', 4);
+    const out = applyProgressEvent(p, { type: 'story-choice', sceneId: 's1', letter: 'A' }, TODAY);
+    expect(out.streak).toBe(1);
+  });
+
+  test('month boundary: Jan 31 then Feb 1 counts as yesterday', () => {
+    const p = withLastPlayed(initialProgress(), '2024-01-31', 2);
+    const out = applyProgressEvent(p, { type: 'story-choice', sceneId: 's1', letter: 'A' }, '2024-02-01');
+    expect(out.streak).toBe(3);
+  });
+
+  test('month boundary: Feb 28 then Feb 29 (leap year) counts as yesterday', () => {
+    const p = withLastPlayed(initialProgress(), '2024-02-28', 1);
+    const out = applyProgressEvent(p, { type: 'story-choice', sceneId: 's1', letter: 'A' }, '2024-02-29');
+    expect(out.streak).toBe(2);
+  });
+
+  test('year boundary: Dec 31 then Jan 1 counts as yesterday', () => {
+    const p = withLastPlayed(initialProgress(), '2023-12-31', 7);
+    const out = applyProgressEvent(p, { type: 'story-choice', sceneId: 's1', letter: 'A' }, '2024-01-01');
+    expect(out.streak).toBe(8);
+  });
+});
+
+describe('lesson-viewed', () => {
+  test('awards xp and new -> seen', () => {
+    const out = applyProgressEvent(initialProgress(), { type: 'lesson-viewed', letter: 'B' }, TODAY);
+    expect(out.xp).toBe(XP.lessonViewed);
+    expect(out.deck.B.mastery).toBe('seen');
+    expect(out.deck.B.hits).toBe(0);
+    expect(out.deck.A.mastery).toBe('new');
+  });
+
+  test('does not downgrade higher mastery', () => {
+    const p = initialProgress();
+    const q: Progress = {
+      ...p,
+      deck: { ...p.deck, C: { mastery: 'fluent', hits: 20, bestMs: 500 } },
+    };
+    const out = applyProgressEvent(q, { type: 'lesson-viewed', letter: 'C' }, TODAY);
+    expect(out.deck.C.mastery).toBe('fluent');
+  });
+});
+
+describe('sign-confirmed', () => {
+  test('awards xp, counts hit, records best time, at least seen', () => {
+    const out = applyProgressEvent(initialProgress(), { type: 'sign-confirmed', letter: 'A', ms: 2000, source: 'practice' }, TODAY);
+    expect(out.xp).toBe(XP.signConfirmed);
+    expect(out.deck.A.hits).toBe(1);
+    expect(out.deck.A.bestMs).toBe(2000);
+    expect(out.deck.A.mastery).toBe('seen');
+  });
+
+  test('fast sign bonus under 1500ms', () => {
+    const out = applyProgressEvent(initialProgress(), { type: 'sign-confirmed', letter: 'A', ms: 1499, source: 'practice' }, TODAY);
+    expect(out.xp).toBe(XP.signConfirmed + XP.fastSignBonus);
+  });
+
+  test('no fast bonus at exactly 1500ms', () => {
+    const out = applyProgressEvent(initialProgress(), { type: 'sign-confirmed', letter: 'A', ms: 1500, source: 'practice' }, TODAY);
+    expect(out.xp).toBe(XP.signConfirmed);
+  });
+
+  test('bestMs is the minimum', () => {
+    let p = applyProgressEvent(initialProgress(), { type: 'sign-confirmed', letter: 'A', ms: 2000, source: 'practice' }, TODAY);
+    p = applyProgressEvent(p, { type: 'sign-confirmed', letter: 'A', ms: 900, source: 'practice' }, TODAY);
+    p = applyProgressEvent(p, { type: 'sign-confirmed', letter: 'A', ms: 1200, source: 'practice' }, TODAY);
+    expect(p.deck.A.bestMs).toBe(900);
+    expect(p.deck.A.hits).toBe(3);
+  });
+
+  test('mastery ladder from hits', () => {
+    let p = initialProgress();
+    for (let i = 1; i <= MASTERY_HITS.fluent; i++) {
+      p = applyProgressEvent(p, { type: 'sign-confirmed', letter: 'D', ms: 2000, source: 'story' }, TODAY);
+      if (i < MASTERY_HITS.practiced) expect(p.deck.D.mastery).toBe('seen');
+      else if (i < MASTERY_HITS.fluent) expect(p.deck.D.mastery).toBe('practiced');
+      else expect(p.deck.D.mastery).toBe('fluent');
+    }
+    expect(p.deck.D.mastery).toBe('fluent');
+    expect(p.deck.D.hits).toBe(MASTERY_HITS.fluent);
+  });
+});
+
+describe('story-choice', () => {
+  test('awards xp', () => {
+    const out = applyProgressEvent(initialProgress(), { type: 'story-choice', sceneId: 's1', letter: 'A' }, TODAY);
+    expect(out.xp).toBe(XP.storyChoice);
+  });
+});
+
+describe('ending-reached', () => {
+  test('new ending awards xp and is recorded once', () => {
+    const p = initialProgress();
+    const out = applyProgressEvent(p, { type: 'ending-reached', sceneId: 'end-happy' }, TODAY);
+    expect(out.xp).toBe(XP.newEnding);
+    expect(out.endings).toEqual(['end-happy']);
+  });
+
+  test('duplicate ending awards nothing and is not duplicated', () => {
+    let p = applyProgressEvent(initialProgress(), { type: 'ending-reached', sceneId: 'end-happy' }, TODAY);
+    p = applyProgressEvent(p, { type: 'story-choice', sceneId: 's1', letter: 'A' }, TODAY);
+    const out = applyProgressEvent(p, { type: 'ending-reached', sceneId: 'end-happy' }, TODAY);
+    expect(out.xp).toBe(p.xp);
+    expect(out.endings).toEqual(['end-happy']);
+  });
+});
+
+describe('levelFromXp', () => {
+  test('level 1 at 0 xp with 100 needed for level 2', () => {
+    expect(levelFromXp(0)).toEqual({ level: 1, intoLevel: 0, forNext: 100 });
+  });
+
+  test('level 2 exactly at 100 xp', () => {
+    expect(levelFromXp(100)).toEqual({ level: 2, intoLevel: 0, forNext: 200 });
+  });
+
+  test('level 3 exactly at 300 xp', () => {
+    expect(levelFromXp(300)).toEqual({ level: 3, intoLevel: 0, forNext: 300 });
+  });
+
+  test('mid-level values', () => {
+    expect(levelFromXp(99)).toEqual({ level: 1, intoLevel: 99, forNext: 1 });
+    expect(levelFromXp(250)).toEqual({ level: 2, intoLevel: 150, forNext: 50 });
+    expect(levelFromXp(599)).toEqual({ level: 3, intoLevel: 299, forNext: 1 });
+  });
+
+  test('level 4 exactly at 600 xp (100*n*(n+1)/2 cumulative)', () => {
+    expect(levelFromXp(600)).toEqual({ level: 4, intoLevel: 0, forNext: 400 });
+  });
+});
+
+describe('immutability', () => {
+  function deepFreeze<T>(value: T): T {
+    if (value && typeof value === 'object') {
+      Object.freeze(value);
+      for (const key of Object.keys(value as Record<string, unknown>)) {
+        deepFreeze((value as Record<string, unknown>)[key]);
+      }
+    }
+    return value;
+  }
+
+  test('input progress is never mutated (deep frozen)', () => {
+    const events: Parameters<typeof applyProgressEvent>[1][] = [
+      { type: 'lesson-viewed', letter: 'A' },
+      { type: 'sign-confirmed', letter: 'B', ms: 800, source: 'practice' },
+      { type: 'story-choice', sceneId: 's1', letter: 'C' },
+      { type: 'ending-reached', sceneId: 'e1' },
+    ];
+    for (const e of events) {
+      const p = withLastPlayed(initialProgress(), '2024-06-09', 2);
+      deepFreeze(p);
+      const snapshot = JSON.parse(JSON.stringify(p));
+      const out = applyProgressEvent(p, e, TODAY);
+      expect(p).toEqual(snapshot);
+      expect(out).not.toBe(p);
+      expect(out.deck).not.toBe(p.deck);
+      expect(out.deck.A).not.toBe(p.deck.A);
+      expect(out.endings).not.toBe(p.endings);
+    }
+  });
+
+  test('no shared mutable structure: new deck, copied records, new endings array', () => {
+    const p = initialProgress();
+    const out = applyProgressEvent(p, { type: 'sign-confirmed', letter: 'A', ms: 1200, source: 'practice' }, TODAY);
+    expect(out.deck).not.toBe(p.deck);
+    expect(out.deck.A).not.toBe(p.deck.A);
+    expect(out.deck.B).not.toBe(p.deck.B);
+    expect(out.deck.B).toEqual(p.deck.B);
+    expect(out.endings).not.toBe(p.endings);
+    expect(out.endings).toEqual(p.endings);
+  });
+});

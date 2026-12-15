@@ -1,0 +1,44 @@
+import type { SignLetter } from './hand';
+
+/** Mastery ladder for a sign in the player's Sign Deck. */
+export type Mastery = 'new' | 'seen' | 'practiced' | 'fluent';
+
+export type SignRecord = {
+  mastery: Mastery;
+  /** Successful confirmed signs (practice or story). */
+  hits: number;
+  /** Best time-to-confirm in ms (lower is better), null if never. */
+  bestMs: number | null;
+};
+
+export type Progress = {
+  xp: number;
+  /** Consecutive days played. */
+  streak: number;
+  /** Local date (YYYY-MM-DD) of last play, null if never. */
+  lastPlayed: string | null;
+  deck: Record<SignLetter, SignRecord>;
+  /** Story scene ids reached that have no further branching (collectible endings). */
+  endings: string[];
+};
+
+export type ProgressEvent =
+  | { type: 'lesson-viewed'; letter: SignLetter }
+  | { type: 'sign-confirmed'; letter: SignLetter; ms: number; source: 'practice' | 'story' }
+  | { type: 'story-choice'; sceneId: string; letter: SignLetter }
+  | { type: 'ending-reached'; sceneId: string };
+
+export const XP = {
+  lessonViewed: 5,
+  signConfirmed: 10,
+  fastSignBonus: 5, // confirmed in < 1500ms
+  storyChoice: 15,
+  newEnding: 50,
+} as const;
+
+/** Hits needed to reach each mastery level (from 'seen'). */
+export const MASTERY_HITS = { practiced: 3, fluent: 10 } as const;
+
+/** Implemented in progress-logic.ts (pure). `today` is a local YYYY-MM-DD string. */
+export type ApplyProgressEvent = (p: Progress, e: ProgressEvent, today: string) => Progress;
+export type InitialProgress = () => Progress;

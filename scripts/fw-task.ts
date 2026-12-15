@@ -64,14 +64,16 @@ async function buildPrompt(feedback?: string) {
 
 function runCheck(): { ok: boolean; out: string } {
   if (!check) return { ok: true, out: "" };
-  const p = Bun.spawnSync(["bash", "-lc", check], { cwd: root });
+  // pipefail: `bun test | tail` must not hide a failing test run
+  const p = Bun.spawnSync(["bash", "-c", `set -o pipefail; ${check}`], { cwd: root });
   const out = (p.stdout.toString() + p.stderr.toString()).trim();
   return { ok: p.exitCode === 0, out: out.slice(-6000) };
 }
 
 const dir = resolve(root, ".fw");
 mkdirSync(dir, { recursive: true });
-const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+// pid + random suffix: parallel fw-task runs must never share prompt files
+const stamp = `${new Date().toISOString().replace(/[:.]/g, "-")}-${process.pid}-${Math.random().toString(36).slice(2, 6)}`;
 const log: any = { at: new Date().toISOString(), task: task.trim().slice(0, 300), edit, ctx, check, rounds: [] };
 
 let feedback: string | undefined;
@@ -93,15 +95,21 @@ for (let r = 1; r <= rounds; r++) {
   try {
     data = JSON.parse(call.stdout.toString().trim().replace(/^```(?:json)?\s*|\s*```$/g, ""));
   } catch {
-    round.result = "bad-json";
+    const truncated = /hit max_tokens/.test(stderr);
+    round.result = truncated ? "truncated" : "bad-json";
     log.rounds.push(round);
-    feedback = `Your reply was not valid JSON (possibly truncated). Return smaller, complete JSON.`;
+    console.error(`[fw-task] ${round.result}: no usable JSON`);
+    feedback = truncated
+      ? `Your previous reply ran out of tokens before finishing (you spent them thinking). Think briefly, then output the JSON directly. Keep code compact.`
+      : `Your reply was not valid JSON. Return only the JSON object.`;
     continue;
   }
-  const written: string[] = [], rejected: string[] = [];
+  const written: string[] = [], rejected: string[] = [], empty: string[] = [];
   for (const f of data.files ?? []) {
     const rel = relative(root, resolve(root, f.path));
     if (!edit.includes(rel)) { rejected.push(rel); continue; }
+    // Guard: an empty file "passes" type checks trivially — never accept one.
+    if (typeof f.content !== "string" || f.content.trim().length < 20) { empty.push(rel); continue; }
     mkdirSync(dirname(resolve(root, rel)), { recursive: true });
     writeFileSync(resolve(root, rel), f.content);
     written.push(rel);
@@ -110,6 +118,21 @@ for (let r = 1; r <= rounds; r++) {
   if (rejected.length) round.rejected = rejected;
   if (data.notes) console.error(`[fw-task] notes: ${data.notes}`);
   console.error(`[fw-task] wrote: ${written.join(", ") || "(nothing)"}${rejected.length ? ` | REJECTED (out of scope): ${rejected.join(", ")}` : ""}`);
+
+  // Guard: every editable file must exist with real content after the round.
+  const missing = [];
+  for (const p of edit) {
+    const c = await read(p);
+    if (c === null || c.trim().length < 20) missing.push(p);
+  }
+  if (empty.length || missing.length) {
+    round.result = "empty";
+    round.empty = [...new Set([...empty, ...missing])];
+    log.rounds.push(round);
+    console.error(`[fw-task] empty/missing files: ${round.empty.join(", ")}`);
+    feedback = `These files were empty or missing in your reply: ${round.empty.join(", ")}. Return their COMPLETE content.`;
+    continue;
+  }
 
   const c = runCheck();
   round.result = c.ok ? "pass" : "fail";

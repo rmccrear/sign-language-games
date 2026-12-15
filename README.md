@@ -138,7 +138,8 @@ written during the event.
   Practice → Produce), webcam grading of A–D with MediaPipe, and a branching
   story where you sign A–D to choose. The prototype's opening scene (a station
   cafe with hungry / north / bus / hello choices) was reused as the first story
-  scene in `packages/shared`. No prototype code was copied. This repo is a
+  scene in `packages/shared`, and the A–D signing tips in `lessons.ts` are
+  adapted from it. No prototype code was copied. This repo is a
   fresh implementation.
 - The deploy shape (Cloudflare Worker + Pages + Neon) follows my other app,
   `Lingua-Lens-Explorer`. No code was copied.

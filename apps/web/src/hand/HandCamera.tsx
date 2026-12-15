@@ -1,0 +1,280 @@
+import { useEffect, useRef, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import type { HandLandmarks } from './useHandTracker';
+import { useHandTracker } from './useHandTracker';
+import { useWebcam } from './useWebcam';
+
+export type HandCameraProps = {
+  onHand?: (hand: HandLandmarks | null, handedness: 'Left' | 'Right' | null) => void;
+  highlight?: 'none' | 'good' | 'bad';
+  size?: number;
+  children?: ReactNode;
+};
+
+type Highlight = 'none' | 'good' | 'bad';
+
+const BORDER_COLORS: Record<Highlight, string> = {
+  none: '#94A3B8',
+  good: '#34D399',
+  bad: '#FF7A6B',
+};
+
+const SKELETON_COLORS: Record<Highlight, string> = {
+  none: '#7DD3FC',
+  good: '#34D399',
+  bad: '#FF7A6B',
+};
+
+/** Webcam video is 640x480 (4:3) — keep the canvas in the same space. */
+const VIDEO_WIDTH = 640;
+const VIDEO_HEIGHT = 480;
+const ASPECT = VIDEO_HEIGHT / VIDEO_WIDTH;
+
+/** Absolute-fill style (this react-native version lacks absoluteFillObject). */
+const ABSOLUTE_FILL = {
+  position: 'absolute',
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+} as const;
+
+/**
+ * Webcam + hand-landmark overlay. Web only; on native we render a friendly card.
+ */
+export function HandCamera(props: HandCameraProps) {
+  if (Platform.OS !== 'web') {
+    return (
+      <View style={styles.nativeCard}>
+        <Text style={styles.nativeTitle}>Webcam practice works in the web version</Text>
+        <Text style={styles.nativeBody}>
+          Open this activity in a browser to practice signs with your camera.
+        </Text>
+      </View>
+    );
+  }
+
+  return <WebHandCamera {...props} />;
+}
+
+function WebHandCamera({ onHand, highlight = 'none', size = 320, children }: HandCameraProps) {
+  const {
+    videoRef,
+    status: cameraStatus,
+    error: cameraError,
+  } = useWebcam(true);
+
+  const {
+    status: trackerStatus,
+    error: trackerError,
+    hand,
+    handedness,
+  } = useHandTracker(videoRef, { enabled: cameraStatus === 'ready' });
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [connections, setConnections] = useState<Array<readonly [number, number]>>([]);
+
+  // The connection graph lives on the lazily loaded MediaPipe module.
+  useEffect(() => {
+    let cancelled = false;
+
+    void import('@mediapipe/tasks-vision')
+      .then((vision) => {
+        if (cancelled) return;
+        const raw = vision.HandLandmarker.HAND_CONNECTIONS as unknown as ReadonlyArray<any>;
+        const pairs: Array<readonly [number, number]> = [];
+        for (const c of raw ?? []) {
+          if (Array.isArray(c)) {
+            pairs.push([Number(c[0]), Number(c[1])] as const);
+          } else if (c && typeof c.start === 'number' && typeof c.end === 'number') {
+            pairs.push([Number(c.start), Number(c.end)] as const);
+          }
+        }
+        setConnections(pairs);
+      })
+      .catch(() => {
+        // Drawing simply falls back to joints only.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Notify the parent whenever the tracked hand changes (ref keeps it stable).
+  const onHandRef = useRef(onHand);
+  onHandRef.current = onHand;
+  useEffect(() => {
+    onHandRef.current?.(hand, handedness);
+  }, [hand, handedness]);
+
+  // Draw the 21 landmarks + bones onto the overlay canvas.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    if (!hand || hand.length < 21) return;
+
+    const color = SKELETON_COLORS[highlight];
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    for (const [a, b] of connections) {
+      const pa = hand[a];
+      const pb = hand[b];
+      if (!pa || !pb) continue;
+      ctx.beginPath();
+      ctx.moveTo(pa.x * w, pa.y * h);
+      ctx.lineTo(pb.x * w, pb.y * h);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = color;
+    for (let i = 0; i < hand.length; i += 1) {
+      const p = hand[i];
+      ctx.beginPath();
+      ctx.arc(p.x * w, p.y * h, i === 0 ? 6 : 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }, [hand, connections, highlight]);
+
+  const statusText = (() => {
+    if (cameraStatus === 'requesting') return 'Starting camera…';
+    if (cameraStatus === 'denied') return cameraError ?? 'Camera permission denied.';
+    if (cameraStatus === 'unsupported') {
+      return cameraError ?? 'Webcam is not supported in this browser.';
+    }
+    if (cameraStatus === 'error') return cameraError ?? 'Could not start the camera.';
+
+    if (cameraStatus === 'ready') {
+      if (trackerStatus === 'loading') return 'Loading hand tracking…';
+      if (trackerStatus === 'error') return trackerError ?? 'Could not load hand tracking.';
+      if (trackerStatus === 'ready' && !hand) return 'Hold your hand up to the camera ✋';
+    }
+
+    return null;
+  })();
+
+  const boxHeight = Math.round(size * ASPECT);
+
+  return (
+    <View
+      style={[
+        styles.container,
+        { width: size, height: boxHeight, borderColor: BORDER_COLORS[highlight] },
+      ]}
+    >
+      {/* Mirrored selfie view */}
+      <video
+        ref={videoRef}
+        autoPlay
+        muted
+        playsInline
+        style={videoStyle}
+      />
+      {/* Same mirroring so the skeleton lines up with the video */}
+      <canvas
+        ref={canvasRef}
+        width={VIDEO_WIDTH}
+        height={VIDEO_HEIGHT}
+        style={canvasStyle}
+      />
+
+      {statusText ? (
+        <View style={styles.statusOverlay} pointerEvents="none">
+          <Text style={styles.statusText}>{statusText}</Text>
+        </View>
+      ) : null}
+
+      {children ? (
+        <View style={styles.overlay} pointerEvents="box-none">
+          {children}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const videoStyle: CSSProperties = {
+  position: 'absolute',
+  top: 0,
+  left: 0,
+  width: '100%',
+  height: '100%',
+  objectFit: 'cover',
+  transform: 'scaleX(-1)',
+  backgroundColor: '#000000',
+  pointerEvents: 'none',
+};
+
+const canvasStyle: CSSProperties = {
+  position: 'absolute',
+  top: 0,
+  left: 0,
+  width: '100%',
+  height: '100%',
+  transform: 'scaleX(-1)',
+  pointerEvents: 'none',
+};
+
+const styles = StyleSheet.create({
+  nativeCard: {
+    padding: 20,
+    borderRadius: 16,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    maxWidth: 360,
+  },
+  nativeTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0F172A',
+    textAlign: 'center',
+    marginBottom: 6,
+  },
+  nativeBody: {
+    fontSize: 14,
+    color: '#475569',
+    textAlign: 'center',
+  },
+  container: {
+    position: 'relative',
+    overflow: 'hidden',
+    borderRadius: 20,
+    borderWidth: 3,
+    backgroundColor: '#000000',
+  },
+  statusOverlay: {
+    ...ABSOLUTE_FILL,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  statusText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  overlay: {
+    ...ABSOLUTE_FILL,
+  },
+});
+
+export default HandCamera;

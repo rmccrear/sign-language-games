@@ -1,0 +1,201 @@
+// Excerpts of @mediapipe/tasks-vision 1.4.0 vision.d.ts (real API)
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+/** Options to configure MediaPipe model loading and processing. */
+declare interface BaseOptions {
+    /**
+     * The model path to the model asset file. Only one of `modelAssetPath` or
+     * `modelAssetBuffer` can be set.
+     */
+    modelAssetPath?: string | undefined;
+    /**
+     * A buffer or stream reader containing the model asset. Only one of
+     * `modelAssetPath` or `modelAssetBuffer` can be set.
+     */
+    modelAssetBuffer?: Uint8Array | ReadableStreamDefaultReader | undefined;
+    /** Overrides the default backend to use for the provided model. */
+    delegate?: "CPU" | "GPU" | undefined;
+}
+
+/**
+ * Copyright 2023 The MediaPipe Authors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+export declare class DrawingUtils {
+    /**
+     * Creates a new DrawingUtils class.
+     *
+     * @param gpuContext The WebGL canvas rendering context to render into. If
+     *     your Task is using a GPU delegate, the context must be obtained from
+     * its canvas (provided via `setOptions({ canvas: .. })`).
+     */
+    constructor(gpuContext: WebGL2RenderingContext);
+    /**
+     * Creates a new DrawingUtils class.
+     *
+     * @param cpuContext The 2D canvas rendering context to render into. If
+     *     you are rendering GPU data you must also provide `gpuContext` to allow
+     *     for data conversion.
+     * @param gpuContext A WebGL canvas that is used for GPU rendering and for
+     *     converting GPU to CPU data. If your Task is using a GPU delegate, the
+     *     context must be obtained from  its canvas (provided via
+     *     `setOptions({ canvas: .. })`).
+     * `CanvasRenderingContext2D`.
+     *
+     * @export
+     * @param landmarks The landmarks to draw.
+     * @param style The style to visualize the landmarks.
+     */
+    drawLandmarks(landmarks?: NormalizedLandmark[], style?: DrawingOptions): void;
+    /**
+     * Draws lines between landmarks (given a connection graph).
+     *
+     * This method can only be used when `DrawingUtils` is initialized with a
+     * `CanvasRenderingContext2D`.
+     *
+     * @export
+     * @param landmarks The landmarks to draw.
+     * @param connections The connections array that contains the start and the
+     *     end indices for the connections to draw.
+     * @param style The style to visualize the landmarks.
+     */
+    drawConnectors(landmarks?: NormalizedLandmark[], connections?: Connection[], style?: DrawingOptions): void;
+    /**
+export declare class FilesetResolver {
+    /**
+     * Creates a fileset for the MediaPipe Audio tasks.
+     *
+     * @param useModule Whether to use ES6 Modules for the Wasm files.
+     * @return A `WasmFileset` that can be used to initialize MediaPipe Vision
+     *    tasks.
+     */
+    static forVisionTasks(basePath?: string, useModule?: boolean): Promise<WasmFileset>;
+}
+export declare class HandLandmarker extends VisionTaskRunner {
+    /**
+     * An array containing the pairs of hand landmark indices to be rendered with
+     * connections.
+     * @export
+     * @nocollapse
+     */
+    static HAND_CONNECTIONS: Connection[];
+    /**
+     * Initializes the Wasm runtime and creates a new `HandLandmarker` from the
+     * provided options.
+     * @export
+     * @param wasmFileset A configuration object that provides the location of the
+     *     Wasm binary and its loader.
+     *     Wasm binary and its loader.
+     * @param handLandmarkerOptions The options for the HandLandmarker.
+     *     Note that either a path to the model asset or a model buffer needs to
+     *     be provided (via `baseOptions`).
+     */
+    static createFromOptions(wasmFileset: WasmFileset, handLandmarkerOptions: HandLandmarkerOptions): Promise<HandLandmarker>;
+    /**
+     * Initializes the Wasm runtime and creates a new `HandLandmarker` based on
+     * the provided model asset buffer.
+     * @export
+     * @param wasmFileset A configuration object that provides the location of the
+     * @param videoFrame A video frame to process.
+     * @param timestamp The timestamp of the current frame, in ms.
+     * @param imageProcessingOptions the `ImageProcessingOptions` specifying how
+     *    to process the input image before running inference.
+     * @return The detected hand landmarks.
+     */
+    detectForVideo(videoFrame: ImageSource, timestamp: number, imageProcessingOptions?: ImageProcessingOptions): HandLandmarkerResult;
+}
+
+/** Options to configure the MediaPipe HandLandmarker Task */
+export declare interface HandLandmarkerOptions extends VisionTaskOptions {
+    /**
+     * The maximum number of hands can be detected by the HandLandmarker.
+     * Defaults to 1.
+     */
+    numHands?: number | undefined;
+    /**
+     * The minimum confidence score for the hand detection to be considered
+     * successful. Defaults to 0.5.
+     */
+    minHandDetectionConfidence?: number | undefined;
+    /**
+     * The minimum confidence score of hand presence score in the hand landmark
+     * detection. Defaults to 0.5.
+     */
+    minHandPresenceConfidence?: number | undefined;
+    /**
+     * The minimum confidence score for the hand tracking to be considered
+     * successful. Defaults to 0.5.
+     */
+    minTrackingConfidence?: number | undefined;
+}
+
+/**
+ * Represents the hand landmarks deection results generated by `HandLandmarker`.
+ */
+export declare interface HandLandmarkerResult {
+    /** Hand landmarks of detected hands. */
+    landmarks: NormalizedLandmark[][];
+    /** Hand landmarks in world coordinates of detected hands. */
+    worldLandmarks: Landmark[][];
+    /**
+     * Handedness of detected hands.
+     * Note: Left and Right handedness correspond to the subject's hands, not the
+     * viewer. Passing a horizontally mirrored image will invert these outputs.
+     * @deprecated Use `.handedness` instead.
+     */
+    handednesses: Category[][];
+    /**
+     * Handedness of detected hands.
+     * Note: Left and Right handedness correspond to the subject's hands, not the
+     * viewer. Passing a horizontally mirrored image will invert these outputs.
+     */
+    handedness: Category[][];
+}
+
+/** Performs holistic landmarks detection on images. */
+export declare class HolisticLandmarker extends VisionTaskRunner {
+    /**
+     * An array containing the pairs of hand landmark indices to be rendered with
+     * connections.
+2705:declare interface VisionTaskOptions extends TaskRunnerOptions {
+2706-    /**
+2707-     * The canvas element to bind textures to. This has to be set for GPU
+2708-     * processing. The task will initialize a WebGL context and throw an error if
+2709-     * this fails (e.g. if you have already initialized a different type of
+2710-     * context).
+2711-     */
+2712-    canvas?: HTMLCanvasElement | OffscreenCanvas;
+2713-    /**
+2284:export declare interface NormalizedLandmark {
+2285-    /** The x coordinates of the normalized landmark. */
+2286-    x: number;
+2287-    /** The y coordinates of the normalized landmark. */
+2288-    y: number;
+2289-    /** The z coordinates of the normalized landmark. */
+2290-    z: number;
+2291-    /** The likelihood of the landmark being visible within the image. */
+2292-    visibility: number;
+2293-    /**
+2294-     * The likelihood of the landmark being present in the scene (within image
+2295-     * bounds). Unset when the model does not output a presence score.
+2296-     */
+99:export declare interface Category {
+100-    /** The probability score of this label category. */
+101-    score: number;
+102-    /** The index of the category in the corresponding label file. */
+103-    index: number;
+104-    /**
+105-     * The label of this category object. Defaults to an empty string if there is
+106-     * no category.
+107-     */
+108-    categoryName: string;
+109-    /**
+2723:declare abstract class VisionTaskRunner extends TaskRunner {
+2724-    protected constructor();
+2725-    /**
+2726-     * Closes and cleans up the resources held by this task.
+405:    close(): void;

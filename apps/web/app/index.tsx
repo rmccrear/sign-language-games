@@ -1,83 +1,208 @@
 import { Link } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LESSONS, type Mastery } from '@sign-language-games/shared';
+import { useProgress } from '../src/progress/ProgressProvider';
 
-const LETTERS = ['A', 'B', 'C', 'D'] as const;
+const MASTERY_BADGE: Record<Mastery, { label: string; color: string }> = {
+  new: { label: 'new', color: '#B0A99F' },
+  seen: { label: 'seen', color: '#3A86FF' },
+  practiced: { label: 'practiced', color: '#FF6B6B' },
+  fluent: { label: 'fluent', color: '#2EC4B6' },
+};
 
 export default function Home() {
+  const { progress, level } = useProgress();
+  const levelSpan = level.intoLevel + level.forNext;
+  const levelPct = levelSpan > 0 ? Math.round((level.intoLevel / levelSpan) * 100) : 0;
+
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
       <Text style={styles.emoji}>👋 ✋ 🤟</Text>
       <Text style={styles.title}>Sign Language Games</Text>
-      <Text style={styles.subtitle}>Learn, practice, and play with ASL fingerspelling!</Text>
+      <Text style={styles.tagline}>Your hands are the controller</Text>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>📘 Sign Cards</Text>
-        <View style={styles.row}>
-          {LETTERS.map((letter) => (
-            <Link
-              key={letter}
-              href={`/learn/${letter}`}
-              style={[styles.letterButton, styles.button]}
-            >
-              <Text style={styles.letterButtonText}>{letter}</Text>
-            </Link>
-          ))}
+      {/* Stats bar */}
+      <View style={styles.statsBar}>
+        <View style={styles.levelBlock}>
+          <Text style={styles.levelLabel}>⭐ Level {level.level}</Text>
+          <View style={styles.barTrack}>
+            <View style={[styles.barFill, { width: `${levelPct}%` }]} />
+          </View>
+          <Text style={styles.barCaption}>{level.forNext} XP to level {level.level + 1}</Text>
+        </View>
+        <View style={styles.statDivider} />
+        <View style={styles.stat}>
+          <Text style={styles.statValue}>{progress.xp}</Text>
+          <Text style={styles.statLabel}>XP</Text>
+        </View>
+        <View style={styles.statDivider} />
+        <View style={styles.stat}>
+          <Text style={styles.statValue}>🔥 {progress.streak}</Text>
+          <Text style={styles.statLabel}>streak days</Text>
         </View>
       </View>
 
+      {/* Sign Deck */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>🎯 Hold It! (Practice)</Text>
+        <Text style={styles.sectionTitle}>🗂️ Sign Deck</Text>
         <View style={styles.row}>
-          {LETTERS.slice(0, 1).map((letter) => (
-            <Link
-              key={letter}
-              href={`/practice/${letter}`}
-              style={[styles.practiceButton, styles.button]}
-            >
-              <Text style={styles.buttonText}>Practice letter {letter} 🏆</Text>
-            </Link>
-          ))}
+          {LESSONS.map((lesson) => {
+            const record = progress.deck[lesson.letter];
+            const badge = MASTERY_BADGE[record.mastery];
+            return (
+              <Link key={lesson.letter} href={`/learn/${lesson.letter}`} style={styles.tile}>
+                <Text style={styles.tileEmoji}>{lesson.emoji}</Text>
+                <Text style={styles.tileLetter}>{lesson.letter}</Text>
+                <View style={[styles.badge, { backgroundColor: badge.color }]}>
+                  <Text style={styles.badgeText}>{badge.label}</Text>
+                </View>
+              </Link>
+            );
+          })}
         </View>
       </View>
 
+      {/* Game modes */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>🗺️ Sign Quest</Text>
-        <Link href="/story" style={[styles.storyButton, styles.button]}>
-          <Text style={styles.buttonText}>Start the adventure →</Text>
+        <Text style={styles.sectionTitle}>🎮 Choose a game</Text>
+        <Link href="/learn/A" style={[styles.card, styles.modeCard]}>
+          <Text style={styles.modeEmoji}>📘</Text>
+          <View style={styles.modeText}>
+            <Text style={styles.modeTitle}>Sign Cards</Text>
+            <Text style={styles.modeDesc}>Watch &amp; learn each handshape</Text>
+          </View>
+          <Text style={styles.modeArrow}>→</Text>
+        </Link>
+        <Link href="/practice/A" style={[styles.card, styles.modeCard]}>
+          <Text style={styles.modeEmoji}>🎯</Text>
+          <View style={styles.modeText}>
+            <Text style={styles.modeTitle}>Hold It!</Text>
+            <Text style={styles.modeDesc}>Sign on webcam to score</Text>
+          </View>
+          <Text style={styles.modeArrow}>→</Text>
+        </Link>
+        <Link href="/story" style={[styles.card, styles.modeCard]}>
+          <Text style={styles.modeEmoji}>🗺️</Text>
+          <View style={styles.modeText}>
+            <Text style={styles.modeTitle}>Sign Quest</Text>
+            <Text style={styles.modeDesc}>Sign to choose your path</Text>
+          </View>
+          <Text style={styles.modeArrow}>→</Text>
         </Link>
       </View>
-    </View>
+
+      <Text style={styles.endings}>🏁 Endings collected: {progress.endings.length}</Text>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  scroll: { backgroundColor: '#FFF9EC', flex: 1 },
   container: {
-    flex: 1,
-    backgroundColor: '#FFF9EC',
     alignItems: 'center',
-    justifyContent: 'center',
     padding: 24,
-    gap: 8,
+    paddingBottom: 48,
+    gap: 6,
   },
-  emoji: { fontSize: 40 },
-  title: { fontSize: 32, fontWeight: '900', color: '#4A3B2A', textAlign: 'center' },
-  subtitle: { fontSize: 16, color: '#7A6A55', textAlign: 'center', marginBottom: 16 },
-  section: { width: '100%', maxWidth: 480, marginTop: 12 },
-  sectionTitle: { fontSize: 18, fontWeight: '800', color: '#4A3B2A', marginBottom: 8 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  button: {
-    borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 18,
-    elevation: 2,
+  emoji: { fontSize: 40, marginBottom: 4 },
+  title: { fontSize: 32, fontWeight: '900', color: '#2B2D42', textAlign: 'center' },
+  tagline: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FF6B6B',
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+
+  /* Stats bar */
+  statsBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+    maxWidth: 480,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 16,
     shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
   },
-  letterButton: { backgroundColor: '#FFD166', width: 64, alignItems: 'center' },
-  letterButtonText: { fontSize: 26, fontWeight: '900', color: '#4A3B2A' },
-  practiceButton: { backgroundColor: '#EF476F', flexGrow: 1, alignItems: 'center' },
-  storyButton: { backgroundColor: '#06D6A0', alignItems: 'center' },
-  buttonText: { fontSize: 17, fontWeight: '800', color: '#FFFFFF' },
+  levelBlock: { flex: 1, paddingRight: 8 },
+  levelLabel: { fontSize: 16, fontWeight: '900', color: '#2B2D42', marginBottom: 6 },
+  barTrack: {
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#FFE8A3',
+    overflow: 'hidden',
+  },
+  barFill: {
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#2EC4B6',
+  },
+  barCaption: { fontSize: 12, color: '#7A6A55', marginTop: 6 },
+  statDivider: { width: 1, alignSelf: 'stretch', backgroundColor: '#F0E6D2', marginHorizontal: 12 },
+  stat: { alignItems: 'center', minWidth: 64 },
+  statValue: { fontSize: 20, fontWeight: '900', color: '#2B2D42' },
+  statLabel: { fontSize: 12, color: '#7A6A55', marginTop: 2 },
+
+  section: { width: '100%', maxWidth: 480, marginTop: 20 },
+  sectionTitle: { fontSize: 18, fontWeight: '900', color: '#2B2D42', marginBottom: 10 },
+
+  /* Sign Deck tiles */
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tile: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    width: 100,
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  tileEmoji: { fontSize: 40 },
+  tileLetter: { fontSize: 24, fontWeight: '900', color: '#2B2D42', marginTop: 2 },
+  badge: {
+    marginTop: 8,
+    borderRadius: 10,
+    paddingVertical: 3,
+    paddingHorizontal: 10,
+  },
+  badgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
+
+  /* Mode cards */
+  card: {
+    borderRadius: 20,
+    paddingVertical: 18,
+    paddingHorizontal: 18,
+  },
+  modeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    marginTop: 10,
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  modeEmoji: { fontSize: 32, marginRight: 14 },
+  modeText: { flex: 1 },
+  modeTitle: { fontSize: 20, fontWeight: '900', color: '#2B2D42' },
+  modeDesc: { fontSize: 14, color: '#7A6A55', marginTop: 2 },
+  modeArrow: { fontSize: 24, fontWeight: '900', color: '#FF6B6B' },
+
+  endings: {
+    marginTop: 24,
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#7A6A55',
+  },
 });
