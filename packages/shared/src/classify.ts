@@ -135,6 +135,20 @@ function halfPartial(ratio: number): number {
   return clamp01(1 - extendedPartial(ratio) - curledPartial(ratio));
 }
 
+// Real-hand calibration (Mendeley ASL dataset, CC BY 4.0; see data/README.md).
+const B_TOGETHER_CENTER = 0.5;
+const B_TOGETHER_WIDTH = 0.08;
+const B_ACROSS_OFFSET = -0.25;
+const D_OTHERS = ['middle', 'ring', 'pinky'] as const;
+const D_BENT_CENTER = 1.15;
+const D_BENT_WIDTH = 0.06;
+const D_INDEX_CENTER = 1.12;
+const D_INDEX_WIDTH = 0.05;
+const D_LEAD_CENTER = 0.15;
+const D_LEAD_WIDTH = 0.06;
+const D_THUMB_MIDDLE_CENTER = 0.65;
+const D_THUMB_MIDDLE_WIDTH = 0.12;
+
 const FINGERS_C = ['index', 'middle', 'ring', 'pinky'] as const;
 const C_STRAIGHT_CENTER = 1.29;
 const C_STRAIGHT_WIDTH = 0.035;
@@ -205,13 +219,16 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
   }
 
   if (letter === 'B') {
+    // Calibrated on real hands (data/README.md): signers rarely fold the thumb
+    // far across the palm or press the fingers fully together. Straight
+    // fingers already separate B from A, C and D, so those two stay lenient.
     return makeScore('B', [
       { score: extendedPartial(ratios.index), hint: 'Straighten your index finger' },
       { score: extendedPartial(ratios.middle), hint: 'Straighten your middle finger' },
       { score: extendedPartial(ratios.ring), hint: 'Straighten your ring finger' },
       { score: extendedPartial(ratios.pinky), hint: 'Straighten your pinky finger' },
-      { score: togetherPartial(togetherGap), hint: 'Press your fingers together' },
-      { score: acrossPartial(acrossMargin), hint: 'Fold your thumb across your palm' },
+      { score: sigmoid((B_TOGETHER_CENTER - togetherGap) / B_TOGETHER_WIDTH), hint: 'Press your fingers together' },
+      { score: sigmoid((acrossMargin - B_ACROSS_OFFSET) / ACROSS_WIDTH), hint: 'Fold your thumb across your palm' },
     ]);
   }
 
@@ -230,16 +247,28 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
         hint: 'Open the gap between your thumb and index finger',
       },
       { score: 1 - acrossPartial(acrossMargin), hint: 'Move your thumb under your fingers, not across your palm' },
+      {
+        // Keeps D out: in D the index stands well above the other fingers.
+        score: sigmoid((D_LEAD_CENTER - (ratios.index - (ratios.middle + ratios.ring) / 2)) / D_LEAD_WIDTH),
+        hint: 'Curve your index finger like the others',
+      },
     ]);
   }
 
+  // Calibrated on real hands: in D the middle, ring and pinky bend to meet the
+  // thumb rather than curling into a fist, and the index is not always fully
+  // straight. What really separates D from C is that the index stands out
+  // above the other fingers and the thumb touches the middle finger.
+  const othersBent =
+    (D_OTHERS.reduce((acc, name) => acc + sigmoid((D_BENT_CENTER - ratios[name]) / D_BENT_WIDTH), 0)) /
+    D_OTHERS.length;
+  const indexLead = ratios.index - (ratios.middle + ratios.ring) / 2;
   return makeScore('D', [
-    { score: extendedPartial(ratios.index), hint: 'Straighten your index finger' },
-    { score: curledPartial(ratios.middle), hint: 'Curl your middle finger' },
-    { score: curledPartial(ratios.ring), hint: 'Curl your ring finger' },
-    { score: curledPartial(ratios.pinky), hint: 'Curl your pinky finger' },
+    { score: sigmoid((ratios.index - D_INDEX_CENTER) / D_INDEX_WIDTH), hint: 'Point your index finger straight up' },
+    { score: othersBent, hint: 'Bend your middle, ring and pinky fingers down to your thumb' },
+    { score: sigmoid((indexLead - D_LEAD_CENTER) / D_LEAD_WIDTH), hint: 'Keep only your index finger up' },
     {
-      score: thumbMiddleSmallPartial(features.thumbToMiddleTip),
+      score: sigmoid((D_THUMB_MIDDLE_CENTER - features.thumbToMiddleTip) / D_THUMB_MIDDLE_WIDTH),
       hint: 'Bring your thumb to your middle fingertip',
     },
   ]);

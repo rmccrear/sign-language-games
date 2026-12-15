@@ -20,3 +20,6 @@ expo-env.d.ts
 
 # MediaPipe runtime + model (scripts/fetch-mediapipe.ts)
 apps/web/public/mediapipe/
+
+# Third-party datasets (large, licensed separately; never committed)
+data/external/

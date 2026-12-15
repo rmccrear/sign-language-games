@@ -1,0 +1,51 @@
+# Classifier calibration on real hands
+
+Source: Mendeley ASL Image Dataset (CC BY 4.0). Citation and license are in
+[data/README.md](../data/README.md). Landmarks come from the same MediaPipe
+1.4.0 hand model the web app ships. Only these summary numbers are
+committed; the images and landmarks stay local.
+
+## Reproduce
+
+```bash
+# images (A–D) extracted under data/external/mendeley-asl/imgs/
+python scripts/extract-landmarks.py --model apps/web/public/mediapipe/hand_landmarker.task \
+  --root data/external/mendeley-asl/imgs/Dataset_Original/Train --out data/external/mendeley-asl/train.jsonl --stride 4
+python scripts/extract-landmarks.py ... --root .../Dataset_Original/Test --out .../test.jsonl
+python scripts/extract-landmarks.py ... --root ".../Controlled Evaluation Dataset" --out .../eval.jsonl
+bun scripts/eval-classifier.ts data/external/mendeley-asl/{train,test,eval}.jsonl
+```
+
+MediaPipe found a hand in 73–100% of images, depending on the set. That
+gives 5,536 hands: 3,114 train (every 4th video frame), 118 test, and 2,304
+controlled evaluation.
+
+## Results (Dec 15)
+
+| Set | Top-1 before | Top-1 after | Confirm before | Confirm after | False-confirm after |
+| --- | --- | --- | --- | --- | --- |
+| Train | 77.6% | **98.8%** | 68.9% | **98.0%** | 1.2% |
+| Test | 74.6% | **97.5%** | 71.2% | **95.8%** | 2.5% |
+| Controlled eval | 75.2% | 76.3% | 65.3% | 72.7% | 14.4% |
+
+"Confirm" means the target letter scores ≥ 0.7, which is what the game
+requires. "False-confirm" means a different letter also scores ≥ 0.7.
+
+What changed:
+- **D** went from 10% to 64% top-1, and to about 98% outside one clip. Real
+  D hands keep the middle, ring and pinky loosely bent to meet the thumb,
+  not curled into a fist. The rule now asks that the index stand out above
+  the middle and ring fingers, with the others bent on average, and the
+  thumb near the middle finger.
+- **B:** real signers rarely fold the thumb far across the palm or press
+  the fingers fully together. Both checks are looser now, because straight
+  fingers already separate B from the other letters.
+- **C:** a new guard requires that the index not stand out. Before it, a D
+  hand also passed as C (608 false confirms).
+- **A:** unchanged (99%).
+
+Known gap: the controlled-eval D clip (478 frames) is filmed side-on with
+the wrist out of frame. Our ratios are measured from the wrist, so they skew
+when MediaPipe guesses the wrist position. Measuring joint angles instead of
+distances from the wrist would fix this. The app already asks players to
+keep their whole hand in frame.
