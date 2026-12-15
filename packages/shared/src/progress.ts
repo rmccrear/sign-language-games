@@ -42,3 +42,14 @@ export const MASTERY_HITS = { practiced: 3, fluent: 10 } as const;
 /** Implemented in progress-logic.ts (pure). `today` is a local YYYY-MM-DD string. */
 export type ApplyProgressEvent = (p: Progress, e: ProgressEvent, today: string) => Progress;
 export type InitialProgress = () => Progress;
+
+/**
+ * Learning phase of a sign, per letter.
+ *   1 = guided: the game shows the handshape picture next to "Sign A".
+ *   2 = from memory: no picture; the player may "peek" at it on demand.
+ * A sign graduates to phase 2 once its mastery reaches PHASE_2_MASTERY.
+ */
+export type SignPhase = 1 | 2;
+export const PHASE_2_MASTERY: Mastery = 'practiced';
+/** Implemented in progress-logic.ts as `signPhase` (pure). */
+export type SignPhaseOf = (record: SignRecord) => SignPhase;

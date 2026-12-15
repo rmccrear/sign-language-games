@@ -1,11 +1,13 @@
 import {
   XP,
   MASTERY_HITS,
+  PHASE_2_MASTERY,
   type ApplyProgressEvent,
   type InitialProgress,
   type Mastery,
   type Progress,
   type ProgressEvent,
+  type SignPhaseOf,
   type SignRecord,
 } from './progress';
 import { SIGN_LETTERS, type SignLetter } from './hand';
@@ -75,6 +77,22 @@ function masteryFromHits(hits: number): Mastery {
   if (hits >= MASTERY_HITS.practiced) return 'practiced';
   return 'seen';
 }
+
+/** Rank of each mastery on the ladder new < seen < practiced < fluent. */
+const MASTERY_RANK: Record<Mastery, number> = {
+  new: 0,
+  seen: 1,
+  practiced: 2,
+  fluent: 3,
+};
+
+/**
+ * Learning phase of a sign, per letter. Pure.
+ * Phase 2 (from memory) once the record's mastery is at or above
+ * PHASE_2_MASTERY on the ladder, else phase 1 (guided).
+ */
+export const signPhase: SignPhaseOf = (record) =>
+  MASTERY_RANK[record.mastery] >= MASTERY_RANK[PHASE_2_MASTERY] ? 2 : 1;
 
 /**
  * Deep-ish copy of the deck: a new deck object with a fresh record object for

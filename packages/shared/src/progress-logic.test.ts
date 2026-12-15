@@ -3,8 +3,9 @@ import {
   applyProgressEvent,
   initialProgress,
   levelFromXp,
+  signPhase,
 } from './progress-logic';
-import { XP, MASTERY_HITS, type Progress } from './progress';
+import { XP, MASTERY_HITS, type Progress, type SignRecord } from './progress';
 import type { SignLetter } from './hand';
 
 const TODAY = '2024-06-10';
@@ -182,6 +183,44 @@ describe('levelFromXp', () => {
 
   test('level 4 exactly at 600 xp (100*n*(n+1)/2 cumulative)', () => {
     expect(levelFromXp(600)).toEqual({ level: 4, intoLevel: 0, forNext: 400 });
+  });
+});
+
+describe('signPhase', () => {
+  test('new -> 1', () => {
+    const record: SignRecord = { mastery: 'new', hits: 0, bestMs: null };
+    expect(signPhase(record)).toBe(1);
+  });
+
+  test('seen -> 1', () => {
+    const record: SignRecord = { mastery: 'seen', hits: 1, bestMs: 2000 };
+    expect(signPhase(record)).toBe(1);
+  });
+
+  test('practiced -> 2', () => {
+    const record: SignRecord = { mastery: 'practiced', hits: 3, bestMs: 1500 };
+    expect(signPhase(record)).toBe(2);
+  });
+
+  test('fluent -> 2', () => {
+    const record: SignRecord = { mastery: 'fluent', hits: 10, bestMs: 800 };
+    expect(signPhase(record)).toBe(2);
+  });
+
+  test('integration: sign-confirmed events graduate letter B to phase 2 at the practiced threshold', () => {
+    let p = initialProgress();
+    for (let i = 1; i <= MASTERY_HITS.practiced; i++) {
+      p = applyProgressEvent(
+        p,
+        { type: 'sign-confirmed', letter: 'B', ms: 2000, source: 'practice' },
+        TODAY,
+      );
+      if (i < MASTERY_HITS.practiced) {
+        expect(signPhase(p.deck.B)).toBe(1);
+      } else {
+        expect(signPhase(p.deck.B)).toBe(2);
+      }
+    }
   });
 });
 
