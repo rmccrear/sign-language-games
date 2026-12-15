@@ -219,6 +219,9 @@ function analyze(hand: HandLandmarks): Analysis {
 
 export const extractFeatures: ExtractFeatures = (hand) => analyze(hand).features;
 
+/** Every raw measurement the rules use (for calibration scripts and debugging). */
+export const measureHand = (hand: HandLandmarks) => analyze(hand);
+
 function extendedPartial(ratio: number): number {
   return sigmoid((ratio - EXT_CENTER) / EXT_WIDTH);
 }
@@ -242,8 +245,8 @@ const D_INDEX_CENTER = 1.12;
 const D_INDEX_WIDTH = 0.05;
 const D_LEAD_CENTER = 0.15;
 const D_LEAD_WIDTH = 0.06;
-const D_THUMB_MIDDLE_CENTER = 0.65;
-const D_THUMB_MIDDLE_WIDTH = 0.12;
+const D_THUMB_MIDDLE_CENTER = 0.47;
+const D_THUMB_MIDDLE_WIDTH = 0.04;
 
 const FINGERS_C = ['index', 'middle', 'ring', 'pinky'] as const;
 const C_STRAIGHT_CENTER = 1.29;
@@ -361,6 +364,18 @@ function makeScore(letter: SignLetter, partials: Partial[]): LetterScore {
   return { letter, score, hints: hints.slice(0, 3) };
 }
 
+
+/* Real-hand calibration for A and letter packs 2-3 (Mendeley ASL dataset,
+ * CC BY 4.0; see docs/calibration.md). Centers sit between the 10th/90th
+ * percentiles of the letters each check has to separate. */
+const above = (v: number, center: number, width: number) => sigmoid((v - center) / width);
+const below = (v: number, center: number, width: number) => sigmoid((center - v) / width);
+const meanOf = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+/** A finger folded into the palm (fist letters). */
+const fistFinger = (r: number) => below(r, 0.92, 0.05);
+/** Fingers rounded but not straight and not fisted (O). */
+const roundFinger = (r: number) => above(r, 0.84, 0.035) * below(r, 1.1, 0.04);
+
 export const scoreLetter: ScoreLetter = (hand, letter) => {
   const {
     features,
@@ -376,21 +391,18 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
   } = analyze(hand);
 
   switch (letter) {
-    case 'A':
+    case 'A': {
+      // Fist with the thumb resting up the side: the thumb tip stays away from
+      // the middle knuckle (T, S) and from the fingertips (S, E).
       return makeScore('A', [
-        { score: curledPartial(ratios.index), hint: 'Curl your index finger' },
-        { score: curledPartial(ratios.middle), hint: 'Curl your middle finger' },
-        { score: curledPartial(ratios.ring), hint: 'Curl your ring finger' },
-        { score: curledPartial(ratios.pinky), hint: 'Curl your pinky finger' },
-        {
-          score: thumbBesidePartial(acrossMargin),
-          hint: 'Keep your thumb beside your index finger',
-        },
-        {
-          score: 1 - thumbOutPartial(thumbOut),
-          hint: 'Tuck your thumb in beside your index finger',
-        },
+        { score: fistFinger(ratios.index), hint: 'Curl your index finger' },
+        { score: fistFinger(ratios.middle), hint: 'Curl your middle finger' },
+        { score: fistFinger(ratios.ring), hint: 'Curl your ring finger' },
+        { score: fistFinger(ratios.pinky), hint: 'Curl your pinky finger' },
+        { score: above(thumbToMiddlePip, 0.42, 0.022), hint: 'Keep your thumb up beside your index finger, not tucked in' },
+        { score: above(fingertipsToThumb, 0.66, 0.03), hint: 'Rest your thumb against the side of your fist' },
       ]);
+    }
 
     case 'B': {
       // Calibrated on real hands (data/README.md): signers rarely fold the thumb
@@ -449,127 +461,104 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
       ]);
     }
 
-    case 'O':
+    case 'O': {
       return makeScore('O', [
-        { score: notExtendedPartial(ratios.index), hint: 'Bend your index finger' },
-        { score: notCurledPartial(ratios.index), hint: 'Round your index finger' },
-        { score: notExtendedPartial(ratios.middle), hint: 'Bend your middle finger' },
-        { score: notCurledPartial(ratios.middle), hint: 'Round your middle finger' },
-        { score: notExtendedPartial(ratios.ring), hint: 'Bend your ring finger' },
-        { score: notCurledPartial(ratios.ring), hint: 'Round your ring finger' },
-        { score: notExtendedPartial(ratios.pinky), hint: 'Bend your pinky finger' },
-        { score: notCurledPartial(ratios.pinky), hint: 'Round your pinky finger' },
-        {
-          score: touchPartial(features.thumbToIndexTip),
-          hint: 'Touch your fingertips to your thumb',
-        },
+        { score: meanOf([ratios.index, ratios.middle, ratios.ring, ratios.pinky].map(roundFinger)), hint: 'Round all your fingers into an O' },
+        { score: below(features.thumbToIndexTip, 0.3, 0.06), hint: 'Touch your fingertips to your thumb' },
+        { score: below(togetherGap, 0.3, 0.06), hint: 'Keep your fingers together' },
       ]);
+    }
 
-    case 'L':
+    case 'L': {
       return makeScore('L', [
-        { score: extendedPartial(ratios.index), hint: 'Straighten your index finger' },
-        { score: curledPartial(ratios.middle), hint: 'Curl your middle finger' },
-        { score: curledPartial(ratios.ring), hint: 'Curl your ring finger' },
-        { score: curledPartial(ratios.pinky), hint: 'Curl your pinky finger' },
-        { score: thumbOutPartial(thumbOut), hint: 'Stick your thumb out to the side' },
-        {
-          score: anglePerpPartial(thumbIndexAngle),
-          hint: 'Point your thumb away from your index finger',
-        },
+        { score: extendedPartial(ratios.index), hint: 'Point your index finger straight up' },
+        { score: fistFinger(ratios.middle), hint: 'Curl your middle finger' },
+        { score: fistFinger(ratios.ring), hint: 'Curl your ring finger' },
+        { score: fistFinger(ratios.pinky), hint: 'Curl your pinky finger' },
+        // L's thumb sticks straight out; G's thumb runs alongside the index.
+        { score: above(features.thumbToIndexTip, 1.12, 0.03), hint: 'Stick your thumb out to the side to make an L' },
       ]);
+    }
 
-    case 'I':
+    case 'I': {
       return makeScore('I', [
         { score: extendedPartial(ratios.pinky), hint: 'Straighten your pinky finger' },
-        { score: curledPartial(ratios.index), hint: 'Curl your index finger' },
-        { score: curledPartial(ratios.middle), hint: 'Curl your middle finger' },
-        { score: curledPartial(ratios.ring), hint: 'Curl your ring finger' },
-        {
-          score: 1 - thumbAwayPartial(thumbAway),
-          hint: 'Fold your thumb across your fingers',
-        },
+        { score: fistFinger(ratios.index), hint: 'Curl your index finger' },
+        { score: fistFinger(ratios.middle), hint: 'Curl your middle finger' },
+        { score: fistFinger(ratios.ring), hint: 'Curl your ring finger' },
+        // I keeps the thumb on the fist; Y sticks it out.
+        { score: below(thumbAway, 1.24, 0.035), hint: 'Keep your thumb against your fingers' },
       ]);
+    }
 
-    case 'Y':
+    case 'Y': {
       return makeScore('Y', [
         { score: extendedPartial(ratios.pinky), hint: 'Straighten your pinky finger' },
-        { score: curledPartial(ratios.index), hint: 'Curl your index finger' },
-        { score: curledPartial(ratios.middle), hint: 'Curl your middle finger' },
-        { score: curledPartial(ratios.ring), hint: 'Curl your ring finger' },
-        { score: thumbAwayPartial(thumbAway), hint: 'Stick your thumb out to the side' },
+        { score: fistFinger(ratios.index), hint: 'Curl your index finger' },
+        { score: fistFinger(ratios.middle), hint: 'Curl your middle finger' },
+        { score: fistFinger(ratios.ring), hint: 'Curl your ring finger' },
+        { score: above(thumbAway, 1.24, 0.035), hint: 'Stick your thumb out to the side' },
       ]);
+    }
 
-    case 'F':
+    case 'F': {
       return makeScore('F', [
-        {
-          score: touchPartial(features.thumbToIndexTip),
-          hint: 'Touch your thumb to your index fingertip',
-        },
-        { score: notExtendedPartial(ratios.index), hint: 'Bend your index finger' },
         { score: extendedPartial(ratios.middle), hint: 'Straighten your middle finger' },
         { score: extendedPartial(ratios.ring), hint: 'Straighten your ring finger' },
         { score: extendedPartial(ratios.pinky), hint: 'Straighten your pinky finger' },
+        { score: below(ratios.index, 1.19, 0.04), hint: 'Bend your index finger down to your thumb' },
+        { score: below(features.thumbToIndexTip, 0.3, 0.05), hint: 'Touch your thumb to your index fingertip' },
       ]);
+    }
 
-    case 'G':
+    case 'G': {
+      // Index points sideways with the thumb alongside it; the other fingers
+      // fold. Thumb-index tip gap separates G from L; thumb far from the
+      // middle fingertip separates G from D.
       return makeScore('G', [
         { score: extendedPartial(ratios.index), hint: 'Straighten your index finger' },
-        { score: curledPartial(ratios.middle), hint: 'Curl your middle finger' },
-        { score: curledPartial(ratios.ring), hint: 'Curl your ring finger' },
-        { score: curledPartial(ratios.pinky), hint: 'Curl your pinky finger' },
-        {
-          score: angleParallelPartial(thumbIndexAngle),
-          hint: 'Point your thumb alongside your index finger',
-        },
+        { score: meanOf([ratios.middle, ratios.ring, ratios.pinky].map((r) => below(r, 0.86, 0.05))), hint: 'Curl your middle, ring and pinky fingers' },
+        { score: below(features.thumbToIndexTip, 1.12, 0.03), hint: 'Point your thumb alongside your index finger' },
+        { score: above(features.thumbToMiddleTip, 0.47, 0.04), hint: 'Keep your thumb away from your middle finger' },
       ]);
+    }
 
-    case 'S':
+    case 'S': {
+      // Thumb wraps across the front of the fingers: fingertips close to the
+      // thumb (unlike A, T), thumb across rather than under them (unlike E).
       return makeScore('S', [
-        { score: curledPartial(ratios.index), hint: 'Curl your index finger' },
-        { score: curledPartial(ratios.middle), hint: 'Curl your middle finger' },
-        { score: curledPartial(ratios.ring), hint: 'Curl your ring finger' },
-        { score: curledPartial(ratios.pinky), hint: 'Curl your pinky finger' },
-        {
-          score: thumbAcrossFrontPartial(acrossMargin),
-          hint: 'Wrap your thumb across the front of your fingers',
-        },
-        {
-          score: middlePipClosePartial(thumbToMiddlePip),
-          hint: 'Wrap your thumb across the front of your fingers',
-        },
-        {
-          score: indexPipFarPartial(thumbToIndexPip),
-          hint: 'Lay your thumb across your fingers, not between them',
-        },
+        { score: fistFinger(ratios.index), hint: 'Curl your index finger' },
+        { score: fistFinger(ratios.middle), hint: 'Curl your middle finger' },
+        { score: fistFinger(ratios.ring), hint: 'Curl your ring finger' },
+        { score: fistFinger(ratios.pinky), hint: 'Curl your pinky finger' },
+        { score: below(fingertipsToThumb, 0.64, 0.03), hint: 'Wrap your thumb across the front of your fingers' },
+        { score: above(thumbIndexAngle, 83, 2.5), hint: 'Lay your thumb across your fingers, not under them' },
       ]);
+    }
 
-    case 'T':
+    case 'T': {
+      // Thumb tucked between index and middle: close to both knuckles, while
+      // the fingertips stay away from it (unlike S, E).
       return makeScore('T', [
-        { score: curledPartial(ratios.index), hint: 'Curl your index finger' },
-        { score: curledPartial(ratios.middle), hint: 'Curl your middle finger' },
-        { score: curledPartial(ratios.ring), hint: 'Curl your ring finger' },
-        { score: curledPartial(ratios.pinky), hint: 'Curl your pinky finger' },
-        {
-          score: indexPipClosePartial(thumbToIndexPip),
-          hint: 'Tuck your thumb between your index and middle fingers',
-        },
-        {
-          score: fingertipsTuckedPartial(fingertipsToThumb),
-          hint: 'Tuck your thumb between your index and middle fingers',
-        },
+        { score: fistFinger(ratios.index), hint: 'Curl your index finger' },
+        { score: fistFinger(ratios.middle), hint: 'Curl your middle finger' },
+        { score: fistFinger(ratios.ring), hint: 'Curl your ring finger' },
+        { score: fistFinger(ratios.pinky), hint: 'Curl your pinky finger' },
+        { score: below(thumbToMiddlePip, 0.42, 0.022), hint: 'Tuck your thumb between your index and middle fingers' },
+        { score: below(thumbToIndexPip, 0.42, 0.05), hint: 'Tuck your thumb under your index finger' },
+        { score: above(fingertipsToThumb, 0.66, 0.03), hint: 'Keep your fingertips off your thumb' },
       ]);
+    }
 
-    case 'E':
+    case 'E': {
+      // Fingertips bent down onto the thumb, which tucks under them.
       return makeScore('E', [
-        { score: curledPartial(ratios.index), hint: 'Curl your index finger' },
-        { score: curledPartial(ratios.middle), hint: 'Curl your middle finger' },
-        { score: curledPartial(ratios.ring), hint: 'Curl your ring finger' },
-        { score: curledPartial(ratios.pinky), hint: 'Curl your pinky finger' },
-        {
-          score: fingertipsOnThumbPartial(fingertipsToThumb),
-          hint: 'Curl your fingertips down onto your thumb',
-        },
+        { score: meanOf([ratios.index, ratios.middle, ratios.ring, ratios.pinky].map((r) => below(r, 0.88, 0.025))), hint: 'Bend your fingertips down' },
+        { score: below(fingertipsToThumb, 0.5, 0.06), hint: 'Curl your fingertips down onto your thumb' },
+        { score: below(thumbIndexAngle, 83, 2.5), hint: 'Tuck your thumb under your fingertips' },
+        { score: below(thumbOut, 0.64, 0.025), hint: 'Tuck your thumb in close to your palm' },
       ]);
+    }
 
     default: {
       const unreachable: never = letter;

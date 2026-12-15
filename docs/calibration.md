@@ -49,3 +49,47 @@ the wrist out of frame. Our ratios are measured from the wrist, so they skew
 when MediaPipe guesses the wrist position. Measuring joint angles instead of
 distances from the wrist would fix this. The app already asks players to
 keep their whole hand in frame.
+
+## Letter packs 2–3 (O L I Y F G T S E), Dec 15 night
+
+These letters were added later with rules tuned against synthetic fixtures.
+On real hands they did poorly: T was right 1% of the time (read as A), I 3%
+(read as Y), S 15%. We extracted the same three sets for these letters:
+17,914 hands in total across all 13 letters. Run
+`bun scripts/feature-percentiles.ts <jsonl>` to see every measurement per
+letter; it uses the new `measureHand`, so the numbers match the classifier
+exactly.
+
+| Set | Top-1 before | Top-1 after | False-confirm before | False-confirm after |
+| --- | --- | --- | --- | --- |
+| Train (10,667) | 71.3% | **97.4%** | 33.6% | **4.1%** |
+| Test (372) | 81.5% | **93.5%** | 24.7% | 8.6% |
+| Controlled eval (6,875) | 37.6% | 55.7% | 49.5% | 34.2% |
+
+Per-letter top-1 on train after the change: A 97, B 100, C 96, D 99, O 97,
+L 96, I 98, Y 97, F 100, G 96, T 97, S 96, E 97.
+
+What separates the look-alikes (training set, 10th–90th percentile):
+- **A vs T:** thumb tip to the middle knuckle. A 0.49–0.67, T 0.21–0.35.
+- **T vs S:** fingertips to the thumb. T 0.80–0.95, S 0.29–0.52.
+- **S vs E:** thumb angle to the index. S 89–116°, E 50–77°. Also, E's
+  thumb stays close in (thumb-out 0.40–0.57).
+- **I vs Y:** thumb distance from the pinky knuckle. I 0.87–1.11, Y 1.39–1.77.
+- **G vs L:** thumb tip to index tip. G 0.43–0.97, L 1.24–1.51.
+- **G vs D:** thumb tip to middle tip. G 0.71–1.03, D 0.09–0.23.
+- **F:** the index is bent (0.97–1.11) and touches the thumb (0.13–0.22).
+
+Scoring note: a letter's score is the geometric mean of its checks, so one
+failed check among five or six passing ones can still average above 0.7.
+The deciding checks (above) therefore use narrow sigmoids, so a hand on the
+wrong side of the gap scores near 0.
+
+Fixtures: the synthetic A, T, Y and E fixtures were re-fit by grid search,
+so the keyboard simulation and the tests now match real geometry. The
+planar fixture model can't tuck T's fingertips away from the thumb while
+keeping the thumb near the index knuckle, so that one fixture test bound
+is the rule's threshold (0.42) rather than the real-hand range.
+
+The controlled-eval set stays low (D 1%, F 26%, G 22%). It is filmed with
+the wrist out of frame and the hand side-on, which skews every
+measurement taken from the wrist. That's issue #2 (joint angles).

@@ -94,6 +94,10 @@ type PoseSpec = {
 
 /**
  * Pose definitions (all angles in degrees).
+ *
+ * A, T, Y and E thumbs (and T's finger flexion) were re-fit so their
+ * measurements match real hands from the Mendeley ASL dataset
+ * (docs/calibration.md), not just the rules that were written against them.
  */
 const POSES: Record<FixturePose, PoseSpec> = {
   /** A: four fingers fully curled (~90deg+ per joint, tips folded back
@@ -106,7 +110,8 @@ const POSES: Record<FixturePose, PoseSpec> = {
       ring: { base: 5, flex: [95, 95, 95] },
       pinky: { base: 12, flex: [95, 95, 95] },
     },
-    thumb: [-25, -22, -18],
+    thumb: [-30, -15, -15],
+    thumbZ: [-0.3, -0.3, -0.3],
   },
   /** B: four fingers straight (0 flexion) and pressed together; thumb
    *  folded across the palm with its tip near the ring MCP. */
@@ -185,7 +190,8 @@ const POSES: Record<FixturePose, PoseSpec> = {
       ring: { base: 5, flex: [95, 95, 95] },
       pinky: { base: 20, flex: [0, 0, 0] },
     },
-    thumb: [-55, -70, -80],
+    thumb: [-60, -75, -75],
+    thumbZ: [-0.3, -0.3, -0.3],
   },
   /** F: index bent (~60deg per joint) and the thumb tip touching the index
    *  tip; middle/ring/pinky straight and slightly spread. */
@@ -217,13 +223,13 @@ const POSES: Record<FixturePose, PoseSpec> = {
    *  across the fingers. */
   T: {
     fingers: {
-      index: { base: -4, flex: [95, 95, 95] },
-      middle: { base: 0, flex: [95, 95, 95] },
-      ring: { base: 5, flex: [95, 95, 95] },
-      pinky: { base: 12, flex: [95, 95, 95] },
+      index: { base: -4, flex: [110, 100, 80] },
+      middle: { base: 0, flex: [110, 100, 80] },
+      ring: { base: 5, flex: [110, 100, 80] },
+      pinky: { base: 12, flex: [110, 100, 80] },
     },
-    thumb: [5, 45, -25],
-    thumbZ: [-0.15, -0.15, -0.15],
+    thumb: [-15, 15, 75],
+    thumbZ: [-0.25, -0.25, -0.25],
   },
   /** S: the canonical ASL fist; four fingers fully curled (same angles as
    *  the fist pose) with the thumb wrapped ACROSS THE FRONT of the curled
@@ -250,8 +256,8 @@ const POSES: Record<FixturePose, PoseSpec> = {
       ring: { base: 5, flex: [40, 110, 70] },
       pinky: { base: 12, flex: [40, 110, 70] },
     },
-    thumb: [10, 35, 30],
-    thumbZ: [-0.05, -0.05, -0.05],
+    thumb: [15, 30, 30],
+    thumbZ: [-0.1, -0.1, -0.1],
   },
   /** open: all fingers straight and spread; thumb spread out to the side. */
   open: {

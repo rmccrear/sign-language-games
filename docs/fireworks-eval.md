@@ -360,3 +360,13 @@ Lessons:
   correct code. Same lesson as the gameplay session: a wrong check costs
   more than no check. Before handing a check over, test it once against a
   known-good input.
+
+## Session 6: real-hand calibration of letter packs 2–3 (Claude)
+
+- Claude did this calibration directly, as data analysis rather than code
+  generation. The packs 2–3 rules Fireworks wrote earlier passed every
+  synthetic test but scored 1–55% on real hands for T, I, S, E and G. The
+  rules had been fit to Fireworks' own fixtures: the tests agreed with the
+  code they were written alongside, but not with reality. **Lesson:**
+  model-written rules and fixtures need an outside reference, such as real
+  data, before anyone trusts them.
