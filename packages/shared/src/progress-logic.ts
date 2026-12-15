@@ -4,13 +4,16 @@ import {
   PHASE_2_MASTERY,
   type ApplyProgressEvent,
   type InitialProgress,
+  type IsPackUnlocked,
   type Mastery,
+  type NormalizeProgress,
   type Progress,
   type ProgressEvent,
   type SignPhaseOf,
   type SignRecord,
+  type UnlockedLetters,
 } from './progress';
-import { SIGN_LETTERS, type SignLetter } from './hand';
+import { LETTER_PACKS, SIGN_LETTERS, type SignLetter } from './hand';
 
 /**
  * Level thresholds: finishing level n (i.e. reaching level n+1) requires a
@@ -95,6 +98,40 @@ export const signPhase: SignPhaseOf = (record) =>
   MASTERY_RANK[record.mastery] >= MASTERY_RANK[PHASE_2_MASTERY] ? 2 : 1;
 
 /**
+ * Is this letter pack unlocked? Pure.
+ * Pack 0 is always unlocked. Pack n > 0 unlocks once EVERY letter of pack n-1
+ * is in phase 2 (practiced from memory) and pack n-1 is itself unlocked.
+ * Unknown packs are locked.
+ */
+export const isPackUnlocked: IsPackUnlocked = (p, pack) => {
+  if (pack === 0) return true;
+  if (!Number.isInteger(pack) || pack < 0 || pack >= LETTER_PACKS.length) return false;
+  const prevPack = LETTER_PACKS[pack - 1];
+  if (!prevPack) return false;
+  return (
+    isPackUnlocked(p, pack - 1) &&
+    prevPack.every((letter) => signPhase(p.deck[letter]) === 2)
+  );
+};
+
+/**
+ * Letters of all unlocked packs, in SIGN_LETTERS order. Pure.
+ * Unlocked packs always form a prefix (pack n requires pack n-1), and
+ * SIGN_LETTERS is LETTER_PACKS flattened, so walking the packs in order
+ * yields SIGN_LETTERS order.
+ */
+export const unlockedLetters: UnlockedLetters = (p) => {
+  const out: SignLetter[] = [];
+  for (let i = 0; i < LETTER_PACKS.length; i++) {
+    if (!isPackUnlocked(p, i)) continue;
+    const pack = LETTER_PACKS[i];
+    if (!pack) continue;
+    out.push(...pack);
+  }
+  return out;
+};
+
+/**
  * Deep-ish copy of the deck: a new deck object with a fresh record object for
  * every letter, so the result never shares mutable structure with the input.
  */
@@ -163,6 +200,48 @@ export const applyProgressEvent: ApplyProgressEvent = (p, e, today) => {
     deck,
     endings,
   };
+};
+
+/** Narrow `unknown` to a plain (non-array, non-null) object record. */
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+/** Narrow `unknown` to a valid Mastery ladder value. */
+function isMastery(v: unknown): v is Mastery {
+  return v === 'new' || v === 'seen' || v === 'practiced' || v === 'fluent';
+}
+
+/**
+ * Normalize anything parsed from storage into a valid Progress. Pure.
+ * Unusable input yields initialProgress(); known deck records are kept (copied)
+ * and every SIGN_LETTERS letter gets a record (missing ones are fresh 'new').
+ */
+export const normalizeProgress: NormalizeProgress = (raw) => {
+  if (!isRecord(raw)) return initialProgress();
+  const { xp, streak } = raw;
+  if (typeof xp !== 'number' || typeof streak !== 'number') return initialProgress();
+
+  const lastPlayed = typeof raw.lastPlayed === 'string' ? raw.lastPlayed : null;
+  const endings = Array.isArray(raw.endings)
+    ? raw.endings.filter((e): e is string => typeof e === 'string')
+    : [];
+
+  const deck = initialProgress().deck;
+  const rawDeck = raw.deck;
+  if (isRecord(rawDeck)) {
+    for (const letter of SIGN_LETTERS) {
+      const rec = rawDeck[letter];
+      if (!isRecord(rec)) continue;
+      const { mastery, hits, bestMs } = rec;
+      if (!isMastery(mastery)) continue;
+      if (typeof hits !== 'number') continue;
+      if (!(typeof bestMs === 'number' || bestMs === null)) continue;
+      deck[letter] = { mastery, hits, bestMs };
+    }
+  }
+
+  return { xp, streak, lastPlayed, deck, endings };
 };
 
 // Re-export the event type so consumers can type-check usages conveniently.

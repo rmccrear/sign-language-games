@@ -29,11 +29,50 @@ const TOGETHER_WIDTH = 0.07;
 const ACROSS_WIDTH = 0.12;
 const OPEN_GAP_CENTER = 0.35;
 const OPEN_GAP_WIDTH = 0.1;
-const THUMB_MIDDLE_CENTER = 0.5;
-const THUMB_MIDDLE_WIDTH = 0.1;
+const THUMB_MIDDLE_CENTER = 0.4;
+const THUMB_MIDDLE_WIDTH = 0.07;
+
+// Rounded fingers (O) sit between "extended" and "curled".
+const NOT_EXT_CENTER = 1.15;
+const NOT_EXT_WIDTH = 0.08;
+const NOT_CURL_CENTER = 0.78;
+const NOT_CURL_WIDTH = 0.06;
+
+// Thumb tip touching the index tip (O, F).
+const TOUCH_CENTER = 0.3;
+const TOUCH_WIDTH = 0.08;
+
+// Thumb sticking out away from the index MCP (L).
+const THUMB_OUT_CENTER = 0.6;
+const THUMB_OUT_WIDTH = 0.12;
+// Thumb folded across the palm (I) vs stuck out to the side (Y).
+const THUMB_AWAY_CENTER = 0.6;
+const THUMB_AWAY_WIDTH = 0.12;
+
+// Angle between thumb and index: ~0deg parallel (G), ~90deg perpendicular (L).
+const ANGLE_PARALLEL_CENTER = 25;
+const ANGLE_PARALLEL_WIDTH = 8;
+const ANGLE_PERP_CENTER = 62;
+const ANGLE_PERP_WIDTH = 8;
 
 function dist(a: Landmark, b: Landmark): number {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+type Vec = { x: number; y: number; z: number };
+
+function vectorBetween(a: Landmark, b: Landmark): Vec {
+  return { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z };
+}
+
+/** Angle in degrees between two 3D vectors (0..180). */
+function angleBetween(u: Vec, v: Vec): number {
+  const dot = u.x * v.x + u.y * v.y + u.z * v.z;
+  const lu = Math.hypot(u.x, u.y, u.z);
+  const lv = Math.hypot(v.x, v.y, v.z);
+  const denom = Math.max(lu * lv, 1e-9);
+  const cos = Math.min(1, Math.max(-1, dot / denom));
+  return (Math.acos(cos) * 180) / Math.PI;
 }
 
 function sigmoid(x: number): number {
@@ -49,6 +88,12 @@ type Analysis = {
   ratios: Record<FingerName, number>;
   togetherGap: number;
   acrossMargin: number;
+  /** Thumb tip to index MCP, in palm sizes (large when the thumb sticks out: L). */
+  thumbOut: number;
+  /** Thumb tip to pinky MCP, in palm sizes (small when folded across: I, large: Y). */
+  thumbAway: number;
+  /** Angle between thumb (MCP->TIP) and index (MCP->TIP) directions, degrees. */
+  thumbIndexAngle: number;
 };
 
 function analyze(hand: HandLandmarks): Analysis {
@@ -90,11 +135,19 @@ function analyze(hand: HandLandmarks): Analysis {
   };
 
   const thumbTip = point(LM.THUMB_TIP);
-  const dIndexMcp = dist(thumbTip, point(LM.INDEX_MCP));
+  const indexMcp = point(LM.INDEX_MCP);
+  const dIndexMcp = dist(thumbTip, indexMcp);
   const dRingMcp = dist(thumbTip, point(LM.RING_MCP));
   const dPinkyMcp = dist(thumbTip, point(LM.PINKY_MCP));
   const acrossMargin = (dIndexMcp - Math.min(dRingMcp, dPinkyMcp)) / palmSize;
   const thumbAcrossPalm = acrossMargin > 0;
+
+  const thumbOut = dIndexMcp / palmSize;
+  const thumbAway = dPinkyMcp / palmSize;
+  const thumbIndexAngle = angleBetween(
+    vectorBetween(point(LM.THUMB_MCP), thumbTip),
+    vectorBetween(indexMcp, point(LM.INDEX_TIP)),
+  );
 
   const thumbToMiddleTip = dist(thumbTip, point(LM.MIDDLE_TIP)) / palmSize;
   const thumbToIndexTip = dist(thumbTip, point(LM.INDEX_TIP)) / palmSize;
@@ -118,6 +171,9 @@ function analyze(hand: HandLandmarks): Analysis {
     ratios,
     togetherGap,
     acrossMargin,
+    thumbOut,
+    thumbAway,
+    thumbIndexAngle,
   };
 }
 
@@ -151,6 +207,34 @@ function thumbMiddleSmallPartial(thumbToMiddleTip: number): number {
   return sigmoid((THUMB_MIDDLE_CENTER - thumbToMiddleTip) / THUMB_MIDDLE_WIDTH);
 }
 
+function notExtendedPartial(ratio: number): number {
+  return sigmoid((NOT_EXT_CENTER - ratio) / NOT_EXT_WIDTH);
+}
+
+function notCurledPartial(ratio: number): number {
+  return sigmoid((ratio - NOT_CURL_CENTER) / NOT_CURL_WIDTH);
+}
+
+function touchPartial(thumbToIndexTip: number): number {
+  return sigmoid((TOUCH_CENTER - thumbToIndexTip) / TOUCH_WIDTH);
+}
+
+function thumbOutPartial(thumbOut: number): number {
+  return sigmoid((thumbOut - THUMB_OUT_CENTER) / THUMB_OUT_WIDTH);
+}
+
+function thumbAwayPartial(thumbAway: number): number {
+  return sigmoid((thumbAway - THUMB_AWAY_CENTER) / THUMB_AWAY_WIDTH);
+}
+
+function angleParallelPartial(angle: number): number {
+  return sigmoid((ANGLE_PARALLEL_CENTER - angle) / ANGLE_PARALLEL_WIDTH);
+}
+
+function anglePerpPartial(angle: number): number {
+  return sigmoid((angle - ANGLE_PERP_CENTER) / ANGLE_PERP_WIDTH);
+}
+
 type Partial = { score: number; hint: string };
 
 function makeScore(letter: SignLetter, partials: Partial[]): LetterScore {
@@ -175,55 +259,139 @@ function makeScore(letter: SignLetter, partials: Partial[]): LetterScore {
 }
 
 export const scoreLetter: ScoreLetter = (hand, letter) => {
-  const { features, ratios, togetherGap, acrossMargin } = analyze(hand);
+  const { features, ratios, togetherGap, acrossMargin, thumbOut, thumbAway, thumbIndexAngle } =
+    analyze(hand);
 
-  if (letter === 'A') {
-    return makeScore('A', [
-      { score: curledPartial(ratios.index), hint: 'Curl your index finger' },
-      { score: curledPartial(ratios.middle), hint: 'Curl your middle finger' },
-      { score: curledPartial(ratios.ring), hint: 'Curl your ring finger' },
-      { score: curledPartial(ratios.pinky), hint: 'Curl your pinky finger' },
-      {
-        score: 1 - acrossPartial(acrossMargin),
-        hint: 'Keep your thumb beside your index finger',
-      },
-    ]);
+  switch (letter) {
+    case 'A':
+      return makeScore('A', [
+        { score: curledPartial(ratios.index), hint: 'Curl your index finger' },
+        { score: curledPartial(ratios.middle), hint: 'Curl your middle finger' },
+        { score: curledPartial(ratios.ring), hint: 'Curl your ring finger' },
+        { score: curledPartial(ratios.pinky), hint: 'Curl your pinky finger' },
+        {
+          score: 1 - acrossPartial(acrossMargin),
+          hint: 'Keep your thumb beside your index finger',
+        },
+        {
+          score: 1 - thumbOutPartial(thumbOut),
+          hint: 'Tuck your thumb in beside your index finger',
+        },
+      ]);
+
+    case 'B':
+      return makeScore('B', [
+        { score: extendedPartial(ratios.index), hint: 'Straighten your index finger' },
+        { score: extendedPartial(ratios.middle), hint: 'Straighten your middle finger' },
+        { score: extendedPartial(ratios.ring), hint: 'Straighten your ring finger' },
+        { score: extendedPartial(ratios.pinky), hint: 'Straighten your pinky finger' },
+        { score: togetherPartial(togetherGap), hint: 'Press your fingers together' },
+        { score: acrossPartial(acrossMargin), hint: 'Fold your thumb across your palm' },
+      ]);
+
+    case 'C':
+      return makeScore('C', [
+        { score: halfPartial(ratios.index), hint: 'Bend your index finger into a C' },
+        { score: halfPartial(ratios.middle), hint: 'Bend your middle finger into a C' },
+        { score: halfPartial(ratios.ring), hint: 'Bend your ring finger into a C' },
+        { score: halfPartial(ratios.pinky), hint: 'Bend your pinky finger into a C' },
+        {
+          score: openGapPartial(features.thumbToIndexTip),
+          hint: 'Open the gap between your thumb and index finger',
+        },
+      ]);
+
+    case 'D':
+      return makeScore('D', [
+        { score: extendedPartial(ratios.index), hint: 'Straighten your index finger' },
+        { score: curledPartial(ratios.middle), hint: 'Curl your middle finger' },
+        { score: curledPartial(ratios.ring), hint: 'Curl your ring finger' },
+        { score: curledPartial(ratios.pinky), hint: 'Curl your pinky finger' },
+        {
+          score: thumbMiddleSmallPartial(features.thumbToMiddleTip),
+          hint: 'Bring your thumb to your middle fingertip',
+        },
+      ]);
+
+    case 'O':
+      return makeScore('O', [
+        { score: notExtendedPartial(ratios.index), hint: 'Bend your index finger' },
+        { score: notCurledPartial(ratios.index), hint: 'Round your index finger' },
+        { score: notExtendedPartial(ratios.middle), hint: 'Bend your middle finger' },
+        { score: notCurledPartial(ratios.middle), hint: 'Round your middle finger' },
+        { score: notExtendedPartial(ratios.ring), hint: 'Bend your ring finger' },
+        { score: notCurledPartial(ratios.ring), hint: 'Round your ring finger' },
+        { score: notExtendedPartial(ratios.pinky), hint: 'Bend your pinky finger' },
+        { score: notCurledPartial(ratios.pinky), hint: 'Round your pinky finger' },
+        {
+          score: touchPartial(features.thumbToIndexTip),
+          hint: 'Touch your fingertips to your thumb',
+        },
+      ]);
+
+    case 'L':
+      return makeScore('L', [
+        { score: extendedPartial(ratios.index), hint: 'Straighten your index finger' },
+        { score: curledPartial(ratios.middle), hint: 'Curl your middle finger' },
+        { score: curledPartial(ratios.ring), hint: 'Curl your ring finger' },
+        { score: curledPartial(ratios.pinky), hint: 'Curl your pinky finger' },
+        { score: thumbOutPartial(thumbOut), hint: 'Stick your thumb out to the side' },
+        {
+          score: anglePerpPartial(thumbIndexAngle),
+          hint: 'Point your thumb away from your index finger',
+        },
+      ]);
+
+    case 'I':
+      return makeScore('I', [
+        { score: extendedPartial(ratios.pinky), hint: 'Straighten your pinky finger' },
+        { score: curledPartial(ratios.index), hint: 'Curl your index finger' },
+        { score: curledPartial(ratios.middle), hint: 'Curl your middle finger' },
+        { score: curledPartial(ratios.ring), hint: 'Curl your ring finger' },
+        {
+          score: 1 - thumbAwayPartial(thumbAway),
+          hint: 'Fold your thumb across your fingers',
+        },
+      ]);
+
+    case 'Y':
+      return makeScore('Y', [
+        { score: extendedPartial(ratios.pinky), hint: 'Straighten your pinky finger' },
+        { score: curledPartial(ratios.index), hint: 'Curl your index finger' },
+        { score: curledPartial(ratios.middle), hint: 'Curl your middle finger' },
+        { score: curledPartial(ratios.ring), hint: 'Curl your ring finger' },
+        { score: thumbAwayPartial(thumbAway), hint: 'Stick your thumb out to the side' },
+      ]);
+
+    case 'F':
+      return makeScore('F', [
+        {
+          score: touchPartial(features.thumbToIndexTip),
+          hint: 'Touch your thumb to your index fingertip',
+        },
+        { score: notExtendedPartial(ratios.index), hint: 'Bend your index finger' },
+        { score: extendedPartial(ratios.middle), hint: 'Straighten your middle finger' },
+        { score: extendedPartial(ratios.ring), hint: 'Straighten your ring finger' },
+        { score: extendedPartial(ratios.pinky), hint: 'Straighten your pinky finger' },
+      ]);
+
+    case 'G':
+      return makeScore('G', [
+        { score: extendedPartial(ratios.index), hint: 'Straighten your index finger' },
+        { score: curledPartial(ratios.middle), hint: 'Curl your middle finger' },
+        { score: curledPartial(ratios.ring), hint: 'Curl your ring finger' },
+        { score: curledPartial(ratios.pinky), hint: 'Curl your pinky finger' },
+        {
+          score: angleParallelPartial(thumbIndexAngle),
+          hint: 'Point your thumb alongside your index finger',
+        },
+      ]);
+
+    default: {
+      const unreachable: never = letter;
+      throw new Error(`Unsupported letter: ${String(unreachable)}`);
+    }
   }
-
-  if (letter === 'B') {
-    return makeScore('B', [
-      { score: extendedPartial(ratios.index), hint: 'Straighten your index finger' },
-      { score: extendedPartial(ratios.middle), hint: 'Straighten your middle finger' },
-      { score: extendedPartial(ratios.ring), hint: 'Straighten your ring finger' },
-      { score: extendedPartial(ratios.pinky), hint: 'Straighten your pinky finger' },
-      { score: togetherPartial(togetherGap), hint: 'Press your fingers together' },
-      { score: acrossPartial(acrossMargin), hint: 'Fold your thumb across your palm' },
-    ]);
-  }
-
-  if (letter === 'C') {
-    return makeScore('C', [
-      { score: halfPartial(ratios.index), hint: 'Bend your index finger into a C' },
-      { score: halfPartial(ratios.middle), hint: 'Bend your middle finger into a C' },
-      { score: halfPartial(ratios.ring), hint: 'Bend your ring finger into a C' },
-      { score: halfPartial(ratios.pinky), hint: 'Bend your pinky finger into a C' },
-      {
-        score: openGapPartial(features.thumbToIndexTip),
-        hint: 'Open the gap between your thumb and index finger',
-      },
-    ]);
-  }
-
-  return makeScore('D', [
-    { score: extendedPartial(ratios.index), hint: 'Straighten your index finger' },
-    { score: curledPartial(ratios.middle), hint: 'Curl your middle finger' },
-    { score: curledPartial(ratios.ring), hint: 'Curl your ring finger' },
-    { score: curledPartial(ratios.pinky), hint: 'Curl your pinky finger' },
-    {
-      score: thumbMiddleSmallPartial(features.thumbToMiddleTip),
-      hint: 'Bring your thumb to your middle fingertip',
-    },
-  ]);
 };
 
 export const rankLetters: RankLetters = (hand, candidates = SIGN_LETTERS) => {

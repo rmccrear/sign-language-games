@@ -53,3 +53,22 @@ export type SignPhase = 1 | 2;
 export const PHASE_2_MASTERY: Mastery = 'practiced';
 /** Implemented in progress-logic.ts as `signPhase` (pure). */
 export type SignPhaseOf = (record: SignRecord) => SignPhase;
+
+/**
+ * Implemented in progress-logic.ts as `normalizeProgress` (pure).
+ * Accepts anything parsed from storage (older saves only have A-D in the
+ * deck) and returns a valid Progress: every SIGN_LETTERS letter has a record
+ * (missing ones are { mastery: 'new', hits: 0, bestMs: null }), known records
+ * are kept, and unusable input yields initialProgress().
+ */
+export type NormalizeProgress = (raw: unknown) => Progress;
+
+/**
+ * Implemented in progress-logic.ts as `isPackUnlocked` / `unlockedLetters` (pure).
+ * Pack 0 is always unlocked. Pack n > 0 unlocks once EVERY letter of pack n-1
+ * is in phase 2 (signPhase === 2, i.e. practiced from memory) and pack n-1 is
+ * itself unlocked. Unknown packs are locked.
+ */
+export type IsPackUnlocked = (p: Progress, pack: number) => boolean;
+/** Letters of all unlocked packs, in SIGN_LETTERS order. */
+export type UnlockedLetters = (p: Progress) => readonly SignLetter[];

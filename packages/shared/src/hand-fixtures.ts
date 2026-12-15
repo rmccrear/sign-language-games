@@ -18,9 +18,9 @@
  * Transforms are applied about the wrist, in this order:
  *   scale -> rotate -> mirror -> translate -> seeded jitter (always last).
  */
-import type { Landmark } from './hand';
+import type { Landmark, SignLetter } from './hand';
 
-export type FixturePose = 'A' | 'B' | 'C' | 'D' | 'open' | 'fist';
+export type FixturePose = SignLetter | 'open' | 'fist';
 
 export type MakeHandOptions = {
   /** Uniform scale about the wrist. Default 1 (palm size 0.15). */
@@ -86,6 +86,10 @@ type PoseSpec = {
   /** Absolute in-plane direction (CMC->MCP, MCP->IP, IP->TIP), degrees,
    *  same convention as FingerSpec.base. */
   thumb: Flex3;
+  /** Optional per-segment z offsets for the thumb, in palm units
+   *  (multiplied by PALM and accumulated along the chain like x/y).
+   *  Defaults to 0 for every segment, so the thumb stays in-plane. */
+  thumbZ?: Flex3;
 };
 
 /**
@@ -136,6 +140,76 @@ const POSES: Record<FixturePose, PoseSpec> = {
       pinky: { base: 12, flex: [95, 95, 95] },
     },
     thumb: [10, 85, -20],
+  },
+  /** O: all four fingers bent into a rounded O (~50-55deg per joint, a bit
+   *  more than C) and the thumb curved in depth so its tip meets the index
+   *  tip, closing the ring. */
+  O: {
+    fingers: {
+      index: { base: -5, flex: [55, 55, 55] },
+      middle: { base: 0, flex: [52, 52, 52] },
+      ring: { base: 6, flex: [50, 54, 52] },
+      pinky: { base: 13, flex: [48, 56, 54] },
+    },
+    thumb: [-20, 10, 40],
+    thumbZ: [-0.25, -0.25, -0.2],
+  },
+  /** L: index straight up; middle/ring/pinky fully curled; thumb straight
+   *  and pointing out to the thumb side, roughly perpendicular to the index. */
+  L: {
+    fingers: {
+      index: { base: -4, flex: [2, 3, 2] },
+      middle: { base: 0, flex: [95, 95, 95] },
+      ring: { base: 5, flex: [95, 95, 95] },
+      pinky: { base: 12, flex: [95, 95, 95] },
+    },
+    thumb: [-60, -80, -90],
+  },
+  /** I: pinky straight up; index/middle/ring fully curled; thumb folded
+   *  across the curled fingers like the fist pose. */
+  I: {
+    fingers: {
+      index: { base: -4, flex: [95, 95, 95] },
+      middle: { base: 0, flex: [95, 95, 95] },
+      ring: { base: 5, flex: [95, 95, 95] },
+      pinky: { base: 10, flex: [2, 2, 2] },
+    },
+    thumb: [5, 70, 55],
+  },
+  /** Y: pinky straight and angled out toward the pinky side; index/middle/
+   *  ring fully curled; thumb straight and pointing out to the thumb side. */
+  Y: {
+    fingers: {
+      index: { base: -4, flex: [95, 95, 95] },
+      middle: { base: 0, flex: [95, 95, 95] },
+      ring: { base: 5, flex: [95, 95, 95] },
+      pinky: { base: 20, flex: [0, 0, 0] },
+    },
+    thumb: [-55, -70, -80],
+  },
+  /** F: index bent (~60deg per joint) and the thumb tip touching the index
+   *  tip; middle/ring/pinky straight and slightly spread. */
+  F: {
+    fingers: {
+      index: { base: -4, flex: [60, 60, 60] },
+      middle: { base: 0, flex: [2, 2, 2] },
+      ring: { base: 7, flex: [2, 2, 2] },
+      pinky: { base: 16, flex: [3, 2, 2] },
+    },
+    thumb: [-40, 0, 45],
+    thumbZ: [-0.22, -0.22, -0.2],
+  },
+  /** G: index straight; middle/ring/pinky curled; thumb straight and
+   *  parallel to the index alongside it on the thumb side, tip below the
+   *  index tip. (Real G is held sideways; the finger geometry is this one.) */
+  G: {
+    fingers: {
+      index: { base: -4, flex: [2, 3, 2] },
+      middle: { base: 0, flex: [95, 95, 95] },
+      ring: { base: 5, flex: [95, 95, 95] },
+      pinky: { base: 12, flex: [95, 95, 95] },
+    },
+    thumb: [-20, -8, -4],
   },
   /** open: all fingers straight and spread; thumb spread out to the side. */
   open: {
@@ -194,18 +268,24 @@ function fingerChain(mcpOffset: Vec2, spec: FingerSpec, segs: Flex3): Landmark[]
   return chain;
 }
 
-/** Build the thumb chain [CMC, MCP, IP, TIP] from absolute segment angles. */
-function thumbChain(angles: Flex3): Landmark[] {
+/**
+ * Build the thumb chain [CMC, MCP, IP, TIP] from absolute segment angles.
+ * Optional per-segment z offsets (palm units) are accumulated along the
+ * chain like x/y; they default to 0, keeping the thumb in-plane.
+ */
+function thumbChain(angles: Flex3, thumbZ?: Flex3): Landmark[] {
   let x = WRIST_X + THUMB_CMC[0] * PALM;
   let y = WRIST_Y + THUMB_CMC[1] * PALM;
-  const chain: Landmark[] = [{ x, y, z: 0 }];
+  let z = 0;
+  const chain: Landmark[] = [{ x, y, z }];
   for (let i = 0; i < 3; i++) {
     // Tuple indices are statically 0..2; assert for noUncheckedIndexedAccess.
     const a = (angles[i] as number) * DEG;
     const len = (THUMB_SEGS[i] as number) * PALM;
     x += Math.sin(a) * len;
     y += -Math.cos(a) * len;
-    chain.push({ x, y, z: 0 });
+    z += (thumbZ?.[i] ?? 0) * PALM;
+    chain.push({ x, y, z });
   }
   return chain;
 }
@@ -240,7 +320,7 @@ export function makeHand(pose: FixturePose, opts: MakeHandOptions = {}): Landmar
   // each as (MCP, PIP, DIP, TIP).
   const base: Landmark[] = [
     { x: WRIST_X, y: WRIST_Y, z: 0 },
-    ...thumbChain(spec.thumb),
+    ...thumbChain(spec.thumb, spec.thumbZ),
     ...fingerChain(FINGER_MCP.index, spec.fingers.index, FINGER_SEGS.index),
     ...fingerChain(FINGER_MCP.middle, spec.fingers.middle, FINGER_SEGS.middle),
     ...fingerChain(FINGER_MCP.ring, spec.fingers.ring, FINGER_SEGS.ring),

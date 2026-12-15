@@ -2,11 +2,15 @@ import { describe, expect, test } from 'bun:test';
 import {
   applyProgressEvent,
   initialProgress,
+  isPackUnlocked,
   levelFromXp,
+  normalizeProgress,
   signPhase,
+  unlockedLetters,
 } from './progress-logic';
 import { XP, MASTERY_HITS, type Progress, type SignRecord } from './progress';
-import type { SignLetter } from './hand';
+import { SIGN_LETTERS, type SignLetter } from './hand';
+import { LESSONS, lessonsInPack } from './lessons';
 
 const TODAY = '2024-06-10';
 
@@ -264,5 +268,149 @@ describe('immutability', () => {
     expect(out.deck.B).toEqual(p.deck.B);
     expect(out.endings).not.toBe(p.endings);
     expect(out.endings).toEqual(p.endings);
+  });
+});
+
+describe('normalizeProgress', () => {
+  test('old A-D-only save keeps its records and xp, gains fresh records for O L I Y F G', () => {
+    const old = {
+      xp: 120,
+      streak: 2,
+      lastPlayed: '2024-06-09',
+      deck: {
+        A: { mastery: 'fluent', hits: 12, bestMs: 700 },
+        B: { mastery: 'practiced', hits: 3, bestMs: 1600 },
+        C: { mastery: 'seen', hits: 1, bestMs: null },
+        D: { mastery: 'new', hits: 0, bestMs: null },
+      },
+      endings: ['end-a'],
+    };
+    const p = normalizeProgress(old);
+    expect(p.xp).toBe(120);
+    expect(p.streak).toBe(2);
+    expect(p.lastPlayed).toBe('2024-06-09');
+    expect(p.endings).toEqual(['end-a']);
+    expect(p.deck.A).toEqual({ mastery: 'fluent', hits: 12, bestMs: 700 });
+    expect(p.deck.B).toEqual({ mastery: 'practiced', hits: 3, bestMs: 1600 });
+    expect(p.deck.C).toEqual({ mastery: 'seen', hits: 1, bestMs: null });
+    expect(p.deck.D).toEqual({ mastery: 'new', hits: 0, bestMs: null });
+    for (const letter of ['O', 'L', 'I', 'Y', 'F', 'G'] as SignLetter[]) {
+      expect(p.deck[letter]).toEqual({ mastery: 'new', hits: 0, bestMs: null });
+    }
+  });
+
+  test('garbage inputs return a fresh initialProgress()', () => {
+    const garbage: unknown[] = [null, 42, 'x', {}, [], undefined];
+    for (const raw of garbage) {
+      expect(normalizeProgress(raw)).toEqual(initialProgress());
+    }
+  });
+
+  test('a deck record with a bad mastery string is replaced by a fresh one', () => {
+    const raw = {
+      xp: 10,
+      streak: 1,
+      lastPlayed: null,
+      deck: {
+        A: { mastery: 'wizard', hits: 4, bestMs: 900 },
+        B: { mastery: 'seen', hits: 'lots', bestMs: 900 },
+      },
+      endings: [],
+    };
+    const p = normalizeProgress(raw);
+    expect(p.deck.A).toEqual({ mastery: 'new', hits: 0, bestMs: null });
+    expect(p.deck.B).toEqual({ mastery: 'new', hits: 0, bestMs: null });
+    expect(p.xp).toBe(10);
+  });
+
+  test('endings drops non-strings', () => {
+    const raw = {
+      xp: 5,
+      streak: 1,
+      lastPlayed: '2024-06-10',
+      deck: {},
+      endings: ['end-a', 7, null, 'end-b', { scene: 'x' }],
+    };
+    const p = normalizeProgress(raw);
+    expect(p.endings).toEqual(['end-a', 'end-b']);
+  });
+
+  test('non-string lastPlayed becomes null', () => {
+    const p = normalizeProgress({ xp: 0, streak: 0, lastPlayed: 12345, deck: {}, endings: [] });
+    expect(p.lastPlayed).toBeNull();
+  });
+});
+
+describe('lessonsInPack', () => {
+  test('pack 0 letters are A B C D', () => {
+    expect(lessonsInPack(0).map((l) => l.letter)).toEqual(['A', 'B', 'C', 'D']);
+  });
+
+  test('pack 1 letters are O L I Y F G', () => {
+    expect(lessonsInPack(1).map((l) => l.letter)).toEqual(['O', 'L', 'I', 'Y', 'F', 'G']);
+  });
+
+  test('unknown pack is empty', () => {
+    expect(lessonsInPack(9)).toEqual([]);
+  });
+
+  test('every SIGN_LETTERS letter has exactly one lesson in LESSONS', () => {
+    for (const letter of SIGN_LETTERS) {
+      expect(LESSONS.filter((l) => l.letter === letter)).toHaveLength(1);
+    }
+    expect(LESSONS).toHaveLength(SIGN_LETTERS.length);
+  });
+});
+
+describe('packs', () => {
+  function confirmHits(p: Progress, letter: SignLetter, n: number): Progress {
+    let out = p;
+    for (let i = 0; i < n; i++) {
+      out = applyProgressEvent(
+        out,
+        { type: 'sign-confirmed', letter, ms: 2000, source: 'practice' },
+        TODAY,
+      );
+    }
+    return out;
+  }
+
+  test('fresh progress: pack 0 unlocked, pack 1 and unknown pack 99 locked', () => {
+    const p = initialProgress();
+    expect(isPackUnlocked(p, 0)).toBe(true);
+    expect(isPackUnlocked(p, 1)).toBe(false);
+    expect(isPackUnlocked(p, 99)).toBe(false);
+    expect(unlockedLetters(p)).toEqual(['A', 'B', 'C', 'D']);
+  });
+
+  test('A, B, C practiced but D not: pack 1 still locked', () => {
+    let p = initialProgress();
+    for (const letter of ['A', 'B', 'C'] as SignLetter[]) {
+      p = confirmHits(p, letter, MASTERY_HITS.practiced);
+      expect(signPhase(p.deck[letter])).toBe(2);
+    }
+    expect(signPhase(p.deck.D)).toBe(1);
+    expect(isPackUnlocked(p, 1)).toBe(false);
+    expect(unlockedLetters(p)).toEqual(['A', 'B', 'C', 'D']);
+  });
+
+  test('also practicing D unlocks pack 1 and adds its letters in SIGN_LETTERS order', () => {
+    let p = initialProgress();
+    for (const letter of ['A', 'B', 'C', 'D'] as SignLetter[]) {
+      p = confirmHits(p, letter, MASTERY_HITS.practiced);
+    }
+    expect(isPackUnlocked(p, 1)).toBe(true);
+    expect(unlockedLetters(p)).toEqual(['A', 'B', 'C', 'D', 'O', 'L', 'I', 'Y', 'F', 'G']);
+  });
+
+  test('pack-0 letters all fluent: pack 1 unlocked', () => {
+    const base = initialProgress();
+    const fluent: SignRecord = { mastery: 'fluent', hits: MASTERY_HITS.fluent, bestMs: 900 };
+    const p: Progress = {
+      ...base,
+      deck: { ...base.deck, A: fluent, B: fluent, C: fluent, D: fluent },
+    };
+    expect(isPackUnlocked(p, 1)).toBe(true);
+    expect(unlockedLetters(p)).toEqual(['A', 'B', 'C', 'D', 'O', 'L', 'I', 'Y', 'F', 'G']);
   });
 });

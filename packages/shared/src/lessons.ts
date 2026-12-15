@@ -1,4 +1,4 @@
-import type { SignLetter } from './hand';
+import { LETTER_PACKS, type SignLetter } from './hand';
 
 export type Lesson = {
   letter: SignLetter;
@@ -42,8 +42,62 @@ export const LESSONS: readonly Lesson[] = [
     mistake: 'Letting the middle finger rise with the index.',
     emoji: '☝️',
   },
+  {
+    letter: 'O',
+    description: 'Fingertips and thumb tip meet to form a round O.',
+    tip: 'Bring all your fingertips to touch your thumb tip and keep the hand round like the letter O.',
+    mistake: 'Leaving a gap between the fingers and thumb (that is C).',
+    emoji: '⭕',
+  },
+  {
+    letter: 'L',
+    description: 'Index finger up and thumb out to the side, making an "L" shape; other fingers curled.',
+    tip: 'Point the index finger straight up and stretch the thumb out sideways while the other fingers stay curled.',
+    mistake: 'Bending the index finger or tucking the thumb against the palm.',
+    emoji: '👆',
+  },
+  {
+    letter: 'I',
+    description: 'Pinky finger straight up, other fingers curled, thumb folded across them.',
+    tip: 'Lift only the pinky straight up and lay the thumb across the curled fingers.',
+    mistake: 'Sticking the thumb out to the side (that is Y).',
+    emoji: '🤟',
+  },
+  {
+    letter: 'Y',
+    description: 'Thumb and pinky stretched out, the middle three fingers curled — "hang loose".',
+    tip: 'Stretch the thumb and pinky wide and curl the index, middle and ring fingers into the palm.',
+    mistake: 'Letting the index finger lift up with the pinky.',
+    emoji: '🤙',
+  },
+  {
+    letter: 'F',
+    description: 'Thumb and index fingertips touch in a circle; middle, ring and pinky stay straight up.',
+    tip: 'Touch your thumb and index fingertips together and hold the other three fingers up, slightly apart.',
+    mistake: 'Closing all the fingers into a circle (that is O).',
+    emoji: '👌',
+  },
+  {
+    letter: 'G',
+    description: 'Index and thumb point sideways, parallel, like a tiny pinch held flat; other fingers curled.',
+    tip: 'Hold the index and thumb straight and parallel, pointing to the side, with the other fingers curled in.',
+    mistake: 'Pointing the index finger up (that is D or L).',
+    emoji: '👉',
+  },
 ];
 
 export function getLesson(letter: string): Lesson | undefined {
   return LESSONS.find((l) => l.letter === letter.toUpperCase());
+}
+
+/** Lessons for the letters of a pack, in pack order. Unknown packs give []. */
+export function lessonsInPack(pack: number): readonly Lesson[] {
+  const letters = LETTER_PACKS[pack];
+  if (!letters) return [];
+  const out: Lesson[] = [];
+  for (const letter of letters) {
+    const lesson = LESSONS.find((l) => l.letter === letter);
+    if (lesson) out.push(lesson);
+  }
+  return out;
 }
