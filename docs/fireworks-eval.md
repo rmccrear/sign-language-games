@@ -122,3 +122,32 @@ the CDN-loading fix in 2 rounds.
 
 Claude keeps for itself: architecture, contracts and types, dependency and
 version changes, security and secrets, and final review.
+
+## Session 3: speed, chart images, deploy (Dec 15, late afternoon)
+
+| Task | Model | Rounds | Result |
+| --- | --- | --- | --- |
+| Hysteresis + EMA smoothing (shared, with tests) | deepseek-ultrafast | 2 | ✅ 84/84 tests |
+| Debug overlay + smoothing wired into hook + 2 screens | deepseek-ultrafast | 1 (16s) | ✅ |
+| Release gate stuck on first load (found **via the debug overlay**) | deepseek-ultrafast | 1 (7s) | ✅ confirms in ~0.67s |
+| Rate limit + prod CORS for the Worker | **glm-5p3-flash** (new) | 1 (7.5s) | ✅ |
+| Swap emoji for sign images on 3 screens | glm-5p3 | 1 (54s) | ✅ |
+
+**Vision: clipping A–D from the ASL chart.**
+- `auto` accepts image input and routed it to deepseek-ultrafast, at 2–3s per
+  call.
+- The first call reported the image as "entirely black": the PNG's
+  transparent background flattens to black. Flattening onto white fixed it.
+- Across three runs, the boxes overlapped the prototype's hand-tuned boxes at
+  0.57–0.87. Several were *better* (the full A thumb and C wrist), but runs
+  varied: one clipped D, another included part of a label.
+- What worked: union the runs, then a deterministic pixel pass keeps the
+  largest connected drawing. That gives clean, complete hands.
+- Takeaway: Fireworks vision is good at *proposing* regions. Make them exact
+  with code.
+
+**Deploy:**
+- Both Workers are live. Live story generation returns in about 2.3s.
+- Still seen: generated choices sometimes overlap in meaning (two drink
+  orders). The validator only checks that intent labels differ, not that
+  their meanings differ.

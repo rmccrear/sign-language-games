@@ -1,70 +1,55 @@
 # Deploy & local infra
 
 This app owns its deploy setup. It does **not** use the shared
-`deploy-manage-infra` repo, its scripts, or its port registry. Everything
-needed to run and ship the app lives in this repo.
+`deploy-manage-infra` repo, its scripts, or its port registry.
 
-## Shape
+## Live (Cloudflare, account subdomain `fooyinfighter`)
 
-| Piece | Where it runs | Name (planned) |
+| Piece | URL | Config |
 | --- | --- | --- |
-| Web client (Expo web export) | Cloudflare Pages | `sign-language-games` |
-| API (Hono) | Cloudflare Worker | `sign-language-games-api` (+ `-staging`) |
-| Database | Neon Postgres via Hyperdrive | Neon project `sign-language-games`: branches `main` (prod), `dev` (local/staging) |
-| AI story generation | Fireworks API, called from the Worker | secret `FIREWORKS_API_KEY` |
+| Web (Expo web, SPA) | https://sign-language-games-web.fooyinfighter.workers.dev | `apps/web/wrangler.jsonc` (Workers static assets) |
+| API (Hono Worker) | https://sign-language-games-api.fooyinfighter.workers.dev | `apps/api/wrangler.jsonc` |
 
-Hand tracking (MediaPipe) runs entirely in the browser, so no server inference
-is needed.
+Cloudflare Pages is now part of Workers: `wrangler pages project create`
+hands off to Workers. So the web app ships as a Worker with
+`assets.directory = ./dist` and `not_found_handling = single-page-application`.
+Expo web `output` is `"single"`. With `"static"`, the SPA fallback served the
+home page's HTML for deep links, which caused a React #418 hydration error.
 
-## Local ports
+## Deploy
 
-These ports are chosen to avoid the sibling apps' ports:
+```bash
+# API
+cd apps/api && bunx wrangler deploy --env=""
+
+# Web (bake the API URL into the bundle)
+cd apps/web && rm -rf dist && \
+  EXPO_PUBLIC_API_URL=https://sign-language-games-api.fooyinfighter.workers.dev bunx expo export --platform web && \
+  bunx wrangler deploy
+```
+
+One-time secret. This pipes the key from the Keychain and never displays it:
+
+```bash
+cd apps/api && security find-generic-password -s FireworksAI -a fireworks-api-key -w | bunx wrangler secret put FIREWORKS_API_KEY
+```
+
+## Protection
+
+- `/story/generate` is rate-limited per IP to **10 requests per 60s**
+  (`STORY_LIMITER` binding) to protect the Nexus quota.
+- CORS allows only `ALLOWED_ORIGINS` (localhost, the live web origin) and
+  `*.sign-language-games.pages.dev`.
+
+## Local
 
 | Service | Port | Command |
 | --- | --- | --- |
-| Worker API | `18090` | `bunx wrangler dev --port 18090` |
-| Expo web | `24680` | `bunx expo start --web --port 24680` |
+| Worker API | `18090` | see README (key from Keychain via `CLOUDFLARE_INCLUDE_PROCESS_ENV`) |
+| Expo web | `24680` | `bun run dev:web` |
 
-The web client reads `EXPO_PUBLIC_API_URL` (default `http://localhost:18090`).
+## Not done yet
 
-## Environments
-
-| Env | Worker | DB branch | Client |
-| --- | --- | --- | --- |
-| local | `wrangler dev` | Neon `dev` (or local Postgres) | Expo dev server |
-| staging | `wrangler deploy --env staging` | Neon `dev` | Pages preview branch |
-| production | `wrangler deploy` | Neon `main` | Pages `main` |
-
-## Secrets
-
-- **Local:** `.env.local` for the client and scripts, and `.dev.vars` for
-  `wrangler dev`. Both are gitignored. Only `.env.example` is committed.
-- **Deployed:** use `bunx wrangler secret put <NAME> [--env staging]` for
-  `FIREWORKS_API_KEY`. The database connection goes through a Hyperdrive
-  binding in `wrangler.jsonc`, not a secret.
-- Never put a secret in an `EXPO_PUBLIC_*` variable, because those ship to the
-  browser.
-
-## Deploy flow
-
-Planned, using GitHub Actions in this repo:
-
-1. Push to `main` runs CI: `bun install --frozen-lockfile`, typecheck,
-   `bun test`.
-2. If CI passes:
-   - API: `bunx wrangler deploy`
-   - Web: `bunx expo export --platform web`, then
-     `bunx wrangler pages deploy dist --project-name sign-language-games`
-3. DB migrations run as an explicit step (`bun run db:migrate`) against the
-   target Neon branch, never automatically on deploy.
-
-## First-time setup checklist
-
-- [ ] `git init` and create the GitHub repo
-- [ ] Scaffold the Bun workspace (Expo client + Worker API)
-- [ ] `bunx wrangler login`
-- [ ] Create the Neon project and the `dev` branch, then create a Hyperdrive
-      config for each environment
-- [ ] Create the Pages project
-- [ ] Add the GitHub secret `CLOUDFLARE_API_TOKEN` (you do this) and the Worker
-      secret `FIREWORKS_API_KEY`
+- A staging environment (`env.staging` exists in the API config but isn't deployed)
+- CI deploy on push to `main`
+- A database (none needed yet; progress is stored in localStorage)
