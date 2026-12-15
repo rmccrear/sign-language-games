@@ -3,5 +3,7 @@
   "compilerOptions": {
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["src"]
+  "include": ["src"],
+  // Tests run under bun:test; keep Bun types out of Worker code.
+  "exclude": ["src/**/*.test.ts"]
 }

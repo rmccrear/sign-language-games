@@ -7,6 +7,7 @@ import {
   type StoryScene,
 } from "@sign-language-games/shared";
 import type { Bindings } from "./bindings";
+import { INTENT_CATEGORIES, categoryGuide, checkIntentDiversity } from "./intents";
 
 export type StoryInput = {
   setting: string;
@@ -19,6 +20,14 @@ export type SceneResult =
   | { ok: false; status: 422 | 502; errors: string[] };
 
 type ChatMessage = { role: "system" | "user"; content: string };
+
+type CategorizedChoice = StoryChoice & { category: string };
+type CategorizedScene = { id: string; prompt: string; choices: CategorizedChoice[] };
+
+const MAX_ATTEMPTS = 3;
+
+const CATEGORY_LIST = INTENT_CATEGORIES.join(", ");
+const CATEGORY_ENUM = INTENT_CATEGORIES.map((category) => `"${category}"`).join(", ");
 
 const SYSTEM_PROMPT = `You generate stories for a sign-language learning game.
 Respond with ONE JSON object and nothing else (no markdown, no code fences, no commentary).
@@ -45,12 +54,17 @@ JSON Schema:
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "intent", "text", "nextSceneId"],
+        "required": ["id", "intent", "category", "text", "nextSceneId"],
         "properties": {
           "id": { "type": "string", "enum": ["A", "B", "C", "D"] },
           "intent": {
             "type": "string",
             "description": "short intent label, distinct across the four choices"
+          },
+          "category": {
+            "type": "string",
+            "enum": [${CATEGORY_ENUM}],
+            "description": "the intent category this choice performs; all four choices MUST use different categories"
           },
           "text": {
             "type": "string",
@@ -70,9 +84,15 @@ Rules:
 - The top-level object IS the scene. Do not wrap it in { "scene": ... }.
 - "choices" must contain exactly 4 items, with ids "A", "B", "C", "D" in that order.
 - Every choice must have a non-empty "intent", and all four intents must be distinct.
+- Every choice must have a "category" chosen from exactly these values: ${CATEGORY_LIST}.
+- All four categories MUST be different: no two choices may share a category.
+- The choice "text" must clearly perform that category's action (a "request-item" choice must actually ask for an item, not merely mention one).
 - Every choice must have non-empty "text".
 - Every choice must include "nextSceneId"; if unsure, use "intro".
 - Only use vocabulary appropriate for a learner who knows the provided signs.
+
+Intent categories (pick four different ones, one per choice):
+${categoryGuide()}
 
 Example response (complete, valid StoryScene):
 {
@@ -82,25 +102,29 @@ Example response (complete, valid StoryScene):
     {
       "id": "A",
       "intent": "express a need",
+      "category": "request-item",
       "text": "I'm hungry - could I order a warm sandwich and a coffee, please?",
       "nextSceneId": "ordering-food"
     },
     {
       "id": "B",
       "intent": "ask direction",
+      "category": "ask-information",
       "text": "Excuse me, which way is north from here?",
       "nextSceneId": "asking-directions"
     },
     {
       "id": "C",
-      "intent": "transport",
-      "text": "Where do I catch the bus to the city centre?",
-      "nextSceneId": "taking-the-bus"
+      "intent": "greet the barista",
+      "category": "greet",
+      "text": "Hello! Good afternoon, it is nice to meet you.",
+      "nextSceneId": "greeting-the-barista"
     },
     {
       "id": "D",
       "intent": "exit politely",
-      "text": "Thank you, I have to head off now - goodbye.",
+      "category": "decline-or-leave",
+      "text": "No thank you, I have to head off now - goodbye.",
       "nextSceneId": "leaving-politely"
     }
   ]
@@ -112,17 +136,19 @@ function userPrompt(input: StoryInput): string {
     `Setting: ${input.setting}`,
     `Goal: ${input.goal}`,
     `Known signs the learner can use: ${signs}`,
-    "Generate one StoryScene as JSON with four intent-distinct choices A-D.",
+    "Generate one StoryScene as JSON with four choices A-D that use four different intent categories.",
   ].join("\n");
 }
 
 function correctionPrompt(errors: string[]): string {
   return [
-    "Your previous JSON did not match the required StoryScene schema.",
+    "Your previous JSON did not satisfy the required StoryScene rules (schema and intent diversity).",
     "Validation errors:",
     ...errors.map((error) => `- ${error}`),
     "Return the corrected StoryScene as a single JSON object with the required fields",
-    "id, prompt, and choices[] where each choice has id (A|B|C|D), intent, text, nextSceneId.",
+    "id, prompt, and choices[] where each choice has id (A|B|C|D), intent, category, text, nextSceneId.",
+    `Every choice needs a "category" from: ${CATEGORY_LIST}.`,
+    "All four categories MUST be different, and each choice's text must clearly perform its category's action.",
     "No markdown, no code fences, no extra keys.",
   ].join("\n");
 }
@@ -152,10 +178,11 @@ function slugify(text: string): string {
 /**
  * Coerces a loosely-shaped model response into a StoryScene: unwraps a
  * { scene: {...} } wrapper, fills a missing scene id with a slug, assigns
- * choice ids A-D by position when missing/invalid/duplicated, and defaults a
- * missing nextSceneId to the intro scene.
+ * choice ids A-D by position when missing/invalid/duplicated, keeps each
+ * choice's lowercased intent category, and defaults a missing nextSceneId to
+ * the intro scene.
  */
-function normalizeScene(raw: unknown): StoryScene {
+function normalizeScene(raw: unknown): CategorizedScene {
   const root: Record<string, unknown> = isRecord(raw) ? raw : {};
   const candidate: Record<string, unknown> = isRecord(root.scene) ? root.scene : root;
 
@@ -171,7 +198,7 @@ function normalizeScene(raw: unknown): StoryScene {
 
   const used = new Set<StoryChoiceId>();
 
-  const choices: StoryChoice[] = rawChoices.slice(0, CHOICE_COUNT).map((entry, index) => {
+  const choices: CategorizedChoice[] = rawChoices.slice(0, CHOICE_COUNT).map((entry, index) => {
     const choice: Record<string, unknown> = isRecord(entry)
       ? entry
       : typeof entry === "string"
@@ -188,10 +215,12 @@ function normalizeScene(raw: unknown): StoryScene {
     used.add(choiceId);
 
     const rawNext = (asString(choice.nextSceneId) ?? asString(choice.next_scene_id) ?? asString(choice.next) ?? "").trim();
+    const category = (asString(choice.category) ?? "").trim().toLowerCase();
 
     return {
       id: choiceId,
       intent: (asString(choice.intent) ?? "").trim(),
+      category,
       text: (asString(choice.text) ?? asString(choice.say) ?? "").trim(),
       nextSceneId: rawNext.length > 0 ? rawNext : INTRO_SCENE_ID,
     };
@@ -263,7 +292,7 @@ export async function generateStoryScene(
 
   let lastFailure: { status: 422 | 502; errors: string[] } | undefined;
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     const messages: ChatMessage[] =
       attempt === 0
         ? baseMessages
@@ -289,11 +318,18 @@ export async function generateStoryScene(
 
     const scene = normalizeScene(candidate);
     const result = validateScene(scene);
-    if (result.ok) {
-      return { ok: true, scene };
+    if (!result.ok) {
+      lastFailure = { status: 422, errors: result.errors };
+      continue;
     }
 
-    lastFailure = { status: 422, errors: result.errors };
+    const diversity = checkIntentDiversity(scene.choices);
+    if (!diversity.ok) {
+      lastFailure = { status: 422, errors: diversity.errors };
+      continue;
+    }
+
+    return { ok: true, scene };
   }
 
   return {

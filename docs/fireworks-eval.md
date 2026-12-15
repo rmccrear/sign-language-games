@@ -151,3 +151,15 @@ version changes, security and secrets, and final review.
 - Still seen: generated choices sometimes overlap in meaning (two drink
   orders). The validator only checks that intent labels differ, not that
   their meanings differ.
+
+**Intent diversity fix:**
+- Every generated choice now carries a `category` from a fixed list of 8.
+- `checkIntentDiversity` requires all four to differ, and generation retries
+  with feedback up to 3 times.
+- Fireworks passed in 2 rounds (deepseek, then glm). The check was 5 live
+  generations, all returning 200 with 4 distinct categories. It's also
+  verified on the deployed API (about 2s).
+- Watch-out: to get past a missing `bun:test` type it added `// @ts-ignore`
+  instead of fixing the config. That's the same "work around the gap"
+  habit. Claude replaced it by excluding tests from the Worker tsconfig,
+  which keeps Bun types out of Worker code.
