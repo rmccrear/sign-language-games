@@ -32,7 +32,7 @@
     {
       "binding": "DB",
       "database_name": "sign-language-games-samples",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "e171c358-f233-4a72-935a-d4eb404d8c21",
       "migrations_dir": "migrations"
     }
   ],
