@@ -163,3 +163,41 @@ version changes, security and secrets, and final review.
   instead of fixing the config. That's the same "work around the gap"
   habit. Claude replaced it by excluding tests from the Worker tsconfig,
   which keeps Bun types out of Worker code.
+
+## Signer capture session (Dec 15, evening)
+
+Goal: a "Contribute signs" mode. Experienced signers record labeled takes of
+any letter A–Z. The app stores MediaPipe hand landmarks only (no video), and
+the takes are replayed offline through the classifier for tuning. Claude
+wrote the contract (`packages/shared/src/samples.ts`), the D1 migration, the
+bindings, and six task specs. Fireworks wrote the rest.
+
+| # | Task | Model | Rounds | Result |
+| --- | --- | --- | --- | --- |
+| 1 | Take validator + `compactFrame` + tests (shared) | deepseek → glm → deepseek | 3 (marked FAIL) | ✅ The code was correct. The "failure" was a type error in task 2's test file, because both ran in parallel and the check type-checks the whole package |
+| 2 | `evaluateTakes` (re-score, majority vote, confusion, false accepts) + tests | glm-5p3 | 1 (149s) | ⚠️ Logic correct. A test had a `Prediction` vs `AnyLetter` type error, which my check missed (it used `;` instead of `&&` after tsc). Claude fixed it with a one-line cast |
+| 3 | `POST /samples` + `GET /samples/stats` (rate limit, size cap, validate, D1 prepared insert, CORS) | deepseek-ultrafast | 1 (11s) | ✅ It factored the CORS middleware correctly |
+| 4 | `export-samples.ts` (wrangler d1 paging → JSONL) + `analyze-samples.ts` (tables) | deepseek-ultrafast | 2 | ✅ Round 1 hit max_tokens |
+| 5 | Web store (localStorage, download, upload) + `useTakeRecorder` state machine with keyboard simulation | glm-5p3 | 1 (61s) | ✅ It marks a take as simulated even when the key was held before recording started |
+| 6 | `/contribute` screen: intro card, short survey, consent, A–Z picker, labels, record/review/save | deepseek-ultrafast | 1 (25s) | ✅ |
+
+End-to-end, verified locally:
+- Browser pane, simulated keys: 59–61 frames per 2s take, uploaded with
+  "Sent ✓".
+- Local D1 stats matched what was recorded.
+- `export-samples.ts` exported 4 takes.
+- `analyze-samples.ts` printed per-letter accuracy and a confusion matrix.
+  It flagged **E (signed as a fist) → A** and a **C "mistake" → D** as false
+  accepts.
+- The API rejects a malformed take with path-named errors (400), bad JSON
+  (400), and a 400 KB body (413). CORS allows only the configured origin.
+
+Lessons:
+- **Parallel tasks in one package interfere through the package-wide type
+  check.** Run them one after another, or check only the task's own files.
+- **Check commands need review too.** One `;` instead of `&&` turned a
+  failing type check into a pass. Chain every step with `&&`.
+- Claude kept the shared contract, the SQL schema, the wrangler bindings, and
+  the one-line home and route edits (which keep merges with the gameplay
+  branch simple). Fireworks wrote every implementation file in 1–2 rounds,
+  except the interference case.

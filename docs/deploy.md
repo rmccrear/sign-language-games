@@ -34,6 +34,39 @@ One-time secret. This pipes the key from the Keychain and never displays it:
 cd apps/api && security find-generic-password -s FireworksAI -a fireworks-api-key -w | bunx wrangler secret put FIREWORKS_API_KEY
 ```
 
+## Signer samples (D1)
+
+The "Contribute signs" mode (`/contribute`) posts landmark-only takes to
+`POST /samples`, which writes to the D1 database `sign-language-games-samples`
+(binding `DB`) and is rate-limited by `SAMPLE_LIMITER` (30/60s per IP). Bodies
+are capped at 300 KB and validated by `validateSampleTake`. No IPs are
+stored. `GET /samples/stats` returns counts per letter and label.
+
+One-time setup, before the next API deploy:
+
+```bash
+cd apps/api && bunx wrangler d1 create sign-language-games-samples
+# paste the printed database_id into apps/api/wrangler.jsonc (replacing the 0000… placeholder)
+cd apps/api && bunx wrangler d1 migrations apply sign-language-games-samples --remote
+```
+
+Local:
+
+```bash
+cd apps/api && bunx wrangler d1 migrations apply sign-language-games-samples --local
+```
+
+Data workflow:
+
+```bash
+bun scripts/export-samples.ts --remote          # -> samples/export-YYYY-MM-DD.jsonl (gitignored)
+bun scripts/analyze-samples.ts samples/*.jsonl --camera-only
+```
+
+`analyze-samples.ts` also reads the browser's "Download my takes" JSON files.
+It re-scores the landmarks with the *current* classifier, so rerun it after
+tuning thresholds in `classify.ts`.
+
 ## Protection
 
 - `/story/generate` is rate-limited per IP to **10 requests per 60s**
@@ -61,4 +94,4 @@ cd apps/api && security find-generic-password -s FireworksAI -a fireworks-api-ke
 
 - A staging environment (`env.staging` exists in the API config but isn't deployed)
 - CI deploy on push to `main`
-- A database (none needed yet; progress is stored in localStorage)
+- A database for progress (still in localStorage; D1 holds only signer samples)
