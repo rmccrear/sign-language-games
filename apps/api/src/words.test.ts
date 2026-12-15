@@ -1,0 +1,121 @@
+import { describe, expect, test } from "bun:test";
+import { validateScene, type StoryScene } from "@sign-language-games/shared";
+import { dropWordsIfOnlyWordErrors } from "./fireworks";
+
+/** A structurally valid scene whose four words are valid and start with F, L, G, B. */
+function baseScene(): StoryScene {
+  return {
+    id: "intro",
+    prompt: "You step into the busy station cafe. What do you say?",
+    choices: [
+      {
+        id: "A",
+        intent: "express a need",
+        text: "I'm hungry - could I order a warm sandwich, please?",
+        nextSceneId: "intro",
+        word: "FOOD",
+      },
+      {
+        id: "B",
+        intent: "ask direction",
+        text: "Excuse me, which way is north from here?",
+        nextSceneId: "intro",
+        word: "LOST",
+      },
+      {
+        id: "C",
+        intent: "greet the barista",
+        text: "Hello! Good afternoon, it is nice to meet you.",
+        nextSceneId: "intro",
+        word: "GOOD",
+      },
+      {
+        id: "D",
+        intent: "exit politely",
+        text: "No thank you, I have to head off now - goodbye.",
+        nextSceneId: "intro",
+        word: "BYE",
+      },
+    ],
+  };
+}
+
+describe("dropWordsIfOnlyWordErrors", () => {
+  test("returns the scene without words when every error is a word error", () => {
+    const scene = baseScene();
+    // FOOD and FLAG both start with F: the only validation error is word-related.
+    scene.choices[1] = { ...scene.choices[1], word: "FLAG" };
+
+    const validation = validateScene(scene);
+    expect(validation.ok).toBe(false);
+    const errors = validation.ok ? [] : validation.errors;
+    expect(errors.length).toBeGreaterThan(0);
+    expect(errors.every((error) => error.toLowerCase().includes("word"))).toBe(true);
+
+    const dropped = dropWordsIfOnlyWordErrors(scene, errors);
+    if (dropped === null) {
+      throw new Error("expected a word-less scene to be returned");
+    }
+
+    expect(dropped.id).toBe(scene.id);
+    expect(dropped.prompt).toBe(scene.prompt);
+    expect(dropped.choices.length).toBe(4);
+    for (const choice of dropped.choices) {
+      expect(choice.word).toBeUndefined();
+      expect("word" in choice).toBe(false);
+    }
+    expect(validateScene(dropped).ok).toBe(true);
+  });
+
+  test("recovers when one choice is missing its word", () => {
+    const scene = baseScene();
+    scene.choices[2] = {
+      id: "C",
+      intent: "greet the barista",
+      text: "Hello! Good afternoon, it is nice to meet you.",
+      nextSceneId: "intro",
+    };
+
+    const validation = validateScene(scene);
+    expect(validation.ok).toBe(false);
+    const errors = validation.ok ? [] : validation.errors;
+    expect(errors.every((error) => error.toLowerCase().includes("word"))).toBe(true);
+
+    const dropped = dropWordsIfOnlyWordErrors(scene, errors);
+    expect(dropped).not.toBeNull();
+    expect(dropped?.choices.every((choice) => choice.word === undefined)).toBe(true);
+  });
+
+  test("returns null when word errors are mixed with other validation errors", () => {
+    const scene = baseScene();
+    scene.choices[1] = { ...scene.choices[1], word: "FLAG" }; // duplicate first letter F
+    scene.choices[0] = { ...scene.choices[0], text: "" }; // non-word error
+
+    const validation = validateScene(scene);
+    expect(validation.ok).toBe(false);
+    const errors = validation.ok ? [] : validation.errors;
+    expect(errors.some((error) => error.toLowerCase().includes("word"))).toBe(true);
+    expect(errors.some((error) => !error.toLowerCase().includes("word"))).toBe(true);
+
+    expect(dropWordsIfOnlyWordErrors(scene, errors)).toBeNull();
+  });
+
+  test("returns null when there are no errors (documented: nothing to recover)", () => {
+    const scene = baseScene();
+    expect(validateScene(scene).ok).toBe(true);
+    // With an empty error list the caller already has a valid scene, so the
+    // helper signals "no fallback needed" by returning null.
+    expect(dropWordsIfOnlyWordErrors(scene, [])).toBeNull();
+  });
+
+  test("returns null when the word-less scene still fails validation", () => {
+    const scene = baseScene();
+    scene.choices = scene.choices.slice(0, 3); // structurally broken: only three choices
+
+    // Errors that mention only words, but dropping them cannot fix the structure.
+    const dropped = dropWordsIfOnlyWordErrors(scene, [
+      'scene "intro" choice #1 word "FOOD" must be 2-6 letters long',
+    ]);
+    expect(dropped).toBeNull();
+  });
+});

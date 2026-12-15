@@ -1,6 +1,7 @@
 import {
   CHOICE_IDS,
   INTRO_SCENE_ID,
+  SIGN_LETTERS,
   validateScene,
   type StoryChoice,
   type StoryChoiceId,
@@ -28,6 +29,7 @@ const MAX_ATTEMPTS = 3;
 
 const CATEGORY_LIST = INTENT_CATEGORIES.join(", ");
 const CATEGORY_ENUM = INTENT_CATEGORIES.map((category) => `"${category}"`).join(", ");
+const SIGN_LETTERS_TEXT = SIGN_LETTERS.join(" ");
 
 const SYSTEM_PROMPT = `You generate stories for a sign-language learning game.
 Respond with ONE JSON object and nothing else (no markdown, no code fences, no commentary).
@@ -54,7 +56,7 @@ JSON Schema:
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "intent", "category", "text", "nextSceneId"],
+        "required": ["id", "intent", "category", "text", "nextSceneId", "word"],
         "properties": {
           "id": { "type": "string", "enum": ["A", "B", "C", "D"] },
           "intent": {
@@ -73,6 +75,10 @@ JSON Schema:
           "nextSceneId": {
             "type": "string",
             "description": "id of the following scene; use 'intro' to loop back"
+          },
+          "word": {
+            "type": "string",
+            "description": "one UPPER-CASE English word, 2-6 letters, that the learner fingerspells to pick this choice; it must use ONLY these letters: ${SIGN_LETTERS_TEXT}"
           }
         }
       }
@@ -89,6 +95,10 @@ Rules:
 - The choice "text" must clearly perform that category's action (a "request-item" choice must actually ask for an item, not merely mention one).
 - Every choice must have non-empty "text".
 - Every choice must include "nextSceneId"; if unsure, use "intro".
+- Every choice must have a "word": one UPPER-CASE English word, 2-6 letters long, using ONLY these letters: ${SIGN_LETTERS_TEXT}.
+- Each "word" must relate to that choice's meaning (examples from the game: FOOD for "I'm hungry", LOST for asking directions, CAB for transport, BYE for leaving, SODA for ordering a drink).
+- The four words must start with four DIFFERENT letters, so the first sign already decides which choice is being spelled.
+- Before answering, check every letter of every word against the allowed letter list: ${SIGN_LETTERS_TEXT}. A word containing any other letter is invalid.
 - Only use vocabulary appropriate for a learner who knows the provided signs.
 
 Intent categories (pick four different ones, one per choice):
@@ -104,28 +114,32 @@ Example response (complete, valid StoryScene):
       "intent": "express a need",
       "category": "request-item",
       "text": "I'm hungry - could I order a warm sandwich and a coffee, please?",
-      "nextSceneId": "ordering-food"
+      "nextSceneId": "ordering-food",
+      "word": "FOOD"
     },
     {
       "id": "B",
       "intent": "ask direction",
       "category": "ask-information",
       "text": "Excuse me, which way is north from here?",
-      "nextSceneId": "asking-directions"
+      "nextSceneId": "asking-directions",
+      "word": "LOST"
     },
     {
       "id": "C",
       "intent": "greet the barista",
       "category": "greet",
       "text": "Hello! Good afternoon, it is nice to meet you.",
-      "nextSceneId": "greeting-the-barista"
+      "nextSceneId": "greeting-the-barista",
+      "word": "GOOD"
     },
     {
       "id": "D",
       "intent": "exit politely",
       "category": "decline-or-leave",
       "text": "No thank you, I have to head off now - goodbye.",
-      "nextSceneId": "leaving-politely"
+      "nextSceneId": "leaving-politely",
+      "word": "BYE"
     }
   ]
 }`;
@@ -146,9 +160,11 @@ function correctionPrompt(errors: string[]): string {
     "Validation errors:",
     ...errors.map((error) => `- ${error}`),
     "Return the corrected StoryScene as a single JSON object with the required fields",
-    "id, prompt, and choices[] where each choice has id (A|B|C|D), intent, category, text, nextSceneId.",
+    "id, prompt, and choices[] where each choice has id (A|B|C|D), intent, category, text, nextSceneId, word.",
     `Every choice needs a "category" from: ${CATEGORY_LIST}.`,
     "All four categories MUST be different, and each choice's text must clearly perform its category's action.",
+    `Every choice also needs a "word": one UPPER-CASE English word, 2-6 letters, using ONLY these letters: ${SIGN_LETTERS_TEXT}.`,
+    "The four words must start with four DIFFERENT letters and relate to their choice's meaning.",
     "No markdown, no code fences, no extra keys.",
   ].join("\n");
 }
@@ -179,8 +195,9 @@ function slugify(text: string): string {
  * Coerces a loosely-shaped model response into a StoryScene: unwraps a
  * { scene: {...} } wrapper, fills a missing scene id with a slug, assigns
  * choice ids A-D by position when missing/invalid/duplicated, keeps each
- * choice's lowercased intent category, and defaults a missing nextSceneId to
- * the intro scene.
+ * choice's lowercased intent category, uppercases/cleans each choice's
+ * spelling word (dropping it when empty), and defaults a missing nextSceneId
+ * to the intro scene.
  */
 function normalizeScene(raw: unknown): CategorizedScene {
   const root: Record<string, unknown> = isRecord(raw) ? raw : {};
@@ -216,6 +233,10 @@ function normalizeScene(raw: unknown): CategorizedScene {
 
     const rawNext = (asString(choice.nextSceneId) ?? asString(choice.next_scene_id) ?? asString(choice.next) ?? "").trim();
     const category = (asString(choice.category) ?? "").trim().toLowerCase();
+    const word = (asString(choice.word) ?? "")
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z]/g, "");
 
     return {
       id: choiceId,
@@ -223,6 +244,7 @@ function normalizeScene(raw: unknown): CategorizedScene {
       category,
       text: (asString(choice.text) ?? asString(choice.say) ?? "").trim(),
       nextSceneId: rawNext.length > 0 ? rawNext : INTRO_SCENE_ID,
+      ...(word.length > 0 ? { word } : {}),
     };
   });
 
@@ -230,6 +252,34 @@ function normalizeScene(raw: unknown): CategorizedScene {
 }
 
 const CHOICE_COUNT = CHOICE_IDS.length;
+
+/**
+ * Last-resort recovery for the Phase 3 spelling words: when a scene fails
+ * validation ONLY because of its "word" fields (missing word, bad length,
+ * letters the game cannot sign, or two words starting with the same letter),
+ * the scene is still usable in single-letter mode. Returns a copy of the scene
+ * with every choice's `word` removed, but only when
+ *   (a) the error list is non-empty and EVERY error message mentions "word", and
+ *   (b) the word-less scene then passes validateScene.
+ * Returns null otherwise (mixed errors, no errors at all, or a scene that is
+ * still invalid once the words are gone), meaning the attempt really failed.
+ */
+export function dropWordsIfOnlyWordErrors(scene: StoryScene, errors: string[]): StoryScene | null {
+  if (errors.length === 0) return null;
+  if (!errors.every((error) => error.toLowerCase().includes("word"))) return null;
+
+  const choices = Array.isArray(scene.choices) ? scene.choices : [];
+  const wordless: StoryScene = {
+    ...scene,
+    choices: choices.map((choice) => {
+      const copy: StoryChoice = { ...choice };
+      delete copy.word;
+      return copy;
+    }),
+  };
+
+  return validateScene(wordless).ok ? wordless : null;
+}
 
 async function callFireworks(
   env: Bindings,
@@ -293,6 +343,7 @@ export async function generateStoryScene(
   let lastFailure: { status: 422 | 502; errors: string[] } | undefined;
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    const isFinalAttempt = attempt === MAX_ATTEMPTS - 1;
     const messages: ChatMessage[] =
       attempt === 0
         ? baseMessages
@@ -319,6 +370,17 @@ export async function generateStoryScene(
     const scene = normalizeScene(candidate);
     const result = validateScene(scene);
     if (!result.ok) {
+      // Spelling words are the only recoverable failure: on the last attempt,
+      // fall back to the same scene without words (single-letter mode still works).
+      if (isFinalAttempt) {
+        const wordless = dropWordsIfOnlyWordErrors(scene, result.errors);
+        if (wordless) {
+          const wordlessDiversity = checkIntentDiversity(wordless.choices);
+          if (wordlessDiversity.ok) {
+            return { ok: true, scene: wordless };
+          }
+        }
+      }
       lastFailure = { status: 422, errors: result.errors };
       continue;
     }

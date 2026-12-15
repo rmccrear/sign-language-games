@@ -341,3 +341,22 @@ Lessons:
   the one-line home and route edits (which keep merges with the gameplay
   branch simple). Fireworks wrote every implementation file in 1–2 rounds,
   except the interference case.
+
+## Session 5: merges + spelling words in the story API (Dec 15, night)
+
+- **Merges (Claude):** merged the gameplay branch (13 letters, Sign Quest
+  phases 2–3) and PR #1 (signer capture). The classifier conflict was
+  resolved by putting the calibrated B/C/D rules into gameplay's per-letter
+  `switch`. Real-hand A–D confirm rates were unchanged (98.0% train). The
+  new O rule takes some near-closed C hands, so top-1 fell from 98.8% to
+  96.9%. PR #1's tests assumed only A–D existed, so Claude updated them
+  (E → Q as the unrecognized letter, plus a splayed "matches nothing" hand).
+- **Story words (Fireworks, deepseek-ultrafast):** correct by round 1.
+  Live scenes came back valid with relevant words: CAT and BEST in a
+  library; DOG, BALL and FEEL in a park.
+- **Claude's bug:** the round-1 check read `v.valid`, but `validateScene`
+  returns `{ ok }`. That false failure pushed Fireworks through 3 more
+  rounds, and the last one ran out of tokens (40k) while trying to "fix"
+  correct code. Same lesson as the gameplay session: a wrong check costs
+  more than no check. Before handing a check over, test it once against a
+  known-good input.
