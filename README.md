@@ -126,6 +126,45 @@ things:
    using the hackathon's free usage.
 2. **App runtime:** calling Fireworks from the API for story generation.
 
+## Buildathon disclosures
+
+**New project.** This repository was created on Dec 15, 2026, during the
+Fireworks Ultra-Fast Buildathon build period (Dec 14–20). All code here was
+written during the event.
+
+**Prior work (credited).**
+- The concept builds on my earlier, unpublished prototype `sign-lang-learners`
+  (planning doc dated Mar 2026). That includes the PPP learning flow (Present →
+  Practice → Produce), webcam grading of A–D with MediaPipe, and a branching
+  story where you sign A–D to choose. The prototype's opening scene (a station
+  cafe with hungry / north / bus / hello choices) was reused as the first story
+  scene in `packages/shared`. No prototype code was copied. This repo is a
+  fresh implementation.
+- The deploy shape (Cloudflare Worker + Pages + Neon) follows my other app,
+  `Lingua-Lens-Explorer`. No code was copied.
+
+**AI assistance (material).**
+- **Claude Code** (Anthropic) acted as orchestrator. It wrote the docs, the
+  Fireworks tooling in `scripts/`, the task specs, dependency and version
+  fixes, and the reviews.
+- **Fireworks models via Nexus** (`auto` → `deepseek-v4p1-flash-…-ultrafast`,
+  `glm-5p3`) wrote most of the application code: the shared package and tests,
+  the Hono API, the Expo screens, and the fixes. The task-by-task scorecard
+  (what worked and what failed) is in
+  [docs/fireworks-eval.md](docs/fireworks-eval.md).
+
+**How Nexus is used.**
+1. **Building:** coding tasks are delegated to Fireworks through the Nexus API
+   with [`scripts/fw-task.ts`](scripts/fw-task.ts). That's a
+   spec → generate → typecheck/test → feedback loop, with Claude Code
+   orchestrating.
+2. **In the game:** Sign Quest's "Generate new scene" calls Fireworks (Nexus
+   Auto) from the Worker to write new story scenes in about 2s, validated to
+   four intent-distinct A–D choices.
+
+**Third-party code:** open-source dependencies only (Expo, React Native, Hono,
+Wrangler, etc.), under their own licenses.
+
 ## Local setup
 
 ```bash
