@@ -185,11 +185,22 @@ export default function Home() {
       </View>
 
       <Text style={styles.endings}>🏁 Endings collected: {progress.endings.length}</Text>
+
+      <Link href="/contribute" style={styles.helpLink}>
+        🤝 Help improve Sign Language Games!
+      </Link>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  helpLink: {
+    marginTop: 18,
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#3A86FF',
+    textDecorationLine: 'underline',
+  },
   scroll: { backgroundColor: '#FFF9EC', flex: 1 },
   container: {
     alignItems: 'center',

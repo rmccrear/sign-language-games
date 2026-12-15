@@ -18,6 +18,8 @@ expo-env.d.ts
 # local Claude Code settings
 .claude/settings.local.json
 
+# exported signer samples (local data)
+samples/
 # MediaPipe runtime + model (scripts/fetch-mediapipe.ts)
 apps/web/public/mediapipe/
 
