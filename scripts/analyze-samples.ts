@@ -3,16 +3,22 @@
  * Replay signer-capture takes through the CURRENT classifier and print accuracy tables.
  *
  * Usage: bun scripts/analyze-samples.ts <file...> [--camera-only] [--json]
+ *        [--eval-out <path>] [--every <n>] [--include-mistakes]
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { SIGN_LETTERS, evaluateTakes, validateSampleTake } from '../packages/shared/src/index.ts';
 import type { EvalReport, SampleTake } from '../packages/shared/src/index.ts';
+import { takesToEvalLines } from '../packages/shared/src/sample-eval.ts';
 
 const USAGE = `Usage: bun scripts/analyze-samples.ts <file...> [--camera-only] [--json]
+       [--eval-out <path>] [--every <n>] [--include-mistakes]
 
-  <file...>      .jsonl (one take per line) or .json (array of takes, or { takes: [...] })
-  --camera-only  drop takes whose source is "simulated"
-  --json         print the EvalReport as JSON instead of tables
+  <file...>          .jsonl (one take per line) or .json (array of takes, or { takes: [...] })
+  --camera-only      drop takes whose source is "simulated"
+  --json             print the EvalReport as JSON instead of tables
+  --eval-out <path>  also write eval-classifier JSONL for the kept takes to <path>
+  --every <n>        keep every Nth frame in --eval-out (default 5, always keeps frame 0)
+  --include-mistakes include label "mistake" takes in --eval-out (default: excluded)
 `;
 
 function table(header: string[], rows: string[][]): string {
@@ -122,14 +128,43 @@ function loadFile(file: string): unknown[] {
   throw new Error(`${file}: expected a JSON array of takes or { takes: [...] }`);
 }
 
+/** validateSampleTake drops unknown keys, so re-read `id` from the raw input row. */
+function rawIdOf(item: unknown): string | undefined {
+  if (!item || typeof item !== 'object') return undefined;
+  const id = (item as Record<string, unknown>)['id'];
+  return typeof id === 'string' ? id : undefined;
+}
+
 function main(argv: string[]): number {
   const files: string[] = [];
   let cameraOnly = false;
   let json = false;
-  for (const a of argv) {
+  let evalOut: string | null = null;
+  let every = 5;
+  let includeMistakes = false;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i] ?? '';
     if (a === '--camera-only') cameraOnly = true;
     else if (a === '--json') json = true;
-    else if (a === '--help' || a === '-h') {
+    else if (a === '--include-mistakes') includeMistakes = true;
+    else if (a === '--eval-out') {
+      const v = argv[i + 1];
+      if (!v) {
+        process.stderr.write('--eval-out requires a path\n' + USAGE);
+        return 2;
+      }
+      evalOut = v;
+      i++;
+    } else if (a === '--every') {
+      const v = argv[i + 1];
+      const n = v === undefined ? Number.NaN : Number(v);
+      if (!Number.isFinite(n)) {
+        process.stderr.write('--every requires a number\n' + USAGE);
+        return 2;
+      }
+      every = n;
+      i++;
+    } else if (a === '--help' || a === '-h') {
       process.stdout.write(USAGE);
       return 0;
     } else if (a.startsWith('--')) {
@@ -142,7 +177,7 @@ function main(argv: string[]): number {
     return 2;
   }
 
-  const takes: SampleTake[] = [];
+  const takes: (SampleTake & { id?: string })[] = [];
   let invalid = 0;
   const firstErrors: string[] = [];
   for (const file of files) {
@@ -161,13 +196,27 @@ function main(argv: string[]): number {
         continue;
       }
       if (cameraOnly && res.take.source === 'simulated') continue;
-      takes.push(res.take);
+      const id = rawIdOf(item);
+      takes.push(id === undefined ? res.take : { ...res.take, id });
     }
   }
 
   if (invalid > 0) {
     process.stderr.write(`skipped ${invalid} invalid takes\n`);
     for (const err of firstErrors) process.stderr.write(`  ${err}\n`);
+  }
+
+  if (evalOut) {
+    const evalLines = takesToEvalLines(takes, { every, includeMistakes });
+    const body =
+      evalLines.length > 0 ? evalLines.map((l) => JSON.stringify(l)).join('\n') + '\n' : '';
+    try {
+      writeFileSync(evalOut, body);
+    } catch (e) {
+      process.stderr.write(`${e instanceof Error ? e.message : String(e)}\n`);
+      return 1;
+    }
+    process.stderr.write(`wrote ${evalLines.length} eval lines -> ${evalOut}\n`);
   }
 
   const report = evaluateTakes(takes);

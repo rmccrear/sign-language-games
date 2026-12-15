@@ -9,12 +9,14 @@
  */
 import type {
   AnyLetter,
+  EvalLine,
   EvalReport,
   EvaluateTakes,
   Prediction,
   SampleLabel,
   SampleTake,
   TakeEval,
+  TakesToEvalLines,
 } from './samples';
 import { rankLetters } from './classify';
 import { MATCH_THRESHOLD, SIGN_LETTERS } from './hand';
@@ -134,4 +136,45 @@ export const evaluateTakes: EvaluateTakes = (takes) => {
     falseAccepts,
   };
   return report;
+};
+
+/**
+ * Convert takes to eval-classifier lines (one line per kept frame). Pure.
+ *
+ * `every` is clamped to an integer >= 1 and frame 0 is always kept; 'mistake'
+ * takes are dropped unless `includeMistakes` is set. The take id used in `file`
+ * comes from `take.id` when it is a non-empty string, else
+ * `${signerId ?? 'anon'}-${startedAt}`.
+ */
+export const takesToEvalLines: TakesToEvalLines = (takes, opts) => {
+  const every = Math.max(1, Math.floor(opts?.every ?? 5));
+  const includeMistakes = opts?.includeMistakes ?? false;
+  const split = opts?.split ?? 'contribute';
+  const lines: EvalLine[] = [];
+
+  for (const take of takes) {
+    if (!includeMistakes && take.label === 'mistake') continue;
+
+    const signer = take.signerId ?? 'anon';
+    const source = take.source === 'simulated' ? `${signer}:sim` : signer;
+    const id = take.id;
+    const takeId = typeof id === 'string' && id !== '' ? id : `${signer}-${take.startedAt}`;
+
+    for (let i = 0; i < take.frames.length; i++) {
+      if (i % every !== 0) continue;
+      const frame = take.frames[i];
+      if (!frame) continue;
+      lines.push({
+        split,
+        letter: take.letter,
+        file: `${takeId}#${i}`,
+        source,
+        handedness: frame.handedness ?? '',
+        score: null,
+        landmarks: frame.landmarks.map((p): [number, number, number] => [p.x, p.y, p.z]),
+      });
+    }
+  }
+
+  return lines;
 };

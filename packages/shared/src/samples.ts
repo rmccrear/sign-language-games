@@ -125,3 +125,39 @@ export type EvalReport = {
 
 /** Re-score every frame with rankLetters (all SIGN_LETTERS) and aggregate. Pure. */
 export type EvaluateTakes = (takes: readonly SampleTake[]) => EvalReport;
+
+// ---------------------------------------------------------------------------
+// Interop with scripts/eval-classifier.ts (one JSONL line per frame).
+
+/** One line of the eval-classifier JSONL format. */
+export type EvalLine = {
+  split: string;
+  letter: AnyLetter;
+  /** Unique-ish frame id: `${takeId}#${frameIndex}`. */
+  file: string;
+  /** Signer/session grouping for per-source accuracy: signerId (or 'anon'), plus ':sim' for simulated takes. */
+  source: string;
+  handedness: string;
+  /** MediaPipe detection score; unknown for contributed takes -> null. */
+  score: number | null;
+  /** 21 x [x, y, z]. */
+  landmarks: [number, number, number][];
+};
+
+export type TakesToEvalLinesOptions = {
+  /** Keep every Nth frame of each take (default 5), always including frame 0. */
+  every?: number;
+  /** Include label 'mistake' takes (default false: their label is not what the hand shows). */
+  includeMistakes?: boolean;
+  /** Value for the split field (default 'contribute'). */
+  split?: string;
+};
+
+/**
+ * Convert takes to eval-classifier lines. Pure. takeId comes from `(take as {id?: string}).id`
+ * when present (exported rows carry it), else `${signerId ?? 'anon'}-${startedAt}`.
+ */
+export type TakesToEvalLines = (
+  takes: readonly (SampleTake & { id?: string })[],
+  opts?: TakesToEvalLinesOptions,
+) => EvalLine[];

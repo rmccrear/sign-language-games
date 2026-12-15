@@ -64,6 +64,16 @@ bun scripts/analyze-samples.ts samples/*.jsonl --camera-only
 ```
 
 `analyze-samples.ts` also reads the browser's "Download my takes" JSON files.
+
+To use the main real-hand evaluator (`scripts/eval-classifier.ts`), convert
+the takes to its one-frame-per-line JSONL. Good takes only, every 5th frame,
+`source` = anonymous signer id (`:sim` suffix for simulated takes):
+
+```bash
+bun scripts/export-samples.ts --remote --eval-out samples/contrib.eval.jsonl
+bun scripts/analyze-samples.ts sign-samples-*.json --camera-only --eval-out samples/contrib.eval.jsonl
+bun scripts/eval-classifier.ts samples/contrib.eval.jsonl
+```
 It re-scores the landmarks with the *current* classifier, so rerun it after
 tuning thresholds in `classify.ts`.
 

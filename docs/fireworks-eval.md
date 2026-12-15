@@ -216,6 +216,17 @@ End-to-end, verified locally:
 - The API rejects a malformed take with path-named errors (400), bad JSON
   (400), and a 400 KB body (413). CORS allows only the configured origin.
 
+Follow-up: export to the `eval-classifier.ts` JSONL format (`takesToEvalLines`
+and `--eval-out`). This came from the deploy session's suggestion.
+deepseek-ultrafast took 3 rounds:
+- round 1 failed one test
+- round 2 was correct
+- round 3 hit max_tokens and wrote nothing
+
+So fw-task reported FAIL even though round 2's files were left on disk and
+passed the check when Claude reran it. `eval-classifier.ts` read the converted
+file unchanged.
+
 Lessons:
 - **Parallel tasks in one package interfere through the package-wide type
   check.** Run them one after another, or check only the task's own files.

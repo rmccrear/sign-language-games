@@ -3,16 +3,25 @@
  * Pull signer-capture takes from D1 (local wrangler state by default, --remote for deployed)
  * into a local JSONL file, one take per line: { id, createdAt, ...SampleTake }.
  *
- * Usage: bun scripts/export-samples.ts [--remote] [--out <path>] [--help]
+ * Optionally also writes the eval-classifier JSONL (--eval-out) for the exported takes.
+ *
+ * Usage: bun scripts/export-samples.ts [--remote] [--out <path>] [--eval-out <path>]
+ *        [--every <n>] [--include-mistakes] [--help]
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
+import { validateSampleTake } from '../packages/shared/src/index.ts';
+import type { SampleTake } from '../packages/shared/src/index.ts';
+import { takesToEvalLines } from '../packages/shared/src/sample-eval.ts';
 
-const USAGE = `Usage: bun scripts/export-samples.ts [--remote] [--out <path>] [--help]
+const USAGE = `Usage: bun scripts/export-samples.ts [--remote] [--out <path>] [--eval-out <path>] [--every <n>] [--include-mistakes] [--help]
 
-  --remote     read the deployed D1 database (default: local wrangler dev state)
-  --out <p>    output JSONL path (default: samples/export-<YYYY-MM-DD>.jsonl under the repo root)
-  --help       show this message and exit
+  --remote            read the deployed D1 database (default: local wrangler dev state)
+  --out <p>           output JSONL path (default: samples/export-<YYYY-MM-DD>.jsonl under the repo root)
+  --eval-out <p>      also write eval-classifier JSONL for the exported takes to <p>
+  --every <n>         keep every Nth frame in --eval-out (default 5, always keeps frame 0)
+  --include-mistakes  include label "mistake" takes in --eval-out (default: excluded)
+  --help              show this message and exit
 `;
 
 const REPO_ROOT = path.resolve(import.meta.dir, '..');
@@ -58,6 +67,9 @@ function rowsFrom(text: string): Row[] {
 function main(argv: string[]): number {
   let remote = false;
   let out = '';
+  let evalOut = '';
+  let every = 5;
+  let includeMistakes = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] ?? '';
     if (a === '--help' || a === '-h') {
@@ -66,6 +78,10 @@ function main(argv: string[]): number {
     }
     if (a === '--remote') {
       remote = true;
+      continue;
+    }
+    if (a === '--include-mistakes') {
+      includeMistakes = true;
       continue;
     }
     if (a === '--out') {
@@ -78,6 +94,27 @@ function main(argv: string[]): number {
       i++;
       continue;
     }
+    if (a === '--eval-out') {
+      const v = argv[i + 1];
+      if (!v) {
+        process.stderr.write('--eval-out requires a path\n' + USAGE);
+        return 2;
+      }
+      evalOut = v;
+      i++;
+      continue;
+    }
+    if (a === '--every') {
+      const v = argv[i + 1];
+      const n = v === undefined ? Number.NaN : Number(v);
+      if (!Number.isFinite(n)) {
+        process.stderr.write('--every requires a number\n' + USAGE);
+        return 2;
+      }
+      every = n;
+      i++;
+      continue;
+    }
     process.stderr.write(`unknown option: ${a}\n${USAGE}`);
     return 2;
   }
@@ -86,6 +123,8 @@ function main(argv: string[]): number {
   const mode = remote ? '--remote' : '--local';
   const lines: string[] = [];
   const counts: Record<string, number> = {};
+  const evalTakes: (SampleTake & { id?: string })[] = [];
+  let invalidTakes = 0;
 
   try {
     mkdirSync(path.dirname(outPath), { recursive: true });
@@ -111,9 +150,14 @@ function main(argv: string[]): number {
         } catch {
           take = {};
         }
-        lines.push(JSON.stringify({ id: row.id, createdAt: row.created_at, ...take }));
+        const record: Record<string, unknown> = { id: row.id, createdAt: row.created_at, ...take };
+        lines.push(JSON.stringify(record));
         const letter = typeof take.letter === 'string' ? take.letter : '?';
         counts[letter] = (counts[letter] ?? 0) + 1;
+
+        const validated = validateSampleTake(record);
+        if (validated.ok) evalTakes.push({ ...validated.take, id: row.id });
+        else invalidTakes += 1;
       }
       if (rows.length < PAGE) break;
       offset += PAGE;
@@ -130,6 +174,26 @@ function main(argv: string[]): number {
     .map((k) => `${k}:${counts[k] ?? 0}`)
     .join(' ');
   process.stderr.write(`${letterLine || '(no takes)'}\n`);
+
+  if (evalOut) {
+    try {
+      const evalPath = path.resolve(evalOut);
+      const evalLines = takesToEvalLines(evalTakes, { every, includeMistakes });
+      mkdirSync(path.dirname(evalPath), { recursive: true });
+      writeFileSync(
+        evalPath,
+        evalLines.length > 0 ? evalLines.map((l) => JSON.stringify(l)).join('\n') + '\n' : '',
+      );
+      process.stderr.write(`wrote ${evalLines.length} eval lines -> ${evalPath}\n`);
+      if (invalidTakes > 0) {
+        process.stderr.write(`skipped ${invalidTakes} invalid take(s) for eval lines\n`);
+      }
+    } catch (e) {
+      process.stderr.write(`${e instanceof Error ? e.message : String(e)}\n`);
+      return 1;
+    }
+  }
+
   return 0;
 }
 
