@@ -3,6 +3,9 @@ export type Bindings = {
   FIREWORKS_MODEL: string;
   FIREWORKS_API_KEY: string;
   ALLOWED_ORIGINS: string;
+  STORY_LIMITER: {
+    limit(opts: { key: string }): Promise<{ success: boolean }>;
+  };
 };
 
 export type AppEnv = {

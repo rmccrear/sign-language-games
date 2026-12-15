@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import {
   MATCH_THRESHOLD,
+  createScoreSmoother,
   holdStep,
   initialHold,
   makeHand,
@@ -9,6 +10,8 @@ import {
   scoreLetter,
   type HandLandmarks,
   type HoldState,
+  type LetterScore,
+  type ScoreSmoother,
   type SignLetter,
 } from '@sign-language-games/shared';
 
@@ -21,8 +24,12 @@ export type UseSignInputOptions = {
   target?: SignLetter;
   /** Default true. Disables input handling and keyboard simulation. */
   enabled?: boolean;
-  /** Fired once per confirmed letter; ms since the attempt started. */
-  onConfirm?: (letter: SignLetter, ms: number) => void;
+  /**
+   * Fired once per confirmed letter.
+   * @param holdMs how long the letter was held before confirming.
+   * @param totalMs time since the attempt started (optional for callers).
+   */
+  onConfirm?: (letter: SignLetter, holdMs: number, totalMs?: number) => void;
 };
 
 /**
@@ -51,6 +58,8 @@ export type UseSignInputResult = {
   /** Pass to <HandCamera onHand={...} />. */
   onHand: (hand: HandLandmarks | null, handedness?: 'Left' | 'Right' | null) => void;
   current: UseSignInputCurrent;
+  /** Smoothed per-letter scores, best first. */
+  scores: LetterScore[];
   hold: HoldState;
   simulated: SignLetter | null;
   /** True while waiting for the hand to be released after a requireRelease reset. */
@@ -98,11 +107,47 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
   const releasedAccumRef = useRef(0);
   /** Timestamp the current released span started, or null if not released. */
   const releaseStartRef = useRef<number | null>(null);
+  /**
+   * Watchdog for the release gate: if no matching frame arrives for RELEASE_MS
+   * (camera stalled / hand never shows up), the gate clears anyway.
+   */
+  const releaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // One EMA smoother per hook instance; reset() clears it.
+  const smootherRef = useRef<ScoreSmoother | null>(null);
+  if (smootherRef.current === null) {
+    smootherRef.current = createScoreSmoother();
+  }
 
   const [hold, setHold] = useState<HoldState>(holdRef.current);
   const [current, setCurrent] = useState<UseSignInputCurrent>(EMPTY_CURRENT);
+  const [scores, setScores] = useState<LetterScore[]>([]);
   const [simulated, setSimulated] = useState<SignLetter | null>(null);
   const [waitingForRelease, setWaitingForRelease] = useState(false);
+
+  // --- release-gate watchdog helpers ---------------------------------------
+  const clearReleaseTimer = useCallback(() => {
+    if (releaseTimerRef.current !== null) {
+      clearTimeout(releaseTimerRef.current);
+      releaseTimerRef.current = null;
+    }
+  }, []);
+
+  const armReleaseTimer = useCallback(() => {
+    if (releaseTimerRef.current !== null) {
+      clearTimeout(releaseTimerRef.current);
+      releaseTimerRef.current = null;
+    }
+    releaseTimerRef.current = setTimeout(() => {
+      releaseTimerRef.current = null;
+      if (!waitingRef.current) return;
+      // No matching frames for RELEASE_MS: open the gate.
+      waitingRef.current = false;
+      releasedAccumRef.current = 0;
+      releaseStartRef.current = null;
+      setWaitingForRelease(false);
+    }, RELEASE_MS);
+  }, []);
 
   // The simulation loop needs to call the latest onHand without re-binding
   // listeners, so keep a ref to the (stable) handler.
@@ -115,29 +160,30 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
       if (!enabledRef.current) return;
 
       const now = performance.now();
+      const smoother = smootherRef.current;
+      if (smoother === null) return;
 
-      let letter: SignLetter | null = null;
-      let score = 0;
-      let hints: string[] = [];
-
+      // Raw per-frame scores (null hand -> smoother decays instead).
+      let raw: LetterScore[] | null = null;
       if (hand) {
         if (modeRef.current === 'choose') {
-          const best = rankLetters(hand, candidatesRef.current)[0];
-          if (best) {
-            score = best.score;
-            hints = best.hints;
-            letter = best.score >= MATCH_THRESHOLD ? best.letter : null;
-          }
+          raw = rankLetters(hand, candidatesRef.current);
         } else {
           const t = targetRef.current;
-          if (t) {
-            const result = scoreLetter(hand, t);
-            score = result.score;
-            hints = result.hints;
-            letter = score >= MATCH_THRESHOLD ? t : null;
-          }
+          raw = t ? [scoreLetter(hand, t)] : [];
         }
       }
+
+      const smoothed = smoother.update(raw, now);
+      setScores(smoothed);
+
+      const top = smoothed[0];
+      const topLetter = top ? top.letter : null;
+      const topScore = top ? top.score : 0;
+      const topHints = top ? top.hints : [];
+      // Thresholded view used only by the release gate below.
+      const matchedLetter =
+        topLetter !== null && topScore >= MATCH_THRESHOLD ? topLetter : null;
 
       // --- release gate ------------------------------------------------------
       // After a confirmation the screen advances while the same hand is still
@@ -145,7 +191,13 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
       // matched letter is null) for at least RELEASE_MS in total, we swallow
       // input and keep hold progress pinned at 0.
       if (waitingRef.current) {
-        const released = hand === null || letter === null;
+        // Any frame that still matches pushes the watchdog back, so the gate
+        // only auto-clears after RELEASE_MS with no matching frames at all.
+        if (hand !== null && matchedLetter !== null) {
+          armReleaseTimer();
+        }
+
+        const released = hand === null || matchedLetter === null;
 
         if (released) {
           if (releaseStartRef.current === null) {
@@ -167,11 +219,12 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
             holdRef.current = initialHold();
             setHold(holdRef.current);
           }
-          setCurrent({ letter, score, hints });
+          setCurrent({ letter: matchedLetter, score: topScore, hints: topHints });
           return;
         }
 
         // Released long enough: re-arm and fall through to normal handling.
+        clearReleaseTimer();
         waitingRef.current = false;
         setWaitingForRelease(false);
         releasedAccumRef.current = 0;
@@ -187,10 +240,19 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
       }
 
       const prev = holdRef.current;
-      const next = holdStep(prev, { letter, score, now });
+      // Feed the TOP smoothed entry: do NOT null the letter below
+      // MATCH_THRESHOLD — holdStep's own threshold + release hysteresis decide.
+      const next = holdStep(prev, { letter: topLetter, score: topScore, now });
       holdRef.current = next;
       setHold(next);
-      setCurrent({ letter, score, hints });
+      setCurrent({
+        letter:
+          topLetter !== null && topScore >= MATCH_THRESHOLD
+            ? topLetter
+            : next.letter ?? null,
+        score: topScore,
+        hints: topHints,
+      });
 
       if (next.confirmed !== null) {
         // Fire exactly once on the rising edge of a confirmed letter that
@@ -199,8 +261,9 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
         // require it to fall back to null before another confirm.
         if (prev.confirmed === null && next.confirmed !== lastConfirmedRef.current) {
           const start = attemptStartRef.current;
-          const ms = start !== null ? now - start : 0;
-          onConfirmRef.current?.(next.confirmed, ms);
+          const totalMs = start !== null ? now - start : 0;
+          const holdMs = next.since !== null ? now - next.since : 0;
+          onConfirmRef.current?.(next.confirmed, holdMs, totalMs);
           lastConfirmedRef.current = next.confirmed;
           // A new attempt begins on the next non-null hand frame.
           attemptStartRef.current = null;
@@ -211,25 +274,39 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
         lastConfirmedRef.current = null;
       }
     },
-    [],
+    [armReleaseTimer, clearReleaseTimer],
   );
 
   onHandRef.current = onHand;
 
-  const reset = useCallback((resetOpts?: UseSignInputResetOptions) => {
-    holdRef.current = initialHold();
-    lastConfirmedRef.current = null;
-    attemptStartRef.current = null;
-    releasedAccumRef.current = 0;
-    releaseStartRef.current = null;
+  const reset = useCallback(
+    (resetOpts?: UseSignInputResetOptions) => {
+      clearReleaseTimer();
+      holdRef.current = initialHold();
+      lastConfirmedRef.current = null;
+      attemptStartRef.current = null;
+      releasedAccumRef.current = 0;
+      releaseStartRef.current = null;
 
-    const requireRelease = resetOpts?.requireRelease === true;
-    waitingRef.current = requireRelease;
-    setWaitingForRelease(requireRelease);
+      smootherRef.current?.reset();
+      setScores([]);
 
-    setHold(holdRef.current);
-    setCurrent(EMPTY_CURRENT);
-  }, []);
+      const requireRelease = resetOpts?.requireRelease === true;
+      waitingRef.current = requireRelease;
+      setWaitingForRelease(requireRelease);
+      if (requireRelease) {
+        // Arm the watchdog so a fresh load / stalled camera never stays gated.
+        armReleaseTimer();
+      }
+
+      setHold(holdRef.current);
+      setCurrent(EMPTY_CURRENT);
+    },
+    [armReleaseTimer, clearReleaseTimer],
+  );
+
+  // Clear the release watchdog on unmount.
+  useEffect(() => clearReleaseTimer, [clearReleaseTimer]);
 
   // --- keyboard simulation (web only) --------------------------------------
   const simulatedRef = useRef<SignLetter | null>(null);
@@ -280,7 +357,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
     };
   }, [enabled]);
 
-  return { onHand, current, hold, simulated, waitingForRelease, reset };
+  return { onHand, current, scores, hold, simulated, waitingForRelease, reset };
 }
 
 export default useSignInput;

@@ -1,7 +1,8 @@
 import { Link } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LESSONS, type Mastery } from '@sign-language-games/shared';
 import { useProgress } from '../src/progress/ProgressProvider';
+import { SIGN_ASPECT, SIGN_IMAGES } from '../src/lib/signImages';
 
 const MASTERY_BADGE: Record<Mastery, { label: string; color: string }> = {
   new: { label: 'new', color: '#B0A99F' },
@@ -9,6 +10,8 @@ const MASTERY_BADGE: Record<Mastery, { label: string; color: string }> = {
   practiced: { label: 'practiced', color: '#FF6B6B' },
   fluent: { label: 'fluent', color: '#2EC4B6' },
 };
+
+const TILE_IMAGE_HEIGHT = 64;
 
 export default function Home() {
   const { progress, level } = useProgress();
@@ -49,9 +52,16 @@ export default function Home() {
           {LESSONS.map((lesson) => {
             const record = progress.deck[lesson.letter];
             const badge = MASTERY_BADGE[record.mastery];
+            const tileImageHeight = TILE_IMAGE_HEIGHT;
+            const tileImageWidth = tileImageHeight * SIGN_ASPECT[lesson.letter];
             return (
               <Link key={lesson.letter} href={`/learn/${lesson.letter}`} style={styles.tile}>
-                <Text style={styles.tileEmoji}>{lesson.emoji}</Text>
+                <Image
+                  source={SIGN_IMAGES[lesson.letter]}
+                  style={{ height: tileImageHeight, width: tileImageWidth }}
+                  resizeMode="contain"
+                  accessibilityLabel={`${lesson.letter} handshape ${lesson.emoji}`}
+                />
                 <Text style={styles.tileLetter}>{lesson.letter}</Text>
                 <View style={[styles.badge, { backgroundColor: badge.color }]}>
                   <Text style={styles.badgeText}>{badge.label}</Text>
@@ -166,8 +176,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
   },
-  tileEmoji: { fontSize: 40 },
-  tileLetter: { fontSize: 24, fontWeight: '900', color: '#2B2D42', marginTop: 2 },
+  tileLetter: { fontSize: 24, fontWeight: '900', color: '#2B2D42', marginTop: 6 },
   badge: {
     marginTop: 8,
     borderRadius: 10,

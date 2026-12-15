@@ -1,9 +1,12 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LESSONS, getLesson } from '@sign-language-games/shared';
 import { useProgress } from '../../src/progress/ProgressProvider';
 import XpToast from '../../src/progress/XpToast';
+import { SIGN_ASPECT, SIGN_IMAGES } from '../../src/lib/signImages';
+
+const HERO_IMAGE_HEIGHT = 220;
 
 export default function LearnLetter() {
   const { letter } = useLocalSearchParams<{ letter: string }>();
@@ -57,15 +60,24 @@ export default function LearnLetter() {
   const prev = idx > 0 ? LESSONS[idx - 1] : null;
   const next = idx >= 0 && idx < LESSONS.length - 1 ? LESSONS[idx + 1] : null;
 
+  const heroImageHeight = HERO_IMAGE_HEIGHT;
+  const heroImageWidth = heroImageHeight * SIGN_ASPECT[lesson.letter];
+
   return (
     <View style={styles.container}>
       <XpToast amount={toast.amount} visible={toast.visible} />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.card}>
           <View style={styles.hero}>
-            <Text style={styles.bigEmoji}>{lesson.emoji}</Text>
+            <Image
+              source={SIGN_IMAGES[lesson.letter]}
+              style={{ height: heroImageHeight, width: heroImageWidth }}
+              resizeMode="contain"
+              accessibilityLabel={`${lesson.letter} handshape ${lesson.emoji}`}
+            />
             <Text style={styles.bigLetter}>{lesson.letter}</Text>
           </View>
+          <Text style={styles.heroCaption}>Handshape from the ASL chart</Text>
           <Text style={styles.description}>{lesson.description}</Text>
 
           <View style={styles.tipBox}>
@@ -137,7 +149,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
   },
-  bigEmoji: { fontSize: 96, lineHeight: 112 },
+  heroCaption: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#8A7A66',
+    marginTop: 6,
+  },
   bigLetter: { fontSize: 88, fontWeight: '900', color: '#FF6B6B', lineHeight: 104 },
   description: {
     fontSize: 17,

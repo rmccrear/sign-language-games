@@ -1,14 +1,19 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { getLesson, LESSONS, type SignLetter } from '@sign-language-games/shared';
+import { DebugOverlay } from '../../src/hand/DebugOverlay';
 import { HandCamera } from '../../src/hand/HandCamera';
 import { useSignInput } from '../../src/hand/useSignInput';
 import { useProgress } from '../../src/progress/ProgressProvider';
 import XpToast from '../../src/progress/XpToast';
+import { SIGN_ASPECT, SIGN_IMAGES } from '../../src/lib/signImages';
+
+const TARGET_IMAGE_HEIGHT = 110;
 
 export default function HoldItPractice() {
-  const { letter } = useLocalSearchParams<{ letter?: string }>();
+  const { letter, debug } = useLocalSearchParams<{ letter?: string; debug?: string }>();
+  const showDebug = debug === '1';
   const upper = (letter ?? 'A').toUpperCase();
   const lesson = getLesson(upper) ?? getLesson('A') ?? LESSONS[0]!;
 
@@ -17,24 +22,27 @@ export default function HoldItPractice() {
   const [xp, setXp] = useState(0);
   const [toastKey, setToastKey] = useState(0);
   const [showSuccess, setShowSuccess] = useState(false);
-  const [lastMs, setLastMs] = useState(0);
+  const [lastHoldMs, setLastHoldMs] = useState(0);
+  const [lastTotalMs, setLastTotalMs] = useState(0);
   const [streak, setStreak] = useState(0);
-  const [bestMs, setBestMs] = useState<number | null>(null);
+  const [bestTotalMs, setBestTotalMs] = useState<number | null>(null);
 
   const handleConfirm = useCallback(
-    (confirmed: SignLetter, ms: number) => {
+    (confirmed: SignLetter, holdMs: number, totalMs?: number) => {
+      const total = totalMs ?? holdMs;
       const { xpGained } = dispatch({
         type: 'sign-confirmed',
         letter: confirmed,
-        ms,
+        ms: total,
         source: 'practice',
       });
       setXp(xpGained);
       setToastKey((k) => k + 1);
-      setLastMs(ms);
+      setLastHoldMs(holdMs);
+      setLastTotalMs(total);
       setShowSuccess(true);
       setStreak((s) => s + 1);
-      setBestMs((b) => (b === null || ms < b ? ms : b));
+      setBestTotalMs((b) => (b === null || total < b ? total : b));
     },
     [dispatch],
   );
@@ -49,19 +57,29 @@ export default function HoldItPractice() {
   const resetRef = useRef(input.reset);
   resetRef.current = input.reset;
 
+  // The initial mount has no held hand to drop, so it must not gate input.
+  const didInitialResetRef = useRef(false);
+
   useEffect(() => {
     setShowSuccess(false);
     setXp(0);
-    setLastMs(0);
-    // Auto-continue: the hand that just confirmed may still be held, so wait
-    // for it to be dropped before grading the new letter.
-    resetRef.current({ requireRelease: true });
+    setLastHoldMs(0);
+    setLastTotalMs(0);
+    if (didInitialResetRef.current) {
+      // Auto-continue: the hand that just confirmed may still be held, so wait
+      // for it to be dropped before grading the new letter.
+      resetRef.current({ requireRelease: true });
+    } else {
+      didInitialResetRef.current = true;
+      resetRef.current();
+    }
   }, [lesson.letter]);
 
   const handleAgain = useCallback(() => {
     setShowSuccess(false);
     setXp(0);
-    setLastMs(0);
+    setLastHoldMs(0);
+    setLastTotalMs(0);
     // The confirming hand is still up: require a release before retrying.
     resetRef.current({ requireRelease: true });
   }, []);
@@ -89,6 +107,9 @@ export default function HoldItPractice() {
     status = hints.length > 0 ? `Almost! ${hints[0]}` : 'Almost!';
   }
 
+  const targetImageHeight = TARGET_IMAGE_HEIGHT;
+  const targetImageWidth = targetImageHeight * SIGN_ASPECT[lesson.letter];
+
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -97,7 +118,12 @@ export default function HoldItPractice() {
             <Text style={styles.letterText}>{lesson.letter}</Text>
           </View>
           <View style={styles.targetInfo}>
-            <Text style={styles.emojiText}>{lesson.emoji}</Text>
+            <Image
+              source={SIGN_IMAGES[lesson.letter]}
+              style={{ height: targetImageHeight, width: targetImageWidth }}
+              resizeMode="contain"
+              accessibilityLabel={`${lesson.letter} handshape ${lesson.emoji}`}
+            />
             <Text style={styles.tipText}>{lesson.tip}</Text>
           </View>
         </View>
@@ -108,15 +134,15 @@ export default function HoldItPractice() {
             <Text style={styles.statValue}>🔥 {streak}</Text>
           </View>
           <View style={[styles.statPill, { backgroundColor: '#D9F5F0' }]}>
-            <Text style={styles.statLabel}>Best hold</Text>
+            <Text style={styles.statLabel}>Best time</Text>
             <Text style={styles.statValue}>
-              {bestMs === null ? '—' : `${(bestMs / 1000).toFixed(1)}s`}
+              {bestTotalMs === null ? '—' : `${(bestTotalMs / 1000).toFixed(1)}s`}
             </Text>
           </View>
         </View>
 
         <View style={styles.cameraCard}>
-          <HandCamera onHand={input.onHand} highlight={highlight}>
+          <HandCamera onHand={input.onHand} highlight={highlight} debug={showDebug}>
             <View style={styles.overlay}>
               <View style={styles.holdTrack}>
                 <View
@@ -130,6 +156,14 @@ export default function HoldItPractice() {
             </View>
           </HandCamera>
         </View>
+
+        {showDebug ? (
+          <DebugOverlay
+            scores={input.scores}
+            hold={input.hold}
+            waitingForRelease={input.waitingForRelease}
+          />
+        ) : null}
 
         {!matched && hints.length > 0 ? (
           <View style={styles.hintsCard}>
@@ -151,7 +185,10 @@ export default function HoldItPractice() {
         <View style={styles.successBackdrop}>
           <View style={styles.successCard}>
             <Text style={styles.successTitle}>
-              ✅ Nice {lesson.letter}! {(lastMs / 1000).toFixed(1)}s
+              ✅ Nice {lesson.letter}! held {(lastHoldMs / 1000).toFixed(1)}s
+            </Text>
+            <Text style={styles.successTotal}>
+              found it in {(lastTotalMs / 1000).toFixed(1)}s
             </Text>
             <Text style={styles.successSub}>Streak: {streak} 🔥</Text>
             <Pressable
@@ -220,9 +257,6 @@ const styles = StyleSheet.create({
   targetInfo: {
     flex: 1,
     gap: 6,
-  },
-  emojiText: {
-    fontSize: 34,
   },
   tipText: {
     fontSize: 17,
@@ -340,6 +374,12 @@ const styles = StyleSheet.create({
     fontSize: 26,
     fontWeight: '900',
     color: '#2B2D42',
+    textAlign: 'center',
+  },
+  successTotal: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#8A7A66',
     textAlign: 'center',
   },
   successSub: {

@@ -1,6 +1,7 @@
 export * from './story';
 export * from './hand';
 export * from './hold';
+export * from './smooth';
 export * from './lessons';
 export * from './progress';
 export * from './progress-logic';

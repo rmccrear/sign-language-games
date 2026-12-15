@@ -11,13 +11,18 @@ const parseAllowedOrigins = (raw: string): string[] =>
     .map((origin) => origin.trim())
     .filter((origin) => origin.length > 0);
 
+const PAGES_PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.sign-language-games\.pages\.dev$/;
+
+const isOriginAllowed = (origin: string, allowed: string[]): boolean =>
+  allowed.includes(origin) || PAGES_PREVIEW_ORIGIN.test(origin);
+
 app.use("/story/*", (c, next) =>
   cors({
     origin: (origin) => {
       const allowed = parseAllowedOrigins(
         (c.env as Bindings).ALLOWED_ORIGINS ?? "",
       );
-      return allowed.includes(origin) ? origin : "";
+      return isOriginAllowed(origin, allowed) ? origin : "";
     },
     allowMethods: ["GET", "POST", "OPTIONS"],
     allowHeaders: ["Content-Type"],
@@ -33,6 +38,12 @@ type GenerateBody = {
 };
 
 app.post("/story/generate", async (c) => {
+  const ip = c.req.header("CF-Connecting-IP") ?? "anon";
+  const { success } = await c.env.STORY_LIMITER.limit({ key: ip });
+  if (!success) {
+    return c.json({ error: "Too many requests, try again in a minute" }, 429);
+  }
+
   let body: GenerateBody;
   try {
     body = (await c.req.json()) as GenerateBody;

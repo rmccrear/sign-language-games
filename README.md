@@ -163,6 +163,10 @@ written during the event.
    Auto) from the Worker to write new story scenes in about 2s, validated to
    four intent-distinct A–D choices.
 
+**Sign images:** `apps/web/assets/signs/A–D.png` are cropped from the author's own
+ASL fingerspelling chart (used in the prototype). Fireworks vision proposed the
+crop boxes; a pixel pass isolated each hand drawing.
+
 **Third-party code:** open-source dependencies only (Expo, React Native, Hono,
 Wrangler, etc.), under their own licenses.
 

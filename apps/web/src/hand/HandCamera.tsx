@@ -10,6 +10,8 @@ export type HandCameraProps = {
   onHand?: (hand: HandLandmarks | null, handedness: 'Left' | 'Right' | null) => void;
   highlight?: 'none' | 'good' | 'bad';
   size?: number;
+  /** Show a small tracker diagnostics badge (fps, status). */
+  debug?: boolean;
   children?: ReactNode;
 };
 
@@ -60,7 +62,13 @@ export function HandCamera(props: HandCameraProps) {
   return <WebHandCamera {...props} />;
 }
 
-function WebHandCamera({ onHand, highlight = 'none', size, children }: HandCameraProps) {
+function WebHandCamera({
+  onHand,
+  highlight = 'none',
+  size,
+  debug = false,
+  children,
+}: HandCameraProps) {
   const {
     videoRef,
     status: cameraStatus,
@@ -72,6 +80,7 @@ function WebHandCamera({ onHand, highlight = 'none', size, children }: HandCamer
     error: trackerError,
     hand,
     handedness,
+    fps,
   } = useHandTracker(videoRef, { enabled: cameraStatus === 'ready' });
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -192,6 +201,12 @@ function WebHandCamera({ onHand, highlight = 'none', size, children }: HandCamer
         style={canvasStyle}
       />
 
+      {debug ? (
+        <View style={styles.debugBadge} pointerEvents="none">
+          <Text style={styles.debugText}>{`${fps} fps · ${trackerStatus}`}</Text>
+        </View>
+      ) : null}
+
       {statusText ? (
         <View style={styles.statusOverlay} pointerEvents="none">
           <Text style={styles.statusText}>{statusText}</Text>
@@ -255,6 +270,21 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 3,
     backgroundColor: '#000000',
+  },
+  debugBadge: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  debugText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
+    fontFamily: 'monospace',
   },
   statusOverlay: {
     ...ABSOLUTE_FILL,

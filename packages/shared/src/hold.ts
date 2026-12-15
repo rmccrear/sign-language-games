@@ -1,9 +1,22 @@
 import { HOLD_MS, MATCH_THRESHOLD } from './hand';
-import type { HoldState, HoldStep, SignLetter } from './hand';
+import type { HoldState, SignLetter } from './hand';
 
 type HoldStateMeta = HoldState & { lastMatch?: number };
 
-const DEFAULT_GRACE_MS = 150;
+/**
+ * Score at/above which an ALREADY-ACTIVE hold keeps progressing. Lower than
+ * MATCH_THRESHOLD so real-webcam jitter does not reset an ongoing hold.
+ */
+export const RELEASE_THRESHOLD = 0.55;
+
+const DEFAULT_GRACE_MS = 300;
+
+export type HoldStepOptions = {
+  holdMs?: number;
+  threshold?: number;
+  graceMs?: number;
+  releaseThreshold?: number;
+};
 
 export function initialHold(): HoldState {
   return { letter: null, since: null, progress: 0, confirmed: null };
@@ -13,20 +26,29 @@ function resetHold(): HoldStateMeta {
   return { letter: null, since: null, progress: 0, confirmed: null };
 }
 
-export const holdStep: HoldStep = (
-  prev,
-  frame,
-  opts,
-): HoldStateMeta => {
+export const holdStep: (
+  prev: HoldState,
+  frame: { letter: SignLetter | null; score: number; now: number },
+  opts?: HoldStepOptions,
+) => HoldStateMeta = (prev, frame, opts) => {
   const holdMs = opts?.holdMs ?? HOLD_MS;
   const threshold = opts?.threshold ?? MATCH_THRESHOLD;
+  const releaseThreshold = opts?.releaseThreshold ?? RELEASE_THRESHOLD;
   const graceMs = opts?.graceMs ?? DEFAULT_GRACE_MS;
 
   const prevMeta = prev as HoldStateMeta;
   const lastMatch = prevMeta.lastMatch;
 
-  // Frame does not match: either no letter or score below threshold.
-  if (frame.letter === null || frame.score < threshold) {
+  // Hysteresis: continuing the SAME letter only needs releaseThreshold, while
+  // starting a new hold (or switching letters) needs the full threshold.
+  const continuing =
+    frame.letter !== null &&
+    prev.letter !== null &&
+    frame.letter === prev.letter;
+  const requiredScore = continuing ? releaseThreshold : threshold;
+
+  // Frame does not match: either no letter or score below the required score.
+  if (frame.letter === null || frame.score < requiredScore) {
     if (prev.letter === null) {
       return resetHold();
     }

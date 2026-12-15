@@ -6,6 +6,7 @@ import {
   type StoryChoiceId,
   type StoryScene,
 } from '@sign-language-games/shared';
+import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -17,6 +18,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 
+import { DebugOverlay } from '../../src/hand/DebugOverlay';
 import { HandCamera } from '../../src/hand/HandCamera';
 import { useSignInput } from '../../src/hand/useSignInput';
 import { postJSON } from '../../src/lib/api';
@@ -73,6 +75,9 @@ function isChoiceId(value: string): value is StoryChoiceId {
 export default function Story() {
   const { width } = useWindowDimensions();
   const narrow = width < 760;
+
+  const { debug } = useLocalSearchParams<{ debug?: string }>();
+  const showDebug = debug === '1';
 
   const [sceneId, setSceneId] = useState<string>(INTRO_SCENE_ID);
   const [scene, setScene] = useState<StoryScene | null>(null);
@@ -329,7 +334,14 @@ export default function Story() {
           </View>
 
           <View style={[styles.cameraDock, narrow && styles.cameraDockNarrow]}>
-            <HandCamera onHand={input.onHand} size={240} />
+            <HandCamera onHand={input.onHand} size={240} debug={showDebug} />
+            {showDebug ? (
+              <DebugOverlay
+                scores={input.scores}
+                hold={input.hold}
+                waitingForRelease={input.waitingForRelease}
+              />
+            ) : null}
             <Text style={styles.cameraHint}>
               {input.waitingForRelease
                 ? 'Drop your hand to sign the next choice ✋'

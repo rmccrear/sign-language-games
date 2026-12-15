@@ -1,13 +1,23 @@
 {
   "name": "sign-language-games-api",
   "main": "src/index.ts",
-  "compatibility_date": "2025-01-01",
+  "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "vars": {
     "FIREWORKS_BASE_URL": "https://api.fireworks.ai/inference/v1",
     "FIREWORKS_MODEL": "auto",
-    "ALLOWED_ORIGINS": "http://localhost:24680"
+    "ALLOWED_ORIGINS": "http://localhost:24680,https://sign-language-games.pages.dev"
   },
+  "ratelimits": [
+    {
+      "name": "STORY_LIMITER",
+      "namespace_id": "2001",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    }
+  ],
   "env": {
     "staging": {
       "name": "sign-language-games-api-staging",
@@ -15,7 +25,17 @@
         "FIREWORKS_BASE_URL": "https://api.fireworks.ai/inference/v1",
         "FIREWORKS_MODEL": "auto",
         "ALLOWED_ORIGINS": "http://localhost:24680"
-      }
+      },
+      "ratelimits": [
+        {
+          "name": "STORY_LIMITER",
+          "namespace_id": "2011",
+          "simple": {
+            "limit": 10,
+            "period": 60
+          }
+        }
+      ]
     }
   }
 }
