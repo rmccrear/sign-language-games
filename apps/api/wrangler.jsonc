@@ -1,0 +1,21 @@
+{
+  "name": "sign-language-games-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-01-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "FIREWORKS_BASE_URL": "https://api.fireworks.ai/inference/v1",
+    "FIREWORKS_MODEL": "auto",
+    "ALLOWED_ORIGINS": "http://localhost:24680"
+  },
+  "env": {
+    "staging": {
+      "name": "sign-language-games-api-staging",
+      "vars": {
+        "FIREWORKS_BASE_URL": "https://api.fireworks.ai/inference/v1",
+        "FIREWORKS_MODEL": "auto",
+        "ALLOWED_ORIGINS": "http://localhost:24680"
+      }
+    }
+  }
+}

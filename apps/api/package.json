@@ -1,0 +1,19 @@
+{
+  "name": "@sign-language-games/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 18090",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@sign-language-games/shared": "workspace:*",
+    "hono": "^5.0.3"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261214.1",
+    "typescript": "^5.7.2",
+    "wrangler": "^4.173.1"
+  }
+}

@@ -1,0 +1,148 @@
+# Sign Language Games
+
+A gamified ASL (American Sign Language) learning app. Learners watch a sign,
+practice it in front of their webcam, and then **use it to play**: their signs
+are the controller that drives stories, quests, and mini-games.
+
+Built for the Fireworks **Ultra-Fast Buildathon**. It grows out of the
+`sign-lang-learners` prototype (Expo + MediaPipe + branching story) and uses the
+deploy pattern from `Lingua-Lens-Explorer` (Cloudflare Worker API + Neon +
+static web build).
+
+---
+
+## The core idea: your hands are the controller
+
+Most sign-language apps stop at flashcards. Here, every sign you learn becomes
+a **move you can make in a game**. You don't press button A, you *sign* A. A
+correct sign moves the story forward, and a sloppy one makes the game ask you
+to try again.
+
+The learning loop follows **PPP** pedagogy, and each stage is a game mode:
+
+| Stage | Game mode | What the player does |
+| --- | --- | --- |
+| **Present** | 🎬 *Sign Cards* | Watch a short video of the sign, read a tip, and flip the card to "learned". |
+| **Practice** | 🎯 *Hold It!* | Make the sign on webcam. MediaPipe tracks the hand in the browser, and holding the correct handshape for about 600 ms scores a hit. |
+| **Produce** | 📖 *Sign Quest* | A branching story where every choice is a sign. Signing **A/B/C/D** (later whole words) picks what your character says or does. |
+
+## Game modes
+
+### 1. Sign Quest (flagship)
+An interactive story where you are the main character. Each scene shows a
+situation and four choices, and each choice is a **different intent** (ask for
+help, express a need, give directions, leave politely), never four ways of
+saying the same thing. You sign the choice to make it.
+
+- Scenes start with letters `A`–`D`, then unlock word signs (`HELLO`,
+  `HUNGRY`, `BUS`, `NORTH` …).
+- **AI story generation (Fireworks):** the player picks a setting, goal, and
+  the signs they know, and an LLM drafts new scenes. Every choice must use a
+  sign they have learned, and the four choices must have distinct intents.
+- Endings are collectible, so players replay to find every branch.
+
+### 2. Hold It! (practice arcade)
+Short, timed rounds: a letter appears and you sign it before the timer runs
+out. A stable sign earns full points. Fast streaks build a combo multiplier.
+
+### 3. Spell Sprint
+Fingerspell short words letter by letter (`C-A-B`, `B-A-D`). This trains the
+transitions between handshapes, not only single static poses.
+
+### 4. Daily Sign
+One new sign per day plus a 60-second review of older ones (spaced
+repetition), which keeps the streak going.
+
+## Progression & rewards
+
+- **XP** for every lesson watched, sign held, and story choice made.
+- **Streaks** for daily play, with a streak freeze earned from perfect rounds.
+- **Sign Deck:** a collection of every sign you have learned, with mastery
+  levels (Seen → Practiced → Fluent) based on recent accuracy.
+- **Unlocks:** new story chapters open as your deck grows, so the reward for
+  learning is more game to play.
+- **Badges:** first story ending, 10-day streak, alphabet complete, and so on.
+
+## Design rules
+
+- **Signs are verbs, not quiz answers.** Every sign the player makes should
+  *do* something in the game.
+- **Choices are intent-distinct.** Story options must differ in meaning, not
+  just wording.
+- **Grade only what's asked.** The recognizer checks only the target sign or
+  the current scene's four choices, never the whole alphabet at once. This
+  keeps it fast and forgiving.
+- **Grading stays on the device.** Webcam frames never leave the browser.
+  MediaPipe Hand Landmarker plus explainable rule-based classifiers, with
+  k-NN on landmarks as a later upgrade.
+- **Respect Deaf culture.** Lesson videos come from fluent signers, and the
+  app is clear that it is a starting point, not a replacement for Deaf-led
+  instruction.
+
+## MVP scope (hackathon)
+
+1. Sign Cards for `A`–`D` (video + tip).
+2. Hold It! with webcam grading for `A`–`D` (web only).
+3. One Sign Quest chapter with branching, driven entirely by signs.
+4. AI-generated bonus scene via Fireworks, validated to four intent-distinct
+   choices that use only known signs.
+5. XP + streak + Sign Deck, saved per user.
+
+Stretch: word signs, Spell Sprint, leaderboard, crowdsourced sign videos.
+
+## Planned stack & deploy
+
+Modeled on `Lingua-Lens-Explorer`:
+
+| Piece | Tech | Deploy |
+| --- | --- | --- |
+| Tooling | **Bun** workspaces: package manager, script runner, `bun test` | `bun install --frozen-lockfile` in CI and builds |
+| Client | Expo + Expo Router (React Native Web) | Static web build on Cloudflare Pages |
+| API | Hono on a Cloudflare Worker | `wrangler deploy` (staging / production envs) |
+| DB | Neon Postgres (`main` = prod, `dev` = local) via Hyperdrive | Neon |
+| Hand tracking | MediaPipe Hand Landmarker (in browser) | ships with client |
+| Lesson video | Cloudinary | Cloudinary |
+| AI story gen | Fireworks AI (OpenAI-compatible API), called from the Worker | Worker secret `FIREWORKS_API_KEY` |
+
+This app owns its deploy setup and doesn't use the shared
+`deploy-manage-infra` repo. See [docs/deploy.md](docs/deploy.md) for
+environments, ports, secrets, and the deploy flow.
+
+Bun is the package manager and script runner, unlike the pnpm used by the
+sibling apps. Code still *runs* elsewhere: the API runs on Cloudflare's
+`workerd` runtime, not Bun, and Expo's Metro bundler runs under Node. Bun is
+the outer tooling (`bun install`, `bun run`, `bunx expo`, `bunx wrangler`,
+`bun test`). Avoid `Bun.*` APIs in Worker or client code.
+
+The API key stays on the server (Worker secret / `.env.local`). It is never
+put in an `EXPO_PUBLIC_*` variable.
+
+## Building with Fireworks (hackathon setup)
+
+See [docs/fireworks-setup.md](docs/fireworks-setup.md) for two separate
+things:
+
+1. **Coding agent:** running Claude Code on Fireworks models through Nexus,
+   using the hackathon's free usage.
+2. **App runtime:** calling Fireworks from the API for story generation.
+
+## Local setup
+
+```bash
+cp .env.example .env.local   # then fill in real values (gitignored)
+bun install
+bun test                       # shared package tests
+bun run dev:web                # Expo web on http://localhost:24680
+```
+
+API (Worker on http://127.0.0.1:18090), using the Fireworks key that
+`nexus login` stored in the macOS Keychain:
+
+```bash
+cd apps/api && FIREWORKS_API_KEY="$(security find-generic-password -s FireworksAI -a fireworks-api-key -w)" \
+  CLOUDFLARE_INCLUDE_PROCESS_ENV=true bunx wrangler dev --port 18090 --ip 127.0.0.1
+```
+
+Layout: `apps/web` (Expo Router), `apps/api` (Hono Worker),
+`packages/shared` (story types, data, validator). Most of the scaffold code was
+written by Fireworks. See [docs/fireworks-eval.md](docs/fireworks-eval.md).

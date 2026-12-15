@@ -1,0 +1,19 @@
+node_modules/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+.wrangler/
+.dev.vars
+*.tsbuildinfo
+.DS_Store
+
+# local env files (only .env.example is committed)
+.env
+.env*.local
+
+# Fireworks task prompts/logs (local eval data)
+.fw/
+
+# local Claude Code settings
+.claude/settings.local.json

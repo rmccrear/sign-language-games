@@ -1,0 +1,64 @@
+# Fireworks as a coding worker: evaluation log
+
+Setup: Claude Code (Anthropic) orchestrates and Fireworks writes code. All calls
+went to Nexus `auto` on the hackathon Pro plan, which routed each one to either
+`deepseek-v4p1-flash-1214-ultrafast` or `glm-5p3`. Logs for `fw-task` runs are
+in `.fw/log.jsonl` (gitignored).
+
+## Scorecard (Dec 15, scaffold day)
+
+| # | Task | Model | Time | Result |
+| --- | --- | --- | --- | --- |
+| 1 | Whole-repo scaffold, one call (16k max tokens) | deepseek-ultrafast | 15s | ❌ Empty reply: the whole budget went to reasoning |
+| 2 | Same, 32k max tokens | deepseek-ultrafast | 26s | ❌ JSON cut off; 76k chars of reasoning |
+| 3 | Root + `packages/shared` (types, story, validator, tests) | deepseek-ultrafast | 10s | ✅ Typechecks and **13/13 tests pass** on the first try |
+| 4 | `apps/api` Hono Worker + Fireworks client | glm-5p3 | 22s | ⚠️ Guessed the shared API (`{success,data}` vs the real `{ok}`); pinned Wrangler **3** (current is 4) |
+| 5 | `apps/web` Expo Router app (5 screens) | glm-5p3 | 43s | ⚠️ Nice UI, but a syntax error, a typo (it flagged this itself), Expo SDK **53** (current is 58), and an invented `Scene` type |
+| 6 | Fix web `package.json` versions after an install error | glm-5p3 | 34s | ❌ Guessed versions again (still wrong); Expo's own `expo install --fix` solved it |
+| 7 | Fix tsc errors across api + web (with real exports shown) | glm-5p3 | 111s | ✅ Fixed the API contract, a syntax error, and a typo |
+| 8 | `fw-task`: fix story screen against the real shared + API contract | glm-5p3 | 20s | ✅ Passed on the first round |
+| 9 | `fw-task`: make AI scene generation reliable (schema, normalize, retry) | deepseek-ultrafast | 9s | ✅ First round; **3/3 live calls returned 200** in about 2s each |
+
+Runtime use, where Fireworks powers the game itself: `/story/generate` returns
+a valid, mostly intent-distinct scene in about 2s, and it works from the
+browser UI.
+
+## What it's good at
+
+- **Contained grunt work given real context:** fixing code against types it
+  can see, adding a route, hardening a function, writing tests. Rows 3, 7, 8,
+  and 9 all passed.
+- **Speed:** the ultrafast DeepSeek route finishes most scoped tasks in
+  **9–20s**.
+- **UI first drafts:** the screens look friendly and playful without much
+  direction.
+- **Runtime content generation:** fast enough to use live in the game.
+
+## What it's weak at
+
+- **Current package versions:** it guesses from stale knowledge (Expo 53,
+  Wrangler 3, nonexistent `~14.0.0`), and feeding back the errors didn't help.
+  → Use tools (`expo install`, `bun add pkg@latest`) and never ask it for
+  versions.
+- **Unseen contracts:** in parallel jobs, each invented the other packages'
+  APIs. → Always include the real files as read-only context.
+- **Huge single requests:** a whole-repo scaffold uses up the token budget on
+  reasoning. → Split into tasks of one package or a few files each.
+- **Subtle product rules:** "intent-distinct" choices sometimes overlap
+  (water vs. coffee). → Enforce these in code or review them; don't trust the
+  prompt alone.
+
+## How we use it now
+
+`scripts/fw-task.ts` follows the pattern that works:
+
+1. Claude writes the contract: the task, the read-only `--context` files, and
+   the `--edit` allowlist.
+2. Fireworks writes complete files as JSON. Files outside the allowlist are
+   rejected.
+3. `--check` (tsc, `bun test`, or a live curl) decides pass or fail. On
+   failure, the errors go back to Fireworks, for up to 3 rounds.
+4. Claude reviews the diff before committing.
+
+Claude keeps for itself: architecture, contracts and types, dependency and
+version changes, security and secrets, and final review.

@@ -1,0 +1,19 @@
+{
+  "name": "Sign Language Games",
+  "slug": "sign-language-games",
+  "scheme": "signgames",
+  "version": "0.1.0",
+  "platforms": [
+    "web",
+    "ios",
+    "android"
+  ],
+  "web": {
+    "bundler": "metro",
+    "output": "static"
+  },
+  "plugins": [
+    "expo-router",
+    "expo-status-bar"
+  ]
+}

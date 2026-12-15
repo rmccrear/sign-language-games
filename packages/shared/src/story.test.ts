@@ -1,0 +1,157 @@
+import { describe, expect, test } from 'bun:test';
+import {
+  CHOICE_IDS,
+  INTRO_SCENE_ID,
+  getScene,
+  scenes,
+  validateScene,
+  type SceneValidation,
+  type StoryChoice,
+  type StoryScene,
+} from './story';
+
+function makeChoice(id: StoryChoice['id'], overrides: Partial<StoryChoice> = {}): StoryChoice {
+  return {
+    id,
+    intent: `intent ${id}`,
+    text: `text for choice ${id}`,
+    nextSceneId: INTRO_SCENE_ID,
+    ...overrides,
+  };
+}
+
+function makeScene(choices: StoryChoice[]): StoryScene {
+  return { id: 'test-scene', prompt: 'A test prompt.', choices };
+}
+
+function validChoices(): StoryChoice[] {
+  return [
+    makeChoice('A', { intent: 'express a need' }),
+    makeChoice('B', { intent: 'ask direction' }),
+    makeChoice('C', { intent: 'transport' }),
+    makeChoice('D', { intent: 'exit politely' }),
+  ];
+}
+
+function errorsOf(result: SceneValidation): string[] {
+  return result.ok ? [] : result.errors;
+}
+
+describe('validateScene', () => {
+  test('accepts a well-formed scene', () => {
+    expect(validateScene(makeScene(validChoices()))).toEqual({ ok: true });
+  });
+
+  test('accepts every scene in the bundled story', () => {
+    expect(scenes.length).toBeGreaterThan(0);
+    for (const scene of scenes) {
+      expect(validateScene(scene)).toEqual({ ok: true });
+    }
+  });
+
+  test('exposes the expected choice ids', () => {
+    expect(CHOICE_IDS).toEqual(['A', 'B', 'C', 'D']);
+  });
+
+  test('rejects a scene that does not have exactly four choices', () => {
+    const tooFew = validateScene(makeScene(validChoices().slice(0, 3)));
+    expect(tooFew.ok).toBe(false);
+    expect(errorsOf(tooFew).join(' ')).toContain('exactly 4 choices');
+
+    const tooMany = validateScene(
+      makeScene([...validChoices(), makeChoice('A', { intent: 'extra intent' })]),
+    );
+    expect(tooMany.ok).toBe(false);
+    expect(errorsOf(tooMany).join(' ')).toContain('exactly 4 choices');
+  });
+
+  test('rejects duplicate choice ids', () => {
+    const choices = [
+      makeChoice('A'),
+      makeChoice('A', { intent: 'another intent' }),
+      makeChoice('B'),
+      makeChoice('C'),
+    ];
+    const result = validateScene(makeScene(choices));
+    expect(result.ok).toBe(false);
+    expect(errorsOf(result).join(' ')).toContain('duplicate id');
+  });
+
+  test('rejects choice ids outside of A, B, C, D', () => {
+    const choices = [
+      makeChoice('A'),
+      makeChoice('B'),
+      makeChoice('C'),
+      makeChoice('A', { id: 'E' as unknown as StoryChoice['id'], intent: 'bogus' }),
+    ];
+    const result = validateScene(makeScene(choices));
+    expect(result.ok).toBe(false);
+    expect(errorsOf(result).join(' ')).toContain('invalid id');
+  });
+
+  test('rejects duplicate intents regardless of casing', () => {
+    const choices = [
+      makeChoice('A', { intent: 'Ask Direction' }),
+      makeChoice('B', { intent: 'ask direction' }),
+      makeChoice('C', { intent: 'transport' }),
+      makeChoice('D', { intent: 'exit politely' }),
+    ];
+    const result = validateScene(makeScene(choices));
+    expect(result.ok).toBe(false);
+    expect(errorsOf(result).join(' ')).toContain('duplicate intent');
+  });
+
+  test('rejects empty or whitespace-only intents', () => {
+    const choices = [
+      makeChoice('A', { intent: '   ' }),
+      makeChoice('B'),
+      makeChoice('C'),
+      makeChoice('D'),
+    ];
+    const result = validateScene(makeScene(choices));
+    expect(result.ok).toBe(false);
+    expect(errorsOf(result).join(' ')).toContain('non-empty intent');
+  });
+
+  test('rejects empty or whitespace-only choice text', () => {
+    const choices = [
+      makeChoice('A'),
+      makeChoice('B', { text: '  ' }),
+      makeChoice('C'),
+      makeChoice('D'),
+    ];
+    const result = validateScene(makeScene(choices));
+    expect(result.ok).toBe(false);
+    expect(errorsOf(result).join(' ')).toContain('non-empty text');
+  });
+});
+
+describe('story', () => {
+  test('getScene returns the intro scene with four intent-distinct choices', () => {
+    const intro = getScene(INTRO_SCENE_ID);
+    expect(intro).toBeDefined();
+    expect(intro?.id).toBe(INTRO_SCENE_ID);
+    expect(intro?.choices).toHaveLength(4);
+    const intents = (intro?.choices ?? []).map((choice) => choice.intent.toLowerCase());
+    expect(new Set(intents).size).toBe(4);
+  });
+
+  test('every choice points at a scene that exists', () => {
+    for (const scene of scenes) {
+      for (const choice of scene.choices) {
+        expect(getScene(choice.nextSceneId)).toBeDefined();
+      }
+    }
+  });
+
+  test('outcome scenes loop back to the intro', () => {
+    for (const scene of scenes) {
+      if (scene.id === INTRO_SCENE_ID) continue;
+      expect(scene.choices.every((choice) => choice.nextSceneId === INTRO_SCENE_ID)).toBe(true);
+    }
+  });
+
+  test('getScene returns undefined for unknown ids', () => {
+    expect(getScene('does-not-exist')).toBeUndefined();
+  });
+});

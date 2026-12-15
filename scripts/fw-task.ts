@@ -1,0 +1,125 @@
+#!/usr/bin/env bun
+/**
+ * fw-task: delegate a scoped grunt-coding task to Fireworks, with an automatic
+ * check-and-fix loop.
+ *
+ * Claude (the orchestrator) writes the contract: what to do, which files are
+ * context (read-only), which files Fireworks may write, and the command that
+ * proves it worked. Fireworks does the typing. This script:
+ *   1. builds the prompt with the REAL contents of context + editable files
+ *   2. calls Fireworks (scripts/fw.ts) for JSON {files:[{path,content}]}
+ *   3. writes only files in the --edit allowlist
+ *   4. runs --check; on failure sends the errors back, up to --rounds times
+ *   5. appends a record to .fw/log.jsonl (for evaluating Fireworks)
+ *
+ * Usage:
+ *   bun scripts/fw-task.ts \
+ *     --task "Add a /health/version route returning {version}" \
+ *     --context packages/shared/src/story.ts \
+ *     --edit apps/api/src/index.ts \
+ *     --check "cd apps/api && bunx tsc --noEmit -p ." \
+ *     [--rounds 3] [--task-file spec.md] [--max-tokens 30000]
+ */
+import { mkdirSync, appendFileSync, existsSync, writeFileSync } from "node:fs";
+import { dirname, resolve, relative } from "node:path";
+
+const root = resolve(import.meta.dir, "..");
+const argv = process.argv.slice(2);
+const ctx: string[] = [], edit: string[] = [];
+let task = "", check = "", rounds = 3, maxTokens = 30000;
+for (let i = 0; i < argv.length; i++) {
+  const v = argv[i];
+  const take = (list: string[]) => { while (argv[i + 1] && !argv[i + 1].startsWith("--")) list.push(argv[++i]); };
+  if (v === "--task") task += argv[++i] + "\n";
+  else if (v === "--task-file") task += (await Bun.file(argv[++i]).text()) + "\n";
+  else if (v === "--context") take(ctx);
+  else if (v === "--edit") take(edit);
+  else if (v === "--check") check = argv[++i];
+  else if (v === "--rounds") rounds = Number(argv[++i]);
+  else if (v === "--max-tokens") maxTokens = Number(argv[++i]);
+}
+if (!task || edit.length === 0) {
+  console.error("fw-task: need --task (or --task-file) and at least one --edit file");
+  process.exit(2);
+}
+
+const read = async (p: string) => (existsSync(resolve(root, p)) ? await Bun.file(resolve(root, p)).text() : null);
+const block = async (p: string) => {
+  const c = await read(p);
+  return c === null ? `=== ${p}\n(new file — create it)\n` : `=== ${p}\n${c}\n`;
+};
+
+async function buildPrompt(feedback?: string) {
+  const parts = [
+    `You are doing a scoped coding task in a Bun + TypeScript monorepo.`,
+    `Return ONLY JSON: {"files":[{"path":"...","content":"COMPLETE file content"}],"notes":"one or two sentences"}.`,
+    `You may ONLY write these paths: ${edit.join(", ")}. Context files are read-only facts: use their real names, types and signatures exactly; never invent imports or APIs that are not shown.`,
+    `\n# TASK\n${task}`,
+  ];
+  if (ctx.length) parts.push(`\n# CONTEXT (read-only)\n${(await Promise.all(ctx.map(block))).join("\n")}`);
+  parts.push(`\n# FILES YOU MAY EDIT (current contents)\n${(await Promise.all(edit.map(block))).join("\n")}`);
+  if (feedback) parts.push(`\n# YOUR PREVIOUS ATTEMPT FAILED THE CHECK\nCommand: ${check}\n${feedback}\nFix the errors. Return complete files.`);
+  return parts.join("\n");
+}
+
+function runCheck(): { ok: boolean; out: string } {
+  if (!check) return { ok: true, out: "" };
+  const p = Bun.spawnSync(["bash", "-lc", check], { cwd: root });
+  const out = (p.stdout.toString() + p.stderr.toString()).trim();
+  return { ok: p.exitCode === 0, out: out.slice(-6000) };
+}
+
+const dir = resolve(root, ".fw");
+mkdirSync(dir, { recursive: true });
+const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+const log: any = { at: new Date().toISOString(), task: task.trim().slice(0, 300), edit, ctx, check, rounds: [] };
+
+let feedback: string | undefined;
+let passed = false;
+for (let r = 1; r <= rounds; r++) {
+  const promptPath = resolve(dir, `${stamp}-r${r}.prompt.md`);
+  writeFileSync(promptPath, await buildPrompt(feedback));
+  const t0 = performance.now();
+  const call = Bun.spawnSync(
+    ["bun", resolve(root, "scripts/fw.ts"), "--json", "--max-tokens", String(maxTokens), "--file", promptPath],
+    { cwd: root },
+  );
+  const stderr = call.stderr.toString();
+  const stat = stderr.match(/\[fw\] model=(\S+) in=(\S+) out=(\S+)/);
+  const round: any = { round: r, model: stat?.[1], in: Number(stat?.[2]), out: Number(stat?.[3]), secs: +((performance.now() - t0) / 1000).toFixed(1) };
+  console.error(`[fw-task] round ${r}: ${stderr.trim().split("\n").pop()}`);
+
+  let data: any;
+  try {
+    data = JSON.parse(call.stdout.toString().trim().replace(/^```(?:json)?\s*|\s*```$/g, ""));
+  } catch {
+    round.result = "bad-json";
+    log.rounds.push(round);
+    feedback = `Your reply was not valid JSON (possibly truncated). Return smaller, complete JSON.`;
+    continue;
+  }
+  const written: string[] = [], rejected: string[] = [];
+  for (const f of data.files ?? []) {
+    const rel = relative(root, resolve(root, f.path));
+    if (!edit.includes(rel)) { rejected.push(rel); continue; }
+    mkdirSync(dirname(resolve(root, rel)), { recursive: true });
+    writeFileSync(resolve(root, rel), f.content);
+    written.push(rel);
+  }
+  round.written = written;
+  if (rejected.length) round.rejected = rejected;
+  if (data.notes) console.error(`[fw-task] notes: ${data.notes}`);
+  console.error(`[fw-task] wrote: ${written.join(", ") || "(nothing)"}${rejected.length ? ` | REJECTED (out of scope): ${rejected.join(", ")}` : ""}`);
+
+  const c = runCheck();
+  round.result = c.ok ? "pass" : "fail";
+  log.rounds.push(round);
+  if (c.ok) { passed = true; break; }
+  console.error(`[fw-task] check failed:\n${c.out.split("\n").slice(0, 25).join("\n")}`);
+  feedback = c.out;
+}
+
+log.passed = passed;
+appendFileSync(resolve(dir, "log.jsonl"), JSON.stringify(log) + "\n");
+console.error(`[fw-task] ${passed ? "PASS" : "FAIL"} after ${log.rounds.length} round(s)`);
+process.exit(passed ? 0 : 1);
