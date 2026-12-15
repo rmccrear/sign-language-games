@@ -204,3 +204,16 @@ Fireworks wrote the code.
 - **Check-writing lessons (my side):** 3 of 7 problems this session were in
   *my* checks, not Fireworks' code. Checks should print what's missing, use
   one `cd` per subshell, and never include tests that belong to a later task.
+
+### Mobile pass
+
+| Task | Model | Rounds | Result |
+| --- | --- | --- | --- |
+| Home + Sign Card: `Link asChild` + Pressable (web `Link` renders inline, which broke tile layout), 4 tiles per row | deepseek-ultrafast | 1 (9s) | ⚠️ passed tsc, but the home screen **crashed at runtime**: expo-router rejects style arrays on an `asChild` child |
+| ↳ fix with the browser error pasted in, check greps for arrays under `asChild` | deepseek-ultrafast | 1 | ✅ `StyleSheet.flatten` |
+| Hold It! compact on phones; Sign Quest camera **pinned to the top** on phones so the hand stays visible while scrolling choices | deepseek → glm-5p3 | 2 | ⚠️ passed, but GLM wrote a literal `n` after a JSX `>` (its escaped-newline typo, now 3 times) → "Unexpected text node" warning. Fixed by hand. |
+
+- **Browser QA found both runtime bugs**: the `asChild` style-array crash and
+  GLM's stray `n`. Types can't see either one. → For screen tasks, checks
+  should also grep `'>n +<'`, and every screen change needs a browser look at
+  phone width.

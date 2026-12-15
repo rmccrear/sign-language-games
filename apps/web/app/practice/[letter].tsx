@@ -1,6 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import {
   getLesson,
   LESSONS,
@@ -15,6 +23,9 @@ import XpToast from '../../src/progress/XpToast';
 import { SIGN_IMAGES, fitSign } from '../../src/lib/signImages';
 
 export default function HoldItPractice() {
+  const { width } = useWindowDimensions();
+  const narrow = width < 600;
+
   const { letter, debug } = useLocalSearchParams<{ letter?: string; debug?: string }>();
   const showDebug = debug === '1';
   const upper = (letter ?? 'A').toUpperCase();
@@ -112,83 +123,116 @@ export default function HoldItPractice() {
     status = hints.length > 0 ? `Almost! ${hints[0]}` : 'Almost!';
   }
 
-  const targetImageSize = fitSign(lesson.letter, 150, 110);
+  const targetImageSize = narrow
+    ? fitSign(lesson.letter, 90, 80)
+    : fitSign(lesson.letter, 150, 110);
+
+  const targetCard = (
+    <View style={[styles.targetCard, narrow && styles.targetCardNarrow]}>
+      <View style={[styles.letterBadge, narrow && styles.letterBadgeNarrow]}>
+        <Text style={[styles.letterText, narrow && styles.letterTextNarrow]}>
+          {lesson.letter}
+        </Text>
+      </View>
+      <View style={styles.targetInfo}>
+        <Image
+          source={SIGN_IMAGES[lesson.letter]}
+          style={targetImageSize}
+          resizeMode="contain"
+          accessibilityLabel={`${lesson.letter} handshape ${lesson.emoji}`}
+        />
+        <Text style={[styles.tipText, narrow && styles.tipTextNarrow]}>{lesson.tip}</Text>
+      </View>
+    </View>
+  );
+
+  const statsRow = (
+    <View style={styles.statsRow}>
+      <View style={[styles.statPill, { backgroundColor: '#FFF1C9' }]}>
+        <Text style={styles.statLabel}>Streak</Text>
+        <Text style={styles.statValue}>🔥 {streak}</Text>
+      </View>
+      <View style={[styles.statPill, { backgroundColor: '#D9F5F0' }]}>
+        <Text style={styles.statLabel}>Best time</Text>
+        <Text style={styles.statValue}>
+          {bestTotalMs === null ? '—' : `${(bestTotalMs / 1000).toFixed(1)}s`}
+        </Text>
+      </View>
+    </View>
+  );
+
+  const cameraCard = (
+    <View style={styles.cameraCard}>
+      <HandCamera onHand={input.onHand} highlight={highlight} debug={showDebug}>
+        <View style={styles.overlay}>
+          <View style={styles.holdTrack}>
+            <View
+              style={[
+                styles.holdFill,
+                { width: `${pct}%` as `${number}%`, backgroundColor: barColor },
+              ]}
+            />
+          </View>
+          <Text style={styles.statusText}>{status}</Text>
+        </View>
+      </HandCamera>
+    </View>
+  );
+
+  const debugOverlay = showDebug ? (
+    <DebugOverlay
+      scores={input.scores}
+      hold={input.hold}
+      waitingForRelease={input.waitingForRelease}
+    />
+  ) : null;
+
+  const hintsCard =
+    !matched && hints.length > 0 ? (
+      <View style={styles.hintsCard}>
+        <Text style={styles.hintsTitle}>Hints</Text>
+        {hints.map((hint, i) => (
+          <Text key={`${i}-${hint}`} style={styles.hintItem}>
+            • {hint}
+          </Text>
+        ))}
+      </View>
+    ) : null;
+
+  const keyboardHint = (
+    <Text style={styles.keyboardHint}>
+      {`No camera? Hold the letter's key (like ${lesson.letter}) to simulate a sign.`}
+    </Text>
+  );
 
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.targetCard}>
-          <View style={styles.letterBadge}>
-            <Text style={styles.letterText}>{lesson.letter}</Text>
-          </View>
-          <View style={styles.targetInfo}>
-            <Image
-              source={SIGN_IMAGES[lesson.letter]}
-              style={targetImageSize}
-              resizeMode="contain"
-              accessibilityLabel={`${lesson.letter} handshape ${lesson.emoji}`}
-            />
-            <Text style={styles.tipText}>{lesson.tip}</Text>
-          </View>
-        </View>
-
-        <View style={styles.statsRow}>
-          <View style={[styles.statPill, { backgroundColor: '#FFF1C9' }]}>
-            <Text style={styles.statLabel}>Streak</Text>
-            <Text style={styles.statValue}>🔥 {streak}</Text>
-          </View>
-          <View style={[styles.statPill, { backgroundColor: '#D9F5F0' }]}>
-            <Text style={styles.statLabel}>Best time</Text>
-            <Text style={styles.statValue}>
-              {bestTotalMs === null ? '—' : `${(bestTotalMs / 1000).toFixed(1)}s`}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.cameraCard}>
-          <HandCamera onHand={input.onHand} highlight={highlight} debug={showDebug}>
-            <View style={styles.overlay}>
-              <View style={styles.holdTrack}>
-                <View
-                  style={[
-                    styles.holdFill,
-                    { width: `${pct}%` as `${number}%`, backgroundColor: barColor },
-                  ]}
-                />
-              </View>
-              <Text style={styles.statusText}>{status}</Text>
-            </View>
-          </HandCamera>
-        </View>
-
-        {showDebug ? (
-          <DebugOverlay
-            scores={input.scores}
-            hold={input.hold}
-            waitingForRelease={input.waitingForRelease}
-          />
-        ) : null}
-
-        {!matched && hints.length > 0 ? (
-          <View style={styles.hintsCard}>
-            <Text style={styles.hintsTitle}>Hints</Text>
-            {hints.map((hint, i) => (
-              <Text key={`${i}-${hint}`} style={styles.hintItem}>
-                • {hint}
-              </Text>
-            ))}
-          </View>
-        ) : null}
-
-        <Text style={styles.keyboardHint}>
-          No camera? Hold the A/B/C/D key to simulate a sign.
-        </Text>
+        {narrow ? (
+          <>
+            {targetCard}
+            {cameraCard}
+            {debugOverlay}
+            {statsRow}
+            {hintsCard}
+            {keyboardHint}
+          </>
+        ) : (
+          <>
+            {targetCard}
+            {statsRow}
+            {cameraCard}
+            {debugOverlay}
+            {hintsCard}
+            {keyboardHint}
+          </>
+        )}
       </ScrollView>
 
       {showSuccess ? (
         <View style={styles.successBackdrop}>
-          <View style={styles.successCard}>
-            <Text style={styles.successTitle}>
+          <View style={[styles.successCard, narrow && styles.successCardNarrow]}>
+            <Text style={[styles.successTitle, narrow && styles.successTitleNarrow]}>
               ✅ Nice {lesson.letter}! held {(lastHoldMs / 1000).toFixed(1)}s
             </Text>
             <Text style={styles.successTotal}>
@@ -245,6 +289,10 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 3,
   },
+  targetCardNarrow: {
+    padding: 14,
+    gap: 12,
+  },
   letterBadge: {
     width: 96,
     height: 96,
@@ -253,10 +301,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  letterBadgeNarrow: {
+    width: 64,
+    height: 64,
+    borderRadius: 16,
+  },
   letterText: {
     fontSize: 56,
     fontWeight: '900',
     color: '#FFFFFF',
+  },
+  letterTextNarrow: {
+    fontSize: 38,
   },
   targetInfo: {
     flex: 1,
@@ -267,6 +323,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#2B2D42',
     lineHeight: 24,
+  },
+  tipTextNarrow: {
+    fontSize: 15,
+    lineHeight: 21,
   },
   statsRow: {
     flexDirection: 'row',
@@ -295,7 +355,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     overflow: 'hidden',
     backgroundColor: '#2B2D42',
-    minHeight: 320,
+    alignItems: 'center',
     shadowColor: '#2B2D42',
     shadowOpacity: 0.12,
     shadowRadius: 12,
@@ -374,11 +434,17 @@ const styles = StyleSheet.create({
     gap: 12,
     alignItems: 'stretch',
   },
+  successCardNarrow: {
+    padding: 18,
+  },
   successTitle: {
     fontSize: 26,
     fontWeight: '900',
     color: '#2B2D42',
     textAlign: 'center',
+  },
+  successTitleNarrow: {
+    fontSize: 22,
   },
   successTotal: {
     fontSize: 14,

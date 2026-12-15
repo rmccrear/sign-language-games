@@ -24,7 +24,7 @@ import { DebugOverlay } from '../../src/hand/DebugOverlay';
 import { HandCamera } from '../../src/hand/HandCamera';
 import { useSignInput } from '../../src/hand/useSignInput';
 import { postJSON } from '../../src/lib/api';
-import { SIGN_ASPECT, SIGN_IMAGES } from '../../src/lib/signImages';
+import { SIGN_ASPECT, SIGN_IMAGES, fitSign } from '../../src/lib/signImages';
 import { useProgress } from '../../src/progress/ProgressProvider';
 import XpToast from '../../src/progress/XpToast';
 
@@ -227,44 +227,60 @@ export default function Story() {
       ? 'bad'
       : 'none';
 
+  /**
+   * The one status message used by both the dark overlay (wide) and the light
+   * camera bar (narrow), so the wording never drifts between layouts.
+   */
+  const renderStatus = (onLight: boolean) => {
+    const textStyle = onLight ? styles.barStatusText : styles.cameraStatusText;
+    const hintStyle = onLight ? styles.barStatusHint : styles.cameraStatusHint;
+    const trackStyle = onLight ? styles.barHoldTrack : styles.cameraHoldTrack;
+
+    if (input.waitingForRelease) {
+      return (
+        <Text style={textStyle}>Drop your hand to sign the next choice ✋</Text>
+      );
+    }
+
+    if (activeChoice) {
+      return (
+        <>
+          <Text style={textStyle}>Signing {activeChoice}… hold it!</Text>
+          <View style={trackStyle}>
+            <View
+              style={[
+                styles.cameraHoldFill,
+                { width: holdWidth, backgroundColor: ACCENTS[activeChoice] },
+              ]}
+            />
+          </View>
+        </>
+      );
+    }
+
+    if (handSeen) {
+      return (
+        <>
+          <Text style={textStyle}>I see your hand — make a handshape</Text>
+          {input.current.hints[0] ? (
+            <Text style={hintStyle}>{input.current.hints[0]}</Text>
+          ) : null}
+        </>
+      );
+    }
+
+    return <Text style={textStyle}>Raise your hand into the frame 👋</Text>;
+  };
+
   const cameraPanel = (
-    <View style={[styles.cameraDock, narrow && styles.cameraDockNarrow]}>
+    <View style={styles.cameraDock}>
       <HandCamera
         onHand={input.onHand}
-        size={narrow ? undefined : 332}
+        size={332}
         highlight={cameraHighlight}
         debug={showDebug}
       >
-        <View style={styles.cameraStatus}>
-          {input.waitingForRelease ? (
-            <Text style={styles.cameraStatusText}>
-              Drop your hand to sign the next choice ✋
-            </Text>
-          ) : activeChoice ? (
-            <>
-              <Text style={styles.cameraStatusText}>Signing {activeChoice}… hold it!</Text>
-              <View style={styles.cameraHoldTrack}>
-                <View
-                  style={[
-                    styles.cameraHoldFill,
-                    { width: holdWidth, backgroundColor: ACCENTS[activeChoice] },
-                  ]}
-                />
-              </View>
-            </>
-          ) : handSeen ? (
-            <>
-              <Text style={styles.cameraStatusText}>
-                I see your hand — make a handshape
-              </Text>
-              {input.current.hints[0] ? (
-                <Text style={styles.cameraStatusHint}>{input.current.hints[0]}</Text>
-              ) : null}
-            </>
-          ) : (
-            <Text style={styles.cameraStatusText}>Raise your hand into the frame 👋</Text>
-          )}
-        </View>
+        <View style={styles.cameraStatus}>{renderStatus(false)}</View>
       </HandCamera>
       {showDebug ? (
         <DebugOverlay
@@ -284,6 +300,18 @@ export default function Story() {
 
   return (
     <View style={styles.root}>
+      {narrow ? (
+        <View style={styles.cameraBar}>
+          <HandCamera
+            onHand={input.onHand}
+            size={150}
+            highlight={cameraHighlight}
+            debug={showDebug}
+          />
+          <View style={styles.cameraBarBody}>{renderStatus(true)}</View>
+        </View>
+      ) : null}
+
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>🗺️ Sign Quest</Text>
         <Text style={styles.subtitle}>
@@ -296,20 +324,14 @@ export default function Story() {
         <View style={[styles.layout, narrow && styles.layoutNarrow]}>
           <View style={styles.main}>
             {loading ? (
-              <>
-                <View style={styles.loadingBox}>
-                  <ActivityIndicator size="large" color={COLORS.coral} />
-                </View>
-                {narrow ? cameraPanel : null}
-              </>
+              <View style={styles.loadingBox}>
+                <ActivityIndicator size="large" color={COLORS.coral} />
+              </View>
             ) : !scene ? (
-              <>
-                <View style={styles.promptCard}>
-                  <Text style={styles.promptText}>The adventure needs a fresh start…</Text>
-                  <Text style={styles.hint}>Try generating a new scene below! ✨</Text>
-                </View>
-                {narrow ? cameraPanel : null}
-              </>
+              <View style={styles.promptCard}>
+                <Text style={styles.promptText}>The adventure needs a fresh start…</Text>
+                <Text style={styles.hint}>Try generating a new scene below! ✨</Text>
+              </View>
             ) : (
               <>
                 <View style={styles.promptCard}>
@@ -327,8 +349,6 @@ export default function Story() {
                     <Text style={styles.celebrateText}>{celebrate}</Text>
                   </View>
                 ) : null}
-
-                {narrow ? cameraPanel : null}
 
                 {outcome ? (
                   <View style={styles.outcomeCard}>
@@ -355,6 +375,9 @@ export default function Story() {
                       const tagBg = darkBadge ? '#FFF3D0' : `${accent}1A`;
                       const phase = signPhase(progress.deck[id]);
                       const showPicture = phase === 1 || peeked.has(id);
+                      const pictureSize = narrow
+                        ? fitSign(id, 60, 56)
+                        : { height: 64, width: 64 * SIGN_ASPECT[id] };
 
                       return (
                         <View
@@ -365,11 +388,11 @@ export default function Story() {
                             isActive && styles.choiceCardActive,
                           ]}
                         >
-                          <View style={styles.signKey}>
+                          <View style={[styles.signKey, narrow && styles.signKeyNarrow]}>
                             {showPicture ? (
                               <Image
                                 source={SIGN_IMAGES[id]}
-                                style={{ height: 64, width: 64 * SIGN_ASPECT[id] }}
+                                style={pictureSize}
                                 resizeMode="contain"
                                 accessibilityLabel={`ASL letter ${id} handshape`}
                               />
@@ -480,11 +503,26 @@ export default function Story() {
                 {generating ? 'Generating… ✨' : 'Generate new scene ✨'}
               </Text>
             </Pressable>
+
+            {narrow ? (
+              <Text style={styles.placementTip}>
+                Keep your whole hand in the frame, palm toward the camera, about an arm's
+                length away.
+              </Text>
+            ) : null}
           </View>
 
-          {!narrow ? cameraPanel : null}
+          {narrow ? null : cameraPanel}
         </View>
       </ScrollView>
+
+      {narrow && showDebug ? (
+        <DebugOverlay
+          scores={input.scores}
+          hold={input.hold}
+          waitingForRelease={input.waitingForRelease}
+        />
+      ) : null}
 
       <XpToast amount={xpToast ? xpToast.xp : 0} visible={xpToast !== null} />
     </View>
@@ -509,6 +547,32 @@ const styles = StyleSheet.create({
     color: COLORS.muted,
     textAlign: 'center',
     marginBottom: 12,
+  },
+  cameraBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 10,
+    backgroundColor: COLORS.card,
+    borderBottomWidth: 2,
+    borderColor: COLORS.border,
+  },
+  cameraBarBody: { flex: 1, gap: 6 },
+  barStatusText: {
+    color: COLORS.ink,
+    fontSize: 14,
+    fontWeight: '900',
+  },
+  barStatusHint: {
+    color: COLORS.muted,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  barHoldTrack: {
+    height: 8,
+    borderRadius: 999,
+    backgroundColor: COLORS.track,
+    overflow: 'hidden',
   },
   layout: {
     width: '100%',
@@ -584,6 +648,7 @@ const styles = StyleSheet.create({
   },
   choiceCardActive: { backgroundColor: '#FFFDF6', shadowOpacity: 0.2, elevation: 6 },
   signKey: { alignItems: 'center', gap: 8, width: 88 },
+  signKeyNarrow: { width: 72 },
   memoryBox: {
     height: 64,
     width: 64,
@@ -687,7 +752,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 3,
   },
-  cameraDockNarrow: { width: '100%' },
   cameraStatus: {
     alignSelf: 'stretch',
     margin: 10,

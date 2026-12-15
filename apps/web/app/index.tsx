@@ -1,5 +1,13 @@
 import { Link } from 'expo-router';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import {
   LETTER_PACKS,
   isPackUnlocked,
@@ -19,13 +27,18 @@ const MASTERY_BADGE: Record<Mastery, { label: string; color: string }> = {
 
 export default function Home() {
   const { progress, level } = useProgress();
+  const { width } = useWindowDimensions();
+  const contentWidth = Math.min(width - 48, 480);
+  const tileWidth = Math.floor((contentWidth - 3 * 10) / 4);
   const levelSpan = level.intoLevel + level.forNext;
   const levelPct = levelSpan > 0 ? Math.round((level.intoLevel / levelSpan) * 100) : 0;
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
       <Text style={styles.emoji}>👋 ✋ 🤟</Text>
-      <Text style={styles.title}>Sign Language Games</Text>
+      <Text style={[styles.title, { fontSize: width < 480 ? 28 : 32 }]}>
+        Sign Language Games
+      </Text>
       <Text style={styles.tagline}>Your hands are the controller</Text>
 
       {/* Stats bar */}
@@ -84,12 +97,12 @@ export default function Home() {
                 {lessons.map((lesson) => {
                   const record = progress.deck[lesson.letter];
                   const badge = MASTERY_BADGE[record.mastery];
-                  const imageSize = fitSign(lesson.letter, 76, 64);
+                  const imageSize = fitSign(lesson.letter, tileWidth - 14, 52);
                   if (!unlocked) {
                     return (
                       <View
                         key={lesson.letter}
-                        style={[styles.tile, styles.tileLocked]}
+                        style={[styles.tile, styles.tileLocked, { width: tileWidth }]}
                       >
                         <Image
                           source={SIGN_IMAGES[lesson.letter]}
@@ -105,21 +118,22 @@ export default function Home() {
                     );
                   }
                   return (
-                    <Link
-                      key={lesson.letter}
-                      href={`/learn/${lesson.letter}`}
-                      style={styles.tile}
-                    >
-                      <Image
-                        source={SIGN_IMAGES[lesson.letter]}
-                        style={imageSize}
-                        resizeMode="contain"
-                        accessibilityLabel={`${lesson.letter} handshape ${lesson.emoji}`}
-                      />
-                      <Text style={styles.tileLetter}>{lesson.letter}</Text>
-                      <View style={[styles.badge, { backgroundColor: badge.color }]}>
-                        <Text style={styles.badgeText}>{badge.label}</Text>
-                      </View>
+                    <Link key={lesson.letter} href={`/learn/${lesson.letter}`} asChild>
+                      <Pressable
+                        style={StyleSheet.flatten([styles.tile, { width: tileWidth }])}
+                        accessibilityRole="link"
+                      >
+                        <Image
+                          source={SIGN_IMAGES[lesson.letter]}
+                          style={imageSize}
+                          resizeMode="contain"
+                          accessibilityLabel={`${lesson.letter} handshape ${lesson.emoji}`}
+                        />
+                        <Text style={styles.tileLetter}>{lesson.letter}</Text>
+                        <View style={[styles.badge, { backgroundColor: badge.color }]}>
+                          <Text style={styles.badgeText}>{badge.label}</Text>
+                        </View>
+                      </Pressable>
                     </Link>
                   );
                 })}
@@ -138,29 +152,35 @@ export default function Home() {
       {/* Game modes */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>🎮 Choose a game</Text>
-        <Link href="/learn/A" style={[styles.card, styles.modeCard]}>
-          <Text style={styles.modeEmoji}>📘</Text>
-          <View style={styles.modeText}>
-            <Text style={styles.modeTitle}>Sign Cards</Text>
-            <Text style={styles.modeDesc}>Watch &amp; learn each handshape</Text>
-          </View>
-          <Text style={styles.modeArrow}>→</Text>
+        <Link href="/learn/A" asChild>
+          <Pressable style={StyleSheet.flatten([styles.card, styles.modeCard])} accessibilityRole="link">
+            <Text style={styles.modeEmoji}>📘</Text>
+            <View style={styles.modeText}>
+              <Text style={styles.modeTitle}>Sign Cards</Text>
+              <Text style={styles.modeDesc}>Watch &amp; learn each handshape</Text>
+            </View>
+            <Text style={styles.modeArrow}>→</Text>
+          </Pressable>
         </Link>
-        <Link href="/practice/A" style={[styles.card, styles.modeCard]}>
-          <Text style={styles.modeEmoji}>🎯</Text>
-          <View style={styles.modeText}>
-            <Text style={styles.modeTitle}>Hold It!</Text>
-            <Text style={styles.modeDesc}>Sign on webcam to score</Text>
-          </View>
-          <Text style={styles.modeArrow}>→</Text>
+        <Link href="/practice/A" asChild>
+          <Pressable style={StyleSheet.flatten([styles.card, styles.modeCard])} accessibilityRole="link">
+            <Text style={styles.modeEmoji}>🎯</Text>
+            <View style={styles.modeText}>
+              <Text style={styles.modeTitle}>Hold It!</Text>
+              <Text style={styles.modeDesc}>Sign on webcam to score</Text>
+            </View>
+            <Text style={styles.modeArrow}>→</Text>
+          </Pressable>
         </Link>
-        <Link href="/story" style={[styles.card, styles.modeCard]}>
-          <Text style={styles.modeEmoji}>🗺️</Text>
-          <View style={styles.modeText}>
-            <Text style={styles.modeTitle}>Sign Quest</Text>
-            <Text style={styles.modeDesc}>Sign to choose your path</Text>
-          </View>
-          <Text style={styles.modeArrow}>→</Text>
+        <Link href="/story" asChild>
+          <Pressable style={StyleSheet.flatten([styles.card, styles.modeCard])} accessibilityRole="link">
+            <Text style={styles.modeEmoji}>🗺️</Text>
+            <View style={styles.modeText}>
+              <Text style={styles.modeTitle}>Sign Quest</Text>
+              <Text style={styles.modeDesc}>Sign to choose your path</Text>
+            </View>
+            <Text style={styles.modeArrow}>→</Text>
+          </Pressable>
         </Link>
       </View>
 
@@ -178,7 +198,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   emoji: { fontSize: 40, marginBottom: 4 },
-  title: { fontSize: 32, fontWeight: '900', color: '#2B2D42', textAlign: 'center' },
+  title: { fontWeight: '900', color: '#2B2D42', textAlign: 'center' },
   tagline: {
     fontSize: 16,
     fontWeight: '700',
@@ -254,10 +274,9 @@ const styles = StyleSheet.create({
   tile: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
-    paddingVertical: 14,
-    paddingHorizontal: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
     alignItems: 'center',
-    width: 100,
     shadowColor: '#000',
     shadowOpacity: 0.1,
     shadowRadius: 6,
@@ -265,15 +284,15 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   tileLocked: { opacity: 0.45 },
-  tileLetter: { fontSize: 24, fontWeight: '900', color: '#2B2D42', marginTop: 6 },
+  tileLetter: { fontSize: 20, fontWeight: '900', color: '#2B2D42', marginTop: 6 },
   badge: {
     marginTop: 8,
     borderRadius: 10,
     paddingVertical: 3,
-    paddingHorizontal: 10,
+    paddingHorizontal: 6,
   },
   lockedBadge: { backgroundColor: '#B0A99F' },
-  badgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
+  badgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800' },
 
   /* Mode cards */
   card: {
