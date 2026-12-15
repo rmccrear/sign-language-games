@@ -10,6 +10,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -22,6 +23,7 @@ import { DebugOverlay } from '../../src/hand/DebugOverlay';
 import { HandCamera } from '../../src/hand/HandCamera';
 import { useSignInput } from '../../src/hand/useSignInput';
 import { postJSON } from '../../src/lib/api';
+import { SIGN_ASPECT, SIGN_IMAGES } from '../../src/lib/signImages';
 import { useProgress } from '../../src/progress/ProgressProvider';
 import XpToast from '../../src/progress/XpToast';
 
@@ -216,7 +218,9 @@ export default function Story() {
     <View style={styles.root}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>🗺️ Sign Quest</Text>
-        <Text style={styles.subtitle}>Sign A, B, C or D to choose your next move.</Text>
+        <Text style={styles.subtitle}>
+          Make a handshape and hold it to choose what happens next.
+        </Text>
 
         <View style={[styles.layout, narrow && styles.layoutNarrow]}>
           <View style={styles.main}>
@@ -272,25 +276,45 @@ export default function Story() {
                       const tagBg = darkBadge ? '#FFF3D0' : `${accent}1A`;
 
                       return (
-                        <Pressable
+                        <View
                           key={id}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Choice ${id}: ${choice.text}`}
-                          onPress={() => choose(id)}
                           style={[
                             styles.choiceCard,
                             { borderColor: isActive ? accent : COLORS.border },
                             isActive && styles.choiceCardActive,
                           ]}
                         >
-                          <View style={[styles.badge, { backgroundColor: accent }]}>
-                            <Text style={[styles.badgeText, darkBadge && styles.badgeTextDark]}>
-                              {id}
-                            </Text>
+                          <View style={styles.signKey}>
+                            <Image
+                              source={SIGN_IMAGES[id]}
+                              style={{ height: 64, width: 64 * SIGN_ASPECT[id] }}
+                              resizeMode="contain"
+                              accessibilityLabel={`ASL letter ${id} handshape`}
+                            />
+                            <View style={[styles.signPill, { backgroundColor: accent }]}>
+                              <Text
+                                style={[
+                                  styles.signPillText,
+                                  darkBadge && { color: COLORS.ink },
+                                ]}
+                              >
+                                Sign {id}
+                              </Text>
+                            </View>
                           </View>
 
                           <View style={styles.choiceBody}>
+                            <Text
+                              style={[
+                                styles.kicker,
+                                { color: darkBadge ? COLORS.ink : accent },
+                              ]}
+                            >
+                              ✋ Sign {id} to…
+                            </Text>
+
                             <Text style={styles.choiceText}>{choice.text}</Text>
+
                             <View style={styles.tagRow}>
                               <View style={[styles.tag, { backgroundColor: tagBg }]}>
                                 <Text style={[styles.tagText, { color: tagColor }]}>
@@ -300,17 +324,36 @@ export default function Story() {
                             </View>
 
                             {isActive ? (
-                              <View style={styles.holdTrack}>
-                                <View
+                              <>
+                                <View style={styles.holdTrack}>
+                                  <View
+                                    style={[
+                                      styles.holdFill,
+                                      { width: holdWidth, backgroundColor: accent },
+                                    ]}
+                                  />
+                                </View>
+                                <Text
                                   style={[
-                                    styles.holdFill,
-                                    { width: holdWidth, backgroundColor: accent },
+                                    styles.holdLabel,
+                                    { color: darkBadge ? COLORS.ink : accent },
                                   ]}
-                                />
-                              </View>
+                                >
+                                  Hold it…
+                                </Text>
+                              </>
                             ) : null}
+
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`Choose ${id} without signing: ${choice.text}`}
+                              onPress={() => choose(id)}
+                              style={styles.tapLink}
+                            >
+                              <Text style={styles.tapLink}>or tap to choose</Text>
+                            </Pressable>
                           </View>
-                        </Pressable>
+                        </View>
                       );
                     })}
                   </View>
@@ -444,16 +487,16 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   choiceCardActive: { backgroundColor: '#FFFDF6', shadowOpacity: 0.2, elevation: 6 },
-  badge: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeText: { fontSize: 26, fontWeight: '900', color: '#FFFFFF' },
-  badgeTextDark: { color: COLORS.ink },
+  signKey: { alignItems: 'center', gap: 8, width: 88 },
+  signPill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  signPillText: { fontSize: 12, fontWeight: '900', color: '#FFFFFF', letterSpacing: 0.4 },
   choiceBody: { flex: 1, gap: 8 },
+  kicker: {
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+  },
   choiceText: { fontSize: 16, lineHeight: 23, fontWeight: '700', color: COLORS.ink },
   tagRow: { flexDirection: 'row' },
   tag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
@@ -465,6 +508,14 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   holdFill: { height: 12, borderRadius: 999 },
+  holdLabel: { fontSize: 12, fontWeight: '900' },
+  tapLink: {
+    alignSelf: 'flex-end',
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.muted,
+    textDecorationLine: 'underline',
+  },
   outcomeCard: {
     backgroundColor: COLORS.card,
     borderRadius: 20,
@@ -534,7 +585,3 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 });
-
-// CHOICE_IDS is re-exported here for tooling/lint friendliness; the scene's own
-// choices drive the cards rendered above.
-export const _choiceIds = CHOICE_IDS;

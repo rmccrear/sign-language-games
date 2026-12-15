@@ -151,3 +151,19 @@ version changes, security and secrets, and final review.
 - Still seen: generated choices sometimes overlap in meaning (two drink
   orders). The validator only checks that intent labels differ, not that
   their meanings differ.
+
+## Gameplay session (Dec 15)
+
+Gameplay and UX work on its own branch. Claude wrote the specs and checks, and
+Fireworks wrote the code.
+
+| Task | Model | Rounds | Result |
+| --- | --- | --- | --- |
+| Sign Quest choices as "Sign A" prompts (handshape picture, "Sign A to…", live "Hold it…" bar, quiet tap fallback) | deepseek-ultrafast | 1 (5.3s) | ✅ verified in the browser with simulated B and with tap |
+
+- **Why:** player feedback. The old A/B/C/D badges on clickable cards looked
+  like a multiple-choice quiz to click, not a sign to make.
+- **The check asserted the design positively:** the image is used, the
+  "Sign {id}" label and the "or tap to choose" link exist, the old badge
+  styles are gone, `choose(id)` appears exactly once (only the fallback
+  link), and there is no `as any`. Fireworks met every point on the first try.
