@@ -97,6 +97,23 @@ if (choice.finish_reason === "length") {
 }
 if (!content) console.error("[fw] WARNING: empty reply content");
 const u = data.usage ?? {};
+// Append a usage record for spend tracking (scripts/spend.ts). Never logs prompts or keys.
+try {
+  const { mkdirSync, appendFileSync } = await import("node:fs");
+  const dir = new URL("../.fw/", import.meta.url).pathname;
+  mkdirSync(dir, { recursive: true });
+  appendFileSync(
+    `${dir}usage.jsonl`,
+    JSON.stringify({
+      at: new Date().toISOString(),
+      model: data.model ?? args.model,
+      in: u.prompt_tokens ?? 0,
+      out: u.completion_tokens ?? 0,
+      secs: +((performance.now() - started) / 1000).toFixed(1),
+      finish: choice.finish_reason ?? null,
+    }) + "\n",
+  );
+} catch {}
 console.error(
   `[fw] model=${data.model ?? args.model} in=${u.prompt_tokens ?? "?"} out=${u.completion_tokens ?? "?"} ${((performance.now() - started) / 1000).toFixed(1)}s`,
 );
