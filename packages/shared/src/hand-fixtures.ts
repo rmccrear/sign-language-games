@@ -211,6 +211,48 @@ const POSES: Record<FixturePose, PoseSpec> = {
     },
     thumb: [-20, -8, -4],
   },
+  /** T: four fingers curled into a fist (~95deg per joint); thumb tucked
+   *  BETWEEN the index and middle fingers, kept mostly vertical so its tip
+   *  pokes up between their PIPs (close to the index PIP) instead of lying
+   *  across the fingers. */
+  T: {
+    fingers: {
+      index: { base: -4, flex: [95, 95, 95] },
+      middle: { base: 0, flex: [95, 95, 95] },
+      ring: { base: 5, flex: [95, 95, 95] },
+      pinky: { base: 12, flex: [95, 95, 95] },
+    },
+    thumb: [5, 45, -25],
+    thumbZ: [-0.15, -0.15, -0.15],
+  },
+  /** S: the canonical ASL fist; four fingers fully curled (same angles as
+   *  the fist pose) with the thumb wrapped ACROSS THE FRONT of the curled
+   *  index and middle fingers — its tip ends near the middle PIP, in front
+   *  of them (negative z). */
+  S: {
+    fingers: {
+      index: { base: -4, flex: [95, 95, 95] },
+      middle: { base: 0, flex: [95, 95, 95] },
+      ring: { base: 5, flex: [95, 95, 95] },
+      pinky: { base: 12, flex: [95, 95, 95] },
+    },
+    thumb: [0, 45, 25],
+    thumbZ: [-0.2, -0.2, -0.2],
+  },
+  /** E: fingers bent tightly at the middle and end joints with the MCP only
+   *  partly bent, so the fingertips curl down to rest on the thumb (not
+   *  tucked as deeply into the palm as A/S); thumb folded flat across the
+   *  palm LOW, under the fingertips, with its tip near the ring MCP. */
+  E: {
+    fingers: {
+      index: { base: -4, flex: [40, 110, 70] },
+      middle: { base: 0, flex: [40, 110, 70] },
+      ring: { base: 5, flex: [40, 110, 70] },
+      pinky: { base: 12, flex: [40, 110, 70] },
+    },
+    thumb: [10, 35, 30],
+    thumbZ: [-0.05, -0.05, -0.05],
+  },
   /** open: all fingers straight and spread; thumb spread out to the side. */
   open: {
     fingers: {

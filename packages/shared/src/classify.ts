@@ -55,6 +55,28 @@ const ANGLE_PARALLEL_WIDTH = 8;
 const ANGLE_PERP_CENTER = 62;
 const ANGLE_PERP_WIDTH = 8;
 
+// Fist family (A, S, T, E): all four fingers curled, separated only by where
+// the thumb tip and the fingertips sit.
+//  A: thumb beside the index finger (clearly negative acrossMargin).
+//  S: thumb wrapped across the FRONT of the fingers (thumb tip near the
+//     middle PIP, acrossMargin positive).
+//  T: thumb tip tucked between index and middle (very close to the index PIP).
+//  E: fingertips resting on the thumb (small average fingertip->thumb gap).
+const A_BESIDE_CENTER = -0.15;
+const A_BESIDE_WIDTH = 0.06;
+const S_ACROSS_CENTER = 0;
+const S_ACROSS_WIDTH = 0.08;
+const S_MIDDLE_PIP_CENTER = 0.25;
+const S_MIDDLE_PIP_WIDTH = 0.08;
+const S_INDEX_PIP_FAR_CENTER = 0.24;
+const S_INDEX_PIP_FAR_WIDTH = 0.06;
+const T_INDEX_PIP_CENTER = 0.32;
+const T_INDEX_PIP_WIDTH = 0.06;
+const T_FINGERTIPS_CENTER = 0.45;
+const T_FINGERTIPS_WIDTH = 0.08;
+const E_FINGERTIPS_CENTER = 0.35;
+const E_FINGERTIPS_WIDTH = 0.06;
+
 function dist(a: Landmark, b: Landmark): number {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 }
@@ -94,6 +116,12 @@ type Analysis = {
   thumbAway: number;
   /** Angle between thumb (MCP->TIP) and index (MCP->TIP) directions, degrees. */
   thumbIndexAngle: number;
+  /** Thumb tip to index PIP, in palm sizes (small for T). */
+  thumbToIndexPip: number;
+  /** Thumb tip to middle PIP, in palm sizes (small for S). */
+  thumbToMiddlePip: number;
+  /** Average index/middle/ring tip to thumb tip, in palm sizes (small for E). */
+  fingertipsToThumb: number;
 };
 
 function analyze(hand: HandLandmarks): Analysis {
@@ -152,6 +180,15 @@ function analyze(hand: HandLandmarks): Analysis {
   const thumbToMiddleTip = dist(thumbTip, point(LM.MIDDLE_TIP)) / palmSize;
   const thumbToIndexTip = dist(thumbTip, point(LM.INDEX_TIP)) / palmSize;
 
+  const thumbToIndexPip = dist(thumbTip, point(LM.INDEX_PIP)) / palmSize;
+  const thumbToMiddlePip = dist(thumbTip, point(LM.MIDDLE_PIP)) / palmSize;
+  const fingertipsToThumb =
+    (dist(thumbTip, point(LM.INDEX_TIP)) +
+      dist(thumbTip, point(LM.MIDDLE_TIP)) +
+      dist(thumbTip, point(LM.RING_TIP))) /
+    3 /
+    palmSize;
+
   const togetherGap =
     (dist(point(LM.INDEX_TIP), point(LM.MIDDLE_TIP)) +
       dist(point(LM.MIDDLE_TIP), point(LM.RING_TIP)) +
@@ -174,6 +211,9 @@ function analyze(hand: HandLandmarks): Analysis {
     thumbOut,
     thumbAway,
     thumbIndexAngle,
+    thumbToIndexPip,
+    thumbToMiddlePip,
+    fingertipsToThumb,
   };
 }
 
@@ -235,6 +275,41 @@ function anglePerpPartial(angle: number): number {
   return sigmoid((angle - ANGLE_PERP_CENTER) / ANGLE_PERP_WIDTH);
 }
 
+/** A: thumb clearly on the index side (negative acrossMargin). */
+function thumbBesidePartial(acrossMargin: number): number {
+  return sigmoid((A_BESIDE_CENTER - acrossMargin) / A_BESIDE_WIDTH);
+}
+
+/** S: thumb wrapped across the front, towards the pinky side. */
+function thumbAcrossFrontPartial(acrossMargin: number): number {
+  return sigmoid((acrossMargin - S_ACROSS_CENTER) / S_ACROSS_WIDTH);
+}
+
+/** S: thumb tip lies near the middle PIP. */
+function middlePipClosePartial(thumbToMiddlePip: number): number {
+  return sigmoid((S_MIDDLE_PIP_CENTER - thumbToMiddlePip) / S_MIDDLE_PIP_WIDTH);
+}
+
+/** S: thumb tip is not tucked in at the index PIP (that would be T). */
+function indexPipFarPartial(thumbToIndexPip: number): number {
+  return sigmoid((thumbToIndexPip - S_INDEX_PIP_FAR_CENTER) / S_INDEX_PIP_FAR_WIDTH);
+}
+
+/** T: thumb tip tucked right next to the index PIP. */
+function indexPipClosePartial(thumbToIndexPip: number): number {
+  return sigmoid((T_INDEX_PIP_CENTER - thumbToIndexPip) / T_INDEX_PIP_WIDTH);
+}
+
+/** T: fingertips are tucked into the palm, not resting out on the thumb. */
+function fingertipsTuckedPartial(fingertipsToThumb: number): number {
+  return sigmoid((T_FINGERTIPS_CENTER - fingertipsToThumb) / T_FINGERTIPS_WIDTH);
+}
+
+/** E: fingertips rest down on the thumb. */
+function fingertipsOnThumbPartial(fingertipsToThumb: number): number {
+  return sigmoid((E_FINGERTIPS_CENTER - fingertipsToThumb) / E_FINGERTIPS_WIDTH);
+}
+
 type Partial = { score: number; hint: string };
 
 function makeScore(letter: SignLetter, partials: Partial[]): LetterScore {
@@ -259,8 +334,18 @@ function makeScore(letter: SignLetter, partials: Partial[]): LetterScore {
 }
 
 export const scoreLetter: ScoreLetter = (hand, letter) => {
-  const { features, ratios, togetherGap, acrossMargin, thumbOut, thumbAway, thumbIndexAngle } =
-    analyze(hand);
+  const {
+    features,
+    ratios,
+    togetherGap,
+    acrossMargin,
+    thumbOut,
+    thumbAway,
+    thumbIndexAngle,
+    thumbToIndexPip,
+    thumbToMiddlePip,
+    fingertipsToThumb,
+  } = analyze(hand);
 
   switch (letter) {
     case 'A':
@@ -270,7 +355,7 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
         { score: curledPartial(ratios.ring), hint: 'Curl your ring finger' },
         { score: curledPartial(ratios.pinky), hint: 'Curl your pinky finger' },
         {
-          score: 1 - acrossPartial(acrossMargin),
+          score: thumbBesidePartial(acrossMargin),
           hint: 'Keep your thumb beside your index finger',
         },
         {
@@ -384,6 +469,54 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
         {
           score: angleParallelPartial(thumbIndexAngle),
           hint: 'Point your thumb alongside your index finger',
+        },
+      ]);
+
+    case 'S':
+      return makeScore('S', [
+        { score: curledPartial(ratios.index), hint: 'Curl your index finger' },
+        { score: curledPartial(ratios.middle), hint: 'Curl your middle finger' },
+        { score: curledPartial(ratios.ring), hint: 'Curl your ring finger' },
+        { score: curledPartial(ratios.pinky), hint: 'Curl your pinky finger' },
+        {
+          score: thumbAcrossFrontPartial(acrossMargin),
+          hint: 'Wrap your thumb across the front of your fingers',
+        },
+        {
+          score: middlePipClosePartial(thumbToMiddlePip),
+          hint: 'Wrap your thumb across the front of your fingers',
+        },
+        {
+          score: indexPipFarPartial(thumbToIndexPip),
+          hint: 'Lay your thumb across your fingers, not between them',
+        },
+      ]);
+
+    case 'T':
+      return makeScore('T', [
+        { score: curledPartial(ratios.index), hint: 'Curl your index finger' },
+        { score: curledPartial(ratios.middle), hint: 'Curl your middle finger' },
+        { score: curledPartial(ratios.ring), hint: 'Curl your ring finger' },
+        { score: curledPartial(ratios.pinky), hint: 'Curl your pinky finger' },
+        {
+          score: indexPipClosePartial(thumbToIndexPip),
+          hint: 'Tuck your thumb between your index and middle fingers',
+        },
+        {
+          score: fingertipsTuckedPartial(fingertipsToThumb),
+          hint: 'Tuck your thumb between your index and middle fingers',
+        },
+      ]);
+
+    case 'E':
+      return makeScore('E', [
+        { score: curledPartial(ratios.index), hint: 'Curl your index finger' },
+        { score: curledPartial(ratios.middle), hint: 'Curl your middle finger' },
+        { score: curledPartial(ratios.ring), hint: 'Curl your ring finger' },
+        { score: curledPartial(ratios.pinky), hint: 'Curl your pinky finger' },
+        {
+          score: fingertipsOnThumbPartial(fingertipsToThumb),
+          hint: 'Curl your fingertips down onto your thumb',
         },
       ]);
 

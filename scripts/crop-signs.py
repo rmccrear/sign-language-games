@@ -9,6 +9,7 @@ pixels (e.g. a label that falls inside the hand box). Expects 8-bit gray+alpha.
 Pack 2 (O L I Y F G) was cut with:
   O:565:525:690:695 L:45:505:215:705:160:640:215:705 I:450:295:568:460
   Y:548:930:730:1100 F:770:60:885:255 G:35:335:225:425
+Pack 3 (T S E): S:385:735:505:890 T:578:735:695:885 E:640:90:750:250
 """
 import struct, zlib, sys
 from collections import deque

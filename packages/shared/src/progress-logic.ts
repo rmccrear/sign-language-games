@@ -173,11 +173,26 @@ export const applyProgressEvent: ApplyProgressEvent = (p, e, today) => {
     }
     case 'sign-confirmed': {
       const prev = deck[e.letter];
+      if (e.exact === false) {
+        // A "close" sign: look-alike family, details unclear. It earns only
+        // XP.closeSign (never a fast bonus), does not count toward hits,
+        // bestMs or mastery, but a 'new' letter still becomes 'seen'.
+        xp += XP.closeSign;
+        prev.mastery = prev.mastery === 'new' ? 'seen' : prev.mastery;
+        break;
+      }
       const hits = prev.hits + 1;
       xp += XP.signConfirmed + (e.ms < 1500 ? XP.fastSignBonus : 0);
       prev.hits = hits;
       prev.mastery = masteryFromHits(hits);
       prev.bestMs = prev.bestMs === null ? e.ms : Math.min(prev.bestMs, e.ms);
+      break;
+    }
+    case 'word-spelled': {
+      xp += Math.max(
+        XP.wordSpelledMin,
+        XP.wordSpelled - XP.wordCloseLetterPenalty * e.closeCount,
+      );
       break;
     }
     case 'story-choice': {
@@ -190,6 +205,12 @@ export const applyProgressEvent: ApplyProgressEvent = (p, e, today) => {
         endings.push(e.sceneId);
       }
       break;
+    }
+    default: {
+      // Exhaustiveness guard: adding a ProgressEvent variant without handling
+      // it here is a compile error.
+      const _exhaustive: never = e;
+      void _exhaustive;
     }
   }
 

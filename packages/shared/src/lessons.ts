@@ -84,6 +84,27 @@ export const LESSONS: readonly Lesson[] = [
     mistake: 'Pointing the index finger up (that is D or L).',
     emoji: '👉',
   },
+  {
+    letter: 'T',
+    description: 'A fist with the thumb tucked between the index and middle fingers, thumb tip peeking out.',
+    tip: 'Close your hand into a fist and slide the thumb between the index and middle fingers so just the tip shows.',
+    mistake: 'Leaving the thumb beside the fist (that is A) or laying it across the front (that is S).',
+    emoji: '🤜',
+  },
+  {
+    letter: 'S',
+    description: 'A fist with the thumb wrapped across the front of the fingers.',
+    tip: 'Curl your fingers into a fist and wrap the thumb across the front, over the knuckles of the fingers.',
+    mistake: 'Leaving the thumb resting beside the fist (that is A).',
+    emoji: '👊',
+  },
+  {
+    letter: 'E',
+    description: 'Fingertips curled down to rest on the thumb, which is folded across the palm under them.',
+    tip: 'Fold the thumb across the palm and curl the fingertips down until they rest on it.',
+    mistake: 'Squeezing everything into a tight fist (that is S).',
+    emoji: '🫳',
+  },
 ];
 
 export function getLesson(letter: string): Lesson | undefined {

@@ -155,3 +155,59 @@ describe('story', () => {
     expect(getScene('does-not-exist')).toBeUndefined();
   });
 });
+
+describe('spelling words', () => {
+  test('every bundled scene has four words with distinct first letters', () => {
+    expect(scenes.length).toBeGreaterThan(0);
+    for (const scene of scenes) {
+      const words = scene.choices.map((choice) => choice.word);
+      expect(words).toHaveLength(4);
+      for (const word of words) {
+        expect(typeof word).toBe('string');
+        expect((word ?? '').length).toBeGreaterThanOrEqual(2);
+      }
+      const firstLetters = words.map((word) => (word ?? '').charAt(0));
+      expect(new Set(firstLetters).size).toBe(4);
+    }
+  });
+
+  test('rejects a scene where only some choices have a word', () => {
+    const choices = [
+      makeChoice('A', { intent: 'express a need', word: 'FOOD' }),
+      makeChoice('B', { intent: 'ask direction' }),
+      makeChoice('C', { intent: 'transport' }),
+      makeChoice('D', { intent: 'exit politely' }),
+    ];
+    const result = validateScene(makeScene(choices));
+    expect(result.ok).toBe(false);
+    expect(errorsOf(result).join(' ')).toContain('missing a word');
+  });
+
+  test('rejects a word containing a letter the game cannot recognize', () => {
+    const choices = [
+      makeChoice('A', { intent: 'express a need', word: 'FOOD' }),
+      makeChoice('B', { intent: 'ask direction', word: 'LOST' }),
+      makeChoice('C', { intent: 'transport', word: 'CAB' }),
+      makeChoice('D', { intent: 'exit politely', word: 'BUZZ' }),
+    ];
+    const result = validateScene(makeScene(choices));
+    expect(result.ok).toBe(false);
+    expect(errorsOf(result).join(' ')).toContain('uses letters the game cannot recognize yet');
+  });
+
+  test('rejects words that start with the same letter', () => {
+    const choices = [
+      makeChoice('A', { intent: 'express a need', word: 'FOOD' }),
+      makeChoice('B', { intent: 'ask direction', word: 'FOLD' }),
+      makeChoice('C', { intent: 'transport', word: 'CAB' }),
+      makeChoice('D', { intent: 'exit politely', word: 'BYE' }),
+    ];
+    const result = validateScene(makeScene(choices));
+    expect(result.ok).toBe(false);
+    expect(errorsOf(result).join(' ')).toContain('words must start with different letters');
+  });
+
+  test('accepts a scene with no words at all', () => {
+    expect(validateScene(makeScene(validChoices()))).toEqual({ ok: true });
+  });
+});

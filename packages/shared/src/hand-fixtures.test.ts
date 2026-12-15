@@ -3,7 +3,7 @@ import { makeHand, type FixturePose } from './hand-fixtures';
 import { LM, type Landmark } from './hand';
 
 const ALL_POSES: FixturePose[] = [
-  'A', 'B', 'C', 'D', 'O', 'L', 'I', 'Y', 'F', 'G', 'open', 'fist',
+  'A', 'B', 'C', 'D', 'O', 'L', 'I', 'Y', 'F', 'G', 'T', 'S', 'E', 'open', 'fist',
 ];
 
 type Pt = { x: number; y: number };
@@ -243,6 +243,40 @@ describe('makeHand: pack 2 poses', () => {
       expect(Number.isFinite(p.x)).toBe(true);
       expect(Number.isFinite(p.y)).toBe(true);
       expect(Number.isFinite(p.z)).toBe(true);
+    }
+  });
+});
+
+describe('makeHand: pack 3 poses', () => {
+  test('T: thumb tip pokes up between the fingers, near the index PIP', () => {
+    const hand = makeHand('T');
+    expect(gap3(hand, LM.THUMB_TIP, LM.INDEX_PIP)).toBeLessThan(0.3);
+  });
+
+  test('S: thumb tip wraps across the front to the middle PIP', () => {
+    const hand = makeHand('S');
+    expect(gap3(hand, LM.THUMB_TIP, LM.MIDDLE_PIP)).toBeLessThan(0.45);
+    // the thumb lies across the front: its tip x is between the index and
+    // ring MCPs, not out on the thumb side or past the pinky side.
+    const x = at(hand, LM.THUMB_TIP).x;
+    expect(x).toBeGreaterThan(at(hand, LM.INDEX_MCP).x);
+    expect(x).toBeLessThan(at(hand, LM.RING_MCP).x);
+  });
+
+  test('E: index and middle fingertips rest on the folded thumb', () => {
+    const hand = makeHand('E');
+    expect(gap3(hand, LM.THUMB_TIP, LM.INDEX_TIP)).toBeLessThan(0.45);
+    expect(gap3(hand, LM.THUMB_TIP, LM.MIDDLE_TIP)).toBeLessThan(0.45);
+    // the index is bent down onto the thumb: its tip is below its PIP
+    expect(at(hand, LM.INDEX_TIP).y).toBeGreaterThan(at(hand, LM.INDEX_PIP).y);
+  });
+
+  test('A, S, T, E: all four fingertips are below their PIP joints', () => {
+    for (const pose of ['A', 'S', 'T', 'E'] as FixturePose[]) {
+      const hand = makeHand(pose);
+      for (const [tip, pip] of CURL_PAIRS) {
+        expect(at(hand, tip).y).toBeGreaterThan(at(hand, pip).y);
+      }
     }
   });
 });

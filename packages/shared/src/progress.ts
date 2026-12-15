@@ -24,7 +24,21 @@ export type Progress = {
 
 export type ProgressEvent =
   | { type: 'lesson-viewed'; letter: SignLetter }
-  | { type: 'sign-confirmed'; letter: SignLetter; ms: number; source: 'practice' | 'story' }
+  /**
+   * `exact` (default true): the handshape matched the letter itself. false =
+   * a "close" sign (right look-alike family, details unclear; see context.ts):
+   * it earns XP.closeSign only and does not count toward mastery hits/bestMs,
+   * though a 'new' letter still becomes 'seen'.
+   */
+  | {
+      type: 'sign-confirmed';
+      letter: SignLetter;
+      ms: number;
+      source: 'practice' | 'story' | 'spell';
+      exact?: boolean;
+    }
+  /** A whole word fingerspelled in Sign Quest. `closeCount` letters were only close. */
+  | { type: 'word-spelled'; word: string; closeCount: number }
   | { type: 'story-choice'; sceneId: string; letter: SignLetter }
   | { type: 'ending-reached'; sceneId: string };
 
@@ -34,6 +48,11 @@ export const XP = {
   fastSignBonus: 5, // confirmed in < 1500ms
   storyChoice: 15,
   newEnding: 50,
+  closeSign: 5,
+  /** Word spelled with every letter exact; minus wordCloseLetterPenalty per close letter, never below wordSpelledMin. */
+  wordSpelled: 30,
+  wordCloseLetterPenalty: 5,
+  wordSpelledMin: 10,
 } as const;
 
 /** Hits needed to reach each mastery level (from 'seen'). */

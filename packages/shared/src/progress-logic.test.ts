@@ -142,6 +142,88 @@ describe('sign-confirmed', () => {
   });
 });
 
+describe('sign-confirmed close (exact: false)', () => {
+  test('awards XP.closeSign and leaves hits, mastery and bestMs alone', () => {
+    const base = initialProgress();
+    const record: SignRecord = { mastery: 'practiced', hits: 5, bestMs: 1600 };
+    const p: Progress = { ...base, deck: { ...base.deck, T: record } };
+    const out = applyProgressEvent(
+      p,
+      { type: 'sign-confirmed', letter: 'T', ms: 800, source: 'practice', exact: false },
+      TODAY,
+    );
+    expect(out.xp).toBe(p.xp + XP.closeSign);
+    expect(out.deck.T).toEqual(record);
+  });
+
+  test('no fast bonus even under 1500ms', () => {
+    const out = applyProgressEvent(
+      initialProgress(),
+      { type: 'sign-confirmed', letter: 'S', ms: 700, source: 'spell', exact: false },
+      TODAY,
+    );
+    expect(out.xp).toBe(XP.closeSign);
+  });
+
+  test("close sign on a 'new' letter makes it 'seen'", () => {
+    const out = applyProgressEvent(
+      initialProgress(),
+      { type: 'sign-confirmed', letter: 'E', ms: 2000, source: 'practice', exact: false },
+      TODAY,
+    );
+    expect(out.deck.E.mastery).toBe('seen');
+    expect(out.deck.E.hits).toBe(0);
+    expect(out.deck.E.bestMs).toBeNull();
+  });
+
+  test('exact: true behaves exactly like the old exact confirmation', () => {
+    const out = applyProgressEvent(
+      initialProgress(),
+      { type: 'sign-confirmed', letter: 'A', ms: 1200, source: 'practice', exact: true },
+      TODAY,
+    );
+    expect(out.xp).toBe(XP.signConfirmed + XP.fastSignBonus);
+    expect(out.deck.A.hits).toBe(1);
+    expect(out.deck.A.bestMs).toBe(1200);
+    expect(out.deck.A.mastery).toBe('seen');
+  });
+});
+
+describe('word-spelled', () => {
+  test('every letter exact (closeCount 0) earns the full wordSpelled xp', () => {
+    const out = applyProgressEvent(
+      initialProgress(),
+      { type: 'word-spelled', word: 'CAT', closeCount: 0 },
+      TODAY,
+    );
+    expect(out.xp).toBe(XP.wordSpelled);
+  });
+
+  test('two close letters deduct the per-letter penalty', () => {
+    const out = applyProgressEvent(
+      initialProgress(),
+      { type: 'word-spelled', word: 'DOG', closeCount: 2 },
+      TODAY,
+    );
+    expect(out.xp).toBe(XP.wordSpelled - 2 * XP.wordCloseLetterPenalty);
+  });
+
+  test('nine close letters floor the award at wordSpelledMin', () => {
+    const out = applyProgressEvent(
+      initialProgress(),
+      { type: 'word-spelled', word: 'GOLDFISH', closeCount: 9 },
+      TODAY,
+    );
+    expect(out.xp).toBe(XP.wordSpelledMin);
+  });
+
+  test('deck is unchanged by a word-spelled event', () => {
+    const p = initialProgress();
+    const out = applyProgressEvent(p, { type: 'word-spelled', word: 'CAT', closeCount: 1 }, TODAY);
+    expect(out.deck).toEqual(p.deck);
+  });
+});
+
 describe('story-choice', () => {
   test('awards xp', () => {
     const out = applyProgressEvent(initialProgress(), { type: 'story-choice', sceneId: 's1', letter: 'A' }, TODAY);
@@ -348,6 +430,10 @@ describe('lessonsInPack', () => {
 
   test('pack 1 letters are O L I Y F G', () => {
     expect(lessonsInPack(1).map((l) => l.letter)).toEqual(['O', 'L', 'I', 'Y', 'F', 'G']);
+  });
+
+  test('pack 2 letters are T S E', () => {
+    expect(lessonsInPack(2).map((l) => l.letter)).toEqual(['T', 'S', 'E']);
   });
 
   test('unknown pack is empty', () => {
