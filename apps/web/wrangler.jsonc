@@ -1,0 +1,11 @@
+{
+  // Static web build served by Cloudflare Workers static assets
+  // (Cloudflare Pages is now part of Workers).
+  "name": "sign-language-games-web",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Expo Router handles routes like /practice/A client-side
+    "not_found_handling": "single-page-application"
+  }
+}
