@@ -3,11 +3,12 @@ import { Platform } from 'react-native';
 import {
   MATCH_THRESHOLD,
   createScoreSmoother,
+  gradeInContext,
   holdStep,
   initialHold,
   makeHand,
-  rankLetters,
-  scoreLetter,
+  rankInContext,
+  type ContextGrade,
   type HandLandmarks,
   type HoldState,
   type LetterScore,
@@ -25,11 +26,25 @@ export type UseSignInputOptions = {
   /** Default true. Disables input handling and keyboard simulation. */
   enabled?: boolean;
   /**
+   * Spelling double letters: while the SAME confirmed letter keeps being held,
+   * fire onConfirm again for it after every repeatHoldMs of continued holding.
+   * Off when undefined.
+   */
+  repeatHoldMs?: number;
+  /**
    * Fired once per confirmed letter.
    * @param holdMs how long the letter was held before confirming.
    * @param totalMs time since the attempt started (optional for callers).
+   * @param grade context grade of the confirmed letter on the confirming frame
+   *   (a 'miss' tier is reported as 'close' because smoothing can confirm on a
+   *   frame whose raw grade dropped).
    */
-  onConfirm?: (letter: SignLetter, holdMs: number, totalMs?: number) => void;
+  onConfirm?: (
+    letter: SignLetter,
+    holdMs: number,
+    totalMs?: number,
+    grade?: ContextGrade,
+  ) => void;
 };
 
 /**
@@ -58,6 +73,8 @@ export type UseSignInputResult = {
   /** Pass to <HandCamera onHand={...} />. */
   onHand: (hand: HandLandmarks | null, handedness?: 'Left' | 'Right' | null) => void;
   current: UseSignInputCurrent;
+  /** Context grade for the current top smoothed letter, if any. */
+  currentGrade: ContextGrade | null;
   /** Smoothed per-letter scores, best first. */
   scores: LetterScore[];
   hold: HoldState;
@@ -81,10 +98,22 @@ const SIM_KEYS: Record<string, SignLetter> = {
   y: 'Y',
   f: 'F',
   g: 'G',
+  t: 'T',
+  s: 'S',
+  e: 'E',
 };
 
+/** Latest grade for `letter` among `grades`, or null when absent. */
+function findGrade(
+  letter: SignLetter | null,
+  grades: readonly ContextGrade[],
+): ContextGrade | null {
+  if (letter === null) return null;
+  return grades.find((g) => g.letter === letter) ?? null;
+}
+
 export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
-  const { candidates, mode, target, enabled, onConfirm } = opts;
+  const { candidates, mode, target, enabled, repeatHoldMs, onConfirm } = opts;
 
   // --- latest-callback / latest-options refs (kept stable for consumers) ---
   const onConfirmRef = useRef(onConfirm);
@@ -102,10 +131,17 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
   const enabledRef = useRef(enabled !== false);
   enabledRef.current = enabled !== false;
 
+  const repeatHoldMsRef = useRef<number | undefined>(repeatHoldMs);
+  repeatHoldMsRef.current = repeatHoldMs;
+
   // --- machine state (refs are the source of truth, state mirrors render) ---
   const holdRef = useRef<HoldState>(initialHold());
   const lastConfirmedRef = useRef<SignLetter | null>(null);
+  /** Timestamp of the last onConfirm for the currently held letter. */
+  const lastFireAtRef = useRef<number | null>(null);
   const attemptStartRef = useRef<number | null>(null);
+  /** Context grades for the most recent frame ([] when there is no hand). */
+  const lastGradesRef = useRef<ContextGrade[]>([]);
 
   // --- release gate state (used after reset({ requireRelease: true })) -----
   const waitingRef = useRef(false);
@@ -127,6 +163,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
 
   const [hold, setHold] = useState<HoldState>(holdRef.current);
   const [current, setCurrent] = useState<UseSignInputCurrent>(EMPTY_CURRENT);
+  const [currentGrade, setCurrentGrade] = useState<ContextGrade | null>(null);
   const [scores, setScores] = useState<LetterScore[]>([]);
   const [simulated, setSimulated] = useState<SignLetter | null>(null);
   const [waitingForRelease, setWaitingForRelease] = useState(false);
@@ -169,16 +206,28 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
       const smoother = smootherRef.current;
       if (smoother === null) return;
 
-      // Raw per-frame scores (null hand -> smoother decays instead).
+      // Raw per-frame scores (null hand -> smoother decays instead). Scores come
+      // from context grading so look-alike letters are graded against what the
+      // game expects.
       let raw: LetterScore[] | null = null;
+      let grades: ContextGrade[] = [];
       if (hand) {
         if (modeRef.current === 'choose') {
-          raw = rankLetters(hand, candidatesRef.current);
+          const gs = rankInContext(hand, candidatesRef.current);
+          grades = gs;
+          raw = gs.map((g) => ({ letter: g.letter, score: g.score, hints: g.hints }));
         } else {
           const t = targetRef.current;
-          raw = t ? [scoreLetter(hand, t)] : [];
+          if (t) {
+            const g = gradeInContext(hand, t);
+            grades = [g];
+            raw = [{ letter: t, score: g.score, hints: g.hints }];
+          } else {
+            raw = [];
+          }
         }
       }
+      lastGradesRef.current = grades;
 
       const smoothed = smoother.update(raw, now);
       setScores(smoothed);
@@ -226,6 +275,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
             setHold(holdRef.current);
           }
           setCurrent({ letter: matchedLetter, score: topScore, hints: topHints });
+          setCurrentGrade(findGrade(topLetter, grades));
           return;
         }
 
@@ -237,6 +287,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
         releaseStartRef.current = null;
         holdRef.current = initialHold();
         lastConfirmedRef.current = null;
+        lastFireAtRef.current = null;
         attemptStartRef.current = null;
       }
 
@@ -259,6 +310,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
         score: topScore,
         hints: topHints,
       });
+      setCurrentGrade(findGrade(topLetter, grades));
 
       if (next.confirmed !== null) {
         // Fire exactly once on the rising edge of a confirmed letter that
@@ -269,15 +321,44 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
           const start = attemptStartRef.current;
           const totalMs = start !== null ? now - start : 0;
           const holdMs = next.since !== null ? now - next.since : 0;
-          onConfirmRef.current?.(next.confirmed, holdMs, totalMs);
+          const latestGrade = findGrade(next.confirmed, grades);
+          // Smoothing can confirm on a frame whose raw grade dropped to 'miss';
+          // report that as 'close' so the caller never shows a miss on confirm.
+          const confirmGrade: ContextGrade | undefined =
+            latestGrade === null
+              ? undefined
+              : latestGrade.tier === 'miss'
+                ? { ...latestGrade, tier: 'close' }
+                : latestGrade;
+          onConfirmRef.current?.(next.confirmed, holdMs, totalMs, confirmGrade);
           lastConfirmedRef.current = next.confirmed;
+          lastFireAtRef.current = now;
           // A new attempt begins on the next non-null hand frame.
           attemptStartRef.current = null;
+        } else if (
+          // Same hold continuing: repeat-confirm the letter (spelling double
+          // letters) once every repeatHoldMs of continued holding.
+          next.confirmed === lastConfirmedRef.current &&
+          repeatHoldMsRef.current !== undefined &&
+          lastFireAtRef.current !== null &&
+          now - lastFireAtRef.current >= repeatHoldMsRef.current
+        ) {
+          const holdMs = now - lastFireAtRef.current;
+          const latestGrade = findGrade(next.confirmed, grades);
+          const confirmGrade: ContextGrade | undefined =
+            latestGrade === null
+              ? undefined
+              : latestGrade.tier === 'miss'
+                ? { ...latestGrade, tier: 'close' }
+                : latestGrade;
+          onConfirmRef.current?.(next.confirmed, holdMs, undefined, confirmGrade);
+          lastFireAtRef.current = now;
         }
       } else {
         // hold.confirmed went back to null: a new letter (even the same one)
         // may be confirmed again.
         lastConfirmedRef.current = null;
+        lastFireAtRef.current = null;
       }
     },
     [armReleaseTimer, clearReleaseTimer],
@@ -290,9 +371,11 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
       clearReleaseTimer();
       holdRef.current = initialHold();
       lastConfirmedRef.current = null;
+      lastFireAtRef.current = null;
       attemptStartRef.current = null;
       releasedAccumRef.current = 0;
       releaseStartRef.current = null;
+      lastGradesRef.current = [];
 
       smootherRef.current?.reset();
       setScores([]);
@@ -307,6 +390,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
 
       setHold(holdRef.current);
       setCurrent(EMPTY_CURRENT);
+      setCurrentGrade(null);
     },
     [armReleaseTimer, clearReleaseTimer],
   );
@@ -322,6 +406,21 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
 
     let interval: ReturnType<typeof setInterval> | null = null;
     let frame = 0;
+    // Null-frame replay after key up, so the hold machine sees the hand gone
+    // for long enough to reset — just like a real camera keeps sending frames.
+    let nullInterval: ReturnType<typeof setInterval> | null = null;
+    let nullTimeout: ReturnType<typeof setTimeout> | null = null;
+
+    const stopNullFrames = () => {
+      if (nullInterval !== null) {
+        clearInterval(nullInterval);
+        nullInterval = null;
+      }
+      if (nullTimeout !== null) {
+        clearTimeout(nullTimeout);
+        nullTimeout = null;
+      }
+    };
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return;
@@ -329,6 +428,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
       if (!letter) return;
       if (simulatedRef.current !== null) return; // a key is already held
 
+      stopNullFrames();
       simulatedRef.current = letter;
       setSimulated(letter);
       frame = 0;
@@ -350,6 +450,12 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
         interval = null;
       }
       onHandRef.current(null, null);
+      // Keep sending null frames for 600 ms (camera parity) so the hold
+      // machine's grace period elapses and it resets.
+      nullInterval = setInterval(() => {
+        onHandRef.current(null, null);
+      }, 33);
+      nullTimeout = setTimeout(stopNullFrames, 600);
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -359,11 +465,21 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       if (interval !== null) clearInterval(interval);
+      stopNullFrames();
       simulatedRef.current = null;
     };
   }, [enabled]);
 
-  return { onHand, current, scores, hold, simulated, waitingForRelease, reset };
+  return {
+    onHand,
+    current,
+    currentGrade,
+    scores,
+    hold,
+    simulated,
+    waitingForRelease,
+    reset,
+  };
 }
 
 export default useSignInput;

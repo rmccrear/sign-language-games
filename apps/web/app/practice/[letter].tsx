@@ -13,6 +13,7 @@ import {
   getLesson,
   LESSONS,
   unlockedLetters,
+  type ContextGrade,
   type SignLetter,
 } from '@sign-language-games/shared';
 import { DebugOverlay } from '../../src/hand/DebugOverlay';
@@ -38,24 +39,32 @@ export default function HoldItPractice() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [lastHoldMs, setLastHoldMs] = useState(0);
   const [lastTotalMs, setLastTotalMs] = useState(0);
+  const [lastExact, setLastExact] = useState(true);
+  const [lastLookalike, setLastLookalike] = useState<SignLetter | null>(null);
+  const [lastHint, setLastHint] = useState<string | null>(null);
   const [streak, setStreak] = useState(0);
   const [bestTotalMs, setBestTotalMs] = useState<number | null>(null);
 
   const handleConfirm = useCallback(
-    (confirmed: SignLetter, holdMs: number, totalMs?: number) => {
+    (confirmed: SignLetter, holdMs: number, totalMs?: number, grade?: ContextGrade) => {
       const total = totalMs ?? holdMs;
+      const exact = grade?.tier !== 'close';
       const { xpGained } = dispatch({
         type: 'sign-confirmed',
         letter: confirmed,
         ms: total,
         source: 'practice',
+        exact,
       });
       setXp(xpGained);
       setToastKey((k) => k + 1);
       setLastHoldMs(holdMs);
       setLastTotalMs(total);
+      setLastExact(exact);
+      setLastLookalike(grade?.lookalike ?? null);
+      setLastHint(grade?.hints[1] ?? grade?.hints[0] ?? null);
       setShowSuccess(true);
-      setStreak((s) => s + 1);
+      setStreak((s) => (exact ? s + 1 : s));
       setBestTotalMs((b) => (b === null || total < b ? total : b));
     },
     [dispatch],
@@ -79,6 +88,9 @@ export default function HoldItPractice() {
     setXp(0);
     setLastHoldMs(0);
     setLastTotalMs(0);
+    setLastExact(true);
+    setLastLookalike(null);
+    setLastHint(null);
     if (didInitialResetRef.current) {
       // Auto-continue: the hand that just confirmed may still be held, so wait
       // for it to be dropped before grading the new letter.
@@ -94,6 +106,9 @@ export default function HoldItPractice() {
     setXp(0);
     setLastHoldMs(0);
     setLastTotalMs(0);
+    setLastExact(true);
+    setLastLookalike(null);
+    setLastHint(null);
     // The confirming hand is still up: require a release before retrying.
     resetRef.current({ requireRelease: true });
   }, []);
@@ -118,7 +133,10 @@ export default function HoldItPractice() {
 
   let status = 'Show your hand';
   if (matched || holdProgress > 0) {
-    status = 'Hold it…';
+    status =
+      input.currentGrade?.tier === 'close' && holdProgress > 0
+        ? 'Close… hold it'
+        : 'Hold it…';
   } else if (score > 0) {
     status = hints.length > 0 ? `Almost! ${hints[0]}` : 'Almost!';
   }
@@ -205,6 +223,12 @@ export default function HoldItPractice() {
     </Text>
   );
 
+  const successTitle = lastExact
+    ? `✅ Perfect ${lesson.letter}! held ${(lastHoldMs / 1000).toFixed(1)}s`
+    : lastLookalike !== null && lastLookalike !== lesson.letter
+      ? `👍 Close! That looked like ${lastLookalike}`
+      : '👍 Close!';
+
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -233,8 +257,16 @@ export default function HoldItPractice() {
         <View style={styles.successBackdrop}>
           <View style={[styles.successCard, narrow && styles.successCardNarrow]}>
             <Text style={[styles.successTitle, narrow && styles.successTitleNarrow]}>
-              ✅ Nice {lesson.letter}! held {(lastHoldMs / 1000).toFixed(1)}s
+              {successTitle}
             </Text>
+            {!lastExact && lastHint ? (
+              <Text style={styles.closeHint}>{lastHint}</Text>
+            ) : null}
+            {!lastExact ? (
+              <Text style={styles.closeCaption}>
+                Counts for XP — sign it exactly to level it up.
+              </Text>
+            ) : null}
             <Text style={styles.successTotal}>
               found it in {(lastTotalMs / 1000).toFixed(1)}s
             </Text>
@@ -445,6 +477,18 @@ const styles = StyleSheet.create({
   },
   successTitleNarrow: {
     fontSize: 22,
+  },
+  closeHint: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#FF6B6B',
+    textAlign: 'center',
+  },
+  closeCaption: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#8A7A66',
+    textAlign: 'center',
   },
   successTotal: {
     fontSize: 14,

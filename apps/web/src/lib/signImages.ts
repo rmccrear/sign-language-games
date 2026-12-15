@@ -7,8 +7,11 @@ import type { SignLetter } from '@sign-language-games/shared';
  * (3 runs, unioned) + a pixel pass tightening them to the hand drawing.
  * O L I Y F G were cropped from the same chart with rough boxes + a
  * largest-connected-drawing pixel pass.
+ * T S E (pack 3, the fist-family letters that rely on context grading) were
+ * cropped the same way.
  * Natural sizes (px): A 117x150, B 92x194, C 161x167, D 97x205,
- * O 120x160, L 150x187, I 104x152, Y 172x139, F 99x188, G 176x77.
+ * O 120x160, L 150x187, I 104x152, Y 172x139, F 99x188, G 176x77,
+ * T 92x126, S 102x132, E 93x149.
  */
 export const SIGN_IMAGES: Record<SignLetter, ImageSourcePropType> = {
   A: require('../../assets/signs/A.png'),
@@ -21,6 +24,9 @@ export const SIGN_IMAGES: Record<SignLetter, ImageSourcePropType> = {
   Y: require('../../assets/signs/Y.png'),
   F: require('../../assets/signs/F.png'),
   G: require('../../assets/signs/G.png'),
+  T: require('../../assets/signs/T.png'),
+  S: require('../../assets/signs/S.png'),
+  E: require('../../assets/signs/E.png'),
 };
 
 /** width / height of each image, for sizing without layout jumps. */
@@ -35,6 +41,9 @@ export const SIGN_ASPECT: Record<SignLetter, number> = {
   Y: 172 / 139,
   F: 99 / 188,
   G: 176 / 77,
+  T: 92 / 126,
+  S: 102 / 132,
+  E: 93 / 149,
 };
 
 /**

@@ -217,3 +217,43 @@ Fireworks wrote the code.
   GLM's stray `n`. Types can't see either one. → For screen tasks, checks
   should also grep `'>n +<'`, and every screen change needs a browser look at
   phone width.
+
+### Context grading + Phase 3 spelling + letter pack 3 (T S E)
+
+The user's idea: humans read fingerspelling in context, so grade the
+**expected** letter instead of telling every look-alike apart. Claude wrote
+the contracts (`context.ts`: families, tiers; `spell.ts`: the spelling state
+machine; `StoryChoice.word`; `exact` on progress events). Fireworks
+implemented 11 tasks:
+
+| Task | Model | Rounds | Result |
+| --- | --- | --- | --- |
+| T/S/E fixtures | glm-5p3 | 1 (212s) | ✅ |
+| Spelling state machine + 11 tests | deepseek-ultrafast | 1 (7.5s) | ✅ |
+| Story words (FOOD/LOST/CAB/BYE …) + validation | deepseek-ultrafast | 1 (28s) | ✅ |
+| Close-sign XP, word XP, T/S/E lessons | glm-5p3 | 1 (78s) | ✅ |
+| T/S/E classifier rules | deepseek-ultrafast | 3 | ✅ rounds 1–2 **cut off at 40k tokens** (the geometry pattern, 3rd time) |
+| Context grading + tests | deepseek → **kimi-k3p1-pro-ultrafast** | 2 | ✅ a 3rd model appeared on `auto` and fixed a test-typing error in 10s |
+| `SpellWord` tile component | deepseek-ultrafast | 1 (5.8s) | ✅ |
+| Hook: context grades, `currentGrade`, grade passed to `onConfirm` | deepseek-ultrafast | 1 (13s) | ✅ |
+| Hold It! exact/close feedback | deepseek-ultrafast | 1 (11s) | ✅ |
+| Sign Quest spelling mode | glm-5p3 | 1 (134s) | ⚠️ "passed" with a stray `n` as a fake **JSX attribute** (`<SpellWord n word=…>`), its 4th stray-`n` |
+| Double letters + simulator parity (found in browser QA) | glm-5p3 | 1 (98s) | ✅ |
+
+- **Browser QA found a real design bug that tests couldn't:** FOOD could not
+  be spelled. (1) The keyboard simulator stopped sending frames on key-up,
+  so the hold never reset. (2) With a real camera, signers don't drop the
+  hand between double letters, so O-O never re-triggered. The fix is
+  hold-longer-to-repeat (`repeatHoldMs`) plus a "Double letter — keep
+  holding O" prompt.
+- **Verified in the browser:** an A hand on a T target gives "Close! That
+  looked like A" with a coaching tip and +5 XP; B on T is ignored; T is
+  "Perfect". In Sign Quest, L-O-**A**-T spells LOST (the S tile turns yellow,
+  coached) and moves to the next scene; FOOD works both ways (drop between
+  O's, or hold O longer).
+- **Check-writing trap (mine):** `cmd | grep -q X` under `set -o pipefail`
+  can report failure when X *is* found, because grep exits early and the
+  upstream gets SIGPIPE. My "tsc reported story errors" test was inverted
+  that way, so the stray-`n` type error "passed". → Capture output in a
+  variable (`out=$(tsc); test -z "$out"`), never pipe to `grep -q` when
+  checking for presence.
