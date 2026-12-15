@@ -1,15 +1,18 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { getLesson, LESSONS, type SignLetter } from '@sign-language-games/shared';
+import {
+  getLesson,
+  LESSONS,
+  unlockedLetters,
+  type SignLetter,
+} from '@sign-language-games/shared';
 import { DebugOverlay } from '../../src/hand/DebugOverlay';
 import { HandCamera } from '../../src/hand/HandCamera';
 import { useSignInput } from '../../src/hand/useSignInput';
 import { useProgress } from '../../src/progress/ProgressProvider';
 import XpToast from '../../src/progress/XpToast';
-import { SIGN_ASPECT, SIGN_IMAGES } from '../../src/lib/signImages';
-
-const TARGET_IMAGE_HEIGHT = 110;
+import { SIGN_IMAGES, fitSign } from '../../src/lib/signImages';
 
 export default function HoldItPractice() {
   const { letter, debug } = useLocalSearchParams<{ letter?: string; debug?: string }>();
@@ -17,7 +20,7 @@ export default function HoldItPractice() {
   const upper = (letter ?? 'A').toUpperCase();
   const lesson = getLesson(upper) ?? getLesson('A') ?? LESSONS[0]!;
 
-  const { dispatch } = useProgress();
+  const { dispatch, progress } = useProgress();
 
   const [xp, setXp] = useState(0);
   const [toastKey, setToastKey] = useState(0);
@@ -85,30 +88,31 @@ export default function HoldItPractice() {
   }, []);
 
   const handleNext = useCallback(() => {
-    const index = LESSONS.findIndex((l) => l.letter === lesson.letter);
-    const nextLesson = LESSONS[(index + 1) % LESSONS.length];
+    const unlocked = unlockedLetters(progress);
+    const index = unlocked.indexOf(lesson.letter);
+    const nextLetter =
+      index >= 0 ? unlocked[(index + 1) % unlocked.length] : unlocked[0];
     setShowSuccess(false);
-    router.replace(`/practice/${nextLesson ? nextLesson.letter : lesson.letter}`);
-  }, [lesson.letter]);
+    router.replace(`/practice/${nextLetter ?? lesson.letter}`);
+  }, [lesson.letter, progress]);
 
   const matched = Boolean(input.current.letter);
   const score = input.current.score;
   const hints = input.current.hints ?? [];
-  const progress = Math.max(0, Math.min(1, input.hold.progress));
-  const pct = Math.round(progress * 100);
+  const holdProgress = Math.max(0, Math.min(1, input.hold.progress));
+  const pct = Math.round(holdProgress * 100);
 
   const highlight = matched ? 'good' : score > 0 ? 'bad' : 'none';
   const barColor = matched ? '#2EC4B6' : score > 0 ? '#FF6B6B' : '#FFD166';
 
   let status = 'Show your hand';
-  if (matched || progress > 0) {
+  if (matched || holdProgress > 0) {
     status = 'Hold it…';
   } else if (score > 0) {
     status = hints.length > 0 ? `Almost! ${hints[0]}` : 'Almost!';
   }
 
-  const targetImageHeight = TARGET_IMAGE_HEIGHT;
-  const targetImageWidth = targetImageHeight * SIGN_ASPECT[lesson.letter];
+  const targetImageSize = fitSign(lesson.letter, 150, 110);
 
   return (
     <View style={styles.screen}>
@@ -120,7 +124,7 @@ export default function HoldItPractice() {
           <View style={styles.targetInfo}>
             <Image
               source={SIGN_IMAGES[lesson.letter]}
-              style={{ height: targetImageHeight, width: targetImageWidth }}
+              style={targetImageSize}
               resizeMode="contain"
               accessibilityLabel={`${lesson.letter} handshape ${lesson.emoji}`}
             />

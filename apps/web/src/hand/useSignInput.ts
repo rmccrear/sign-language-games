@@ -75,6 +75,12 @@ const SIM_KEYS: Record<string, SignLetter> = {
   b: 'B',
   c: 'C',
   d: 'D',
+  o: 'O',
+  l: 'L',
+  i: 'I',
+  y: 'Y',
+  f: 'F',
+  g: 'G',
 };
 
 export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {

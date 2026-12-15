@@ -216,6 +216,8 @@ export default function Story() {
   };
 
   const activeLetter = input.current.letter ?? null;
+  const activeChoice =
+    activeLetter && isChoiceId(activeLetter) ? activeLetter : null;
   const holdProgress = Math.min(1, Math.max(0, input.hold.progress));
   const holdWidth = `${Math.round(holdProgress * 100)}%` as `${number}%`;
   const handSeen = input.current.score > 0;
@@ -238,14 +240,14 @@ export default function Story() {
             <Text style={styles.cameraStatusText}>
               Drop your hand to sign the next choice ✋
             </Text>
-          ) : activeLetter ? (
+          ) : activeChoice ? (
             <>
-              <Text style={styles.cameraStatusText}>Signing {activeLetter}… hold it!</Text>
+              <Text style={styles.cameraStatusText}>Signing {activeChoice}… hold it!</Text>
               <View style={styles.cameraHoldTrack}>
                 <View
                   style={[
                     styles.cameraHoldFill,
-                    { width: holdWidth, backgroundColor: ACCENTS[activeLetter] },
+                    { width: holdWidth, backgroundColor: ACCENTS[activeChoice] },
                   ]}
                 />
               </View>
@@ -347,7 +349,7 @@ export default function Story() {
                       const choice = scene.choices.find((c) => c.id === id);
                       if (!choice) return null;
                       const accent = ACCENTS[id];
-                      const isActive = activeLetter === id;
+                      const isActive = activeChoice === id;
                       const darkBadge = id === 'D';
                       const tagColor = darkBadge ? COLORS.ink : accent;
                       const tagBg = darkBadge ? '#FFF3D0' : `${accent}1A`;

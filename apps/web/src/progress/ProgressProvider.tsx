@@ -11,6 +11,7 @@ import {
   applyProgressEvent,
   initialProgress,
   levelFromXp,
+  normalizeProgress,
   type Progress,
   type ProgressEvent,
 } from '@sign-language-games/shared';
@@ -30,16 +31,7 @@ function loadProgress(): Progress {
     if (typeof localStorage !== 'undefined') {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw) as Progress;
-        if (
-          parsed &&
-          typeof parsed.xp === 'number' &&
-          typeof parsed.streak === 'number' &&
-          parsed.deck &&
-          Array.isArray(parsed.endings)
-        ) {
-          return parsed;
-        }
+        return normalizeProgress(JSON.parse(raw));
       }
     }
   } catch {

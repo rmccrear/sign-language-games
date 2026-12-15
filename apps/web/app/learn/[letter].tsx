@@ -4,7 +4,7 @@ import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LESSONS, getLesson } from '@sign-language-games/shared';
 import { useProgress } from '../../src/progress/ProgressProvider';
 import XpToast from '../../src/progress/XpToast';
-import { SIGN_ASPECT, SIGN_IMAGES } from '../../src/lib/signImages';
+import { SIGN_IMAGES, fitSign } from '../../src/lib/signImages';
 
 const HERO_IMAGE_HEIGHT = 220;
 
@@ -60,8 +60,7 @@ export default function LearnLetter() {
   const prev = idx > 0 ? LESSONS[idx - 1] : null;
   const next = idx >= 0 && idx < LESSONS.length - 1 ? LESSONS[idx + 1] : null;
 
-  const heroImageHeight = HERO_IMAGE_HEIGHT;
-  const heroImageWidth = heroImageHeight * SIGN_ASPECT[lesson.letter];
+  const heroImageSize = fitSign(lesson.letter, 220, HERO_IMAGE_HEIGHT);
 
   return (
     <View style={styles.container}>
@@ -71,7 +70,7 @@ export default function LearnLetter() {
           <View style={styles.hero}>
             <Image
               source={SIGN_IMAGES[lesson.letter]}
-              style={{ height: heroImageHeight, width: heroImageWidth }}
+              style={heroImageSize}
               resizeMode="contain"
               accessibilityLabel={`${lesson.letter} handshape ${lesson.emoji}`}
             />

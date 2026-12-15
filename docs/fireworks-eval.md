@@ -179,3 +179,28 @@ Fireworks wrote the code.
   `PHASE_2_MASTERY` and `SignPhaseOf` into `progress.ts`, and Fireworks
   implemented them against that contract without inventing an API.
 
+
+### Letter pack 2 (O L I Y F G)
+
+| Task | Model | Rounds | Result |
+| --- | --- | --- | --- |
+| Fixtures for 6 new handshapes (plus optional thumb depth for O/F) and fixture tests | deepseek-ultrafast | 3 (marked FAIL) | ✅ **false fail again**: the poses and tests were right; my check also ran a classifier test that could only pass after the *next* task |
+| Lessons for 6 letters + `normalizeProgress` (old A–D saves gain the new letters) + tests | deepseek-ultrafast | 1 (15s) | ✅ accurate ASL tips |
+| `isPackUnlocked` / `unlockedLetters` + tests | deepseek-ultrafast | 1 (10s) | ✅ reused `signPhase` as required |
+| Classifier rules for 6 letters, exhaustive `switch`, rotation ±90° for sideways G, "no false positives between any two letters" test | deepseek-ultrafast | 4 | ✅ but rounds 1–3 were **cut off at 40k output tokens** (no JSON). Same pattern as the first classifier: heavy geometry burns the budget on reasoning |
+| Web plumbing: images + `fitSign`, sim keys, load saves through `normalizeProgress` | deepseek-ultrafast | 1 (14s) | ✅ (my check's second `cd` was broken, which hid a real story type error; caught by running tsc myself) |
+| Home deck grouped by pack with lock and unlock, Hold It! "next" within unlocked letters, `fitSign` everywhere, story type fix | deepseek → glm-5p3 | 2 | ✅ round 1 replaced the story's start scene with an invented `INTRO_SCENE_ID_PLACEHOLDER`; round 2 put it back |
+
+- **Sign images:** the prototype's old crops were rough (L included its
+  label and the hand was cut off). Claude cropped the 6 new letters from the
+  author's chart with rough boxes, then a stdlib-only pixel pass
+  (`scripts/crop-signs.py`, which keeps the largest connected drawing). No
+  vision call was needed when the boxes are easy to eyeball. Code makes the
+  crop exact, as in session 3.
+- **Classifier and real hands:** to stop G/L/O from matching A/D, Fireworks
+  tightened A ("thumb not out") and D (thumb-to-middle window 0.5 → 0.4).
+  This is fine on synthetic hands, but **A and D need a real-webcam re-check**,
+  like the six new letters.
+- **Check-writing lessons (my side):** 3 of 7 problems this session were in
+  *my* checks, not Fireworks' code. Checks should print what's missing, use
+  one `cd` per subshell, and never include tests that belong to a later task.
