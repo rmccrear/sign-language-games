@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
+import type { ViewStyle } from 'react-native';
 import type { HandLandmarks } from './useHandTracker';
-import { useHandTracker } from './useHandTracker';
+import { loadVision, useHandTracker } from './useHandTracker';
 import { useWebcam } from './useWebcam';
 
 export type HandCameraProps = {
@@ -26,10 +27,11 @@ const SKELETON_COLORS: Record<Highlight, string> = {
   bad: '#FF7A6B',
 };
 
-/** Webcam video is 640x480 (4:3) — keep the canvas in the same space. */
+/** Webcam video is 640x480 (4:3) — keep the container and canvas in the same space. */
 const VIDEO_WIDTH = 640;
 const VIDEO_HEIGHT = 480;
-const ASPECT = VIDEO_HEIGHT / VIDEO_WIDTH;
+/** The frame is always 4:3, exactly like the video stream. */
+const ASPECT_RATIO = 4 / 3;
 
 /** Absolute-fill style (this react-native version lacks absoluteFillObject). */
 const ABSOLUTE_FILL = {
@@ -58,7 +60,7 @@ export function HandCamera(props: HandCameraProps) {
   return <WebHandCamera {...props} />;
 }
 
-function WebHandCamera({ onHand, highlight = 'none', size = 320, children }: HandCameraProps) {
+function WebHandCamera({ onHand, highlight = 'none', size, children }: HandCameraProps) {
   const {
     videoRef,
     status: cameraStatus,
@@ -75,11 +77,11 @@ function WebHandCamera({ onHand, highlight = 'none', size = 320, children }: Han
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [connections, setConnections] = useState<Array<readonly [number, number]>>([]);
 
-  // The connection graph lives on the lazily loaded MediaPipe module.
+  // The connection graph lives on the lazily loaded vision module (CDN, at runtime).
   useEffect(() => {
     let cancelled = false;
 
-    void import('@mediapipe/tasks-vision')
+    void loadVision()
       .then((vision) => {
         if (cancelled) return;
         const raw = vision.HandLandmarker.HAND_CONNECTIONS as unknown as ReadonlyArray<any>;
@@ -165,14 +167,14 @@ function WebHandCamera({ onHand, highlight = 'none', size = 320, children }: Han
     return null;
   })();
 
-  const boxHeight = Math.round(size * ASPECT);
+  // The outer box is exactly the 4:3 frame: fixed width when `size` is given,
+  // otherwise the full available width capped at 640 — never a larger dark box.
+  const sizeStyle: ViewStyle =
+    size != null ? { width: size } : { width: '100%', maxWidth: 640 };
 
   return (
     <View
-      style={[
-        styles.container,
-        { width: size, height: boxHeight, borderColor: BORDER_COLORS[highlight] },
-      ]}
+      style={[styles.container, sizeStyle, { borderColor: BORDER_COLORS[highlight] }]}
     >
       {/* Mirrored selfie view */}
       <video
@@ -206,9 +208,7 @@ function WebHandCamera({ onHand, highlight = 'none', size = 320, children }: Han
 }
 
 const videoStyle: CSSProperties = {
-  position: 'absolute',
-  top: 0,
-  left: 0,
+  ...ABSOLUTE_FILL,
   width: '100%',
   height: '100%',
   objectFit: 'cover',
@@ -218,11 +218,10 @@ const videoStyle: CSSProperties = {
 };
 
 const canvasStyle: CSSProperties = {
-  position: 'absolute',
-  top: 0,
-  left: 0,
+  ...ABSOLUTE_FILL,
   width: '100%',
   height: '100%',
+  objectFit: 'cover',
   transform: 'scaleX(-1)',
   pointerEvents: 'none',
 };
@@ -250,6 +249,8 @@ const styles = StyleSheet.create({
   },
   container: {
     position: 'relative',
+    alignSelf: 'center',
+    aspectRatio: ASPECT_RATIO,
     overflow: 'hidden',
     borderRadius: 20,
     borderWidth: 3,

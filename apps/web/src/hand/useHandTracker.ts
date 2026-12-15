@@ -30,20 +30,70 @@ const WASM_FILESET_URL =
 const MODEL_ASSET_URL =
   'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 
+/**
+ * The MediaPipe ESM bundle is fetched from a CDN at runtime instead of being
+ * bundled: its own code performs a dynamic import that Metro cannot parse
+ * ("vision_bundle.mjs: Invalid call at line 1"). Nothing in this file may be a
+ * runtime import of the package.
+ */
+export const MEDIAPIPE_ESM =
+  'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/vision_bundle.mjs';
+
+/**
+ * The pieces of the vision module this app actually touches, described
+ * structurally so the package stays type-only and is never resolved by the
+ * bundler.
+ */
+type VisionModule = {
+  FilesetResolver: {
+    forVisionTasks(basePath: string): Promise<unknown>;
+  };
+  HandLandmarker: {
+    createFromOptions(
+      filesetResolver: unknown,
+      options: unknown,
+    ): Promise<HandLandmarkerInstance>;
+    HAND_CONNECTIONS: unknown;
+  };
+};
+
+let visionPromise: Promise<VisionModule> | null = null;
+
+/**
+ * Loads the vision bundle from the CDN using a runtime import Metro can never
+ * see (the specifier is opaque to the bundler). Cached at module level so every
+ * consumer shares one network request.
+ */
+export function loadVision(): Promise<VisionModule> {
+  if (!visionPromise) {
+    const nativeImport = new Function('u', 'return import(u)') as (
+      u: string,
+    ) => Promise<unknown>;
+
+    visionPromise = nativeImport(MEDIAPIPE_ESM)
+      .then((mod) => mod as VisionModule)
+      .catch((err) => {
+        visionPromise = null; // let a later mount retry
+        throw err;
+      });
+  }
+  return visionPromise;
+}
+
 /** Inference runs every animation frame, but React state only updates ~30x/s. */
 const MIN_STATE_INTERVAL_MS = 1000 / 30;
 const FPS_WINDOW_MS = 500;
 
 /* ------------------------------------------------------------------ *
  * Shared HandLandmarker: one instance for every hook consumer.
- * The module is imported dynamically so native bundles never execute it.
+ * The module is fetched at runtime so native bundles never execute it.
  * ------------------------------------------------------------------ */
 
 let landmarkerPromise: Promise<HandLandmarkerInstance> | null = null;
 let landmarkerUsers = 0;
 
 async function createLandmarker(): Promise<HandLandmarkerInstance> {
-  const vision = await import('@mediapipe/tasks-vision');
+  const vision = await loadVision();
   const fileset = await vision.FilesetResolver.forVisionTasks(WASM_FILESET_URL);
 
   const options = {
