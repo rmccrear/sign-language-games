@@ -31,7 +31,7 @@ test('switching letters resets progress and confirmed', () => {
   let state = initialHold();
   state = holdStep(state, { letter: 'A', score: 0.9, now: 0 });
   state = holdStep(state, { letter: 'A', score: 0.9, now: 300 });
-  expect(state.progress).toBeCloseTo(0.5, 5);
+  expect(state.progress).toBeCloseTo(300 / HOLD_MS, 5);
 
   state = holdStep(state, { letter: 'B', score: 0.9, now: 300 });
   expect(state.letter).toBe('B');
@@ -53,12 +53,12 @@ test('dropout within grace keeps progress', () => {
   let state = initialHold();
   state = holdStep(state, { letter: 'A', score: 0.9, now: 0 });
   state = holdStep(state, { letter: 'A', score: 0.9, now: 300 });
-  expect(state.progress).toBeCloseTo(0.5, 5);
+  expect(state.progress).toBeCloseTo(300 / HOLD_MS, 5);
 
   state = holdStep(state, { letter: null, score: 0, now: 350 });
   expect(state.letter).toBe('A');
   expect(state.since).toBe(0);
-  expect(state.progress).toBeCloseTo(0.5, 5);
+  expect(state.progress).toBeCloseTo(300 / HOLD_MS, 5);
   expect(state.confirmed).toBeNull();
 
   state = holdStep(state, { letter: 'A', score: 0.9, now: 400 });
@@ -207,7 +207,7 @@ test('hysteresis: an active hold continues at 0.6', () => {
   state = holdStep(state, { letter: 'A', score: 0.6, now: 300 });
   expect(state.letter).toBe('A');
   expect(state.since).toBe(0);
-  expect(state.progress).toBeCloseTo(0.5, 5);
+  expect(state.progress).toBeCloseTo(300 / HOLD_MS, 5);
   expect(state.confirmed).toBeNull();
 
   state = holdStep(state, { letter: 'A', score: 0.58, now: HOLD_MS });

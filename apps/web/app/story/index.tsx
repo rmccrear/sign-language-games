@@ -1,5 +1,6 @@
 import {
   CHOICE_IDS,
+  HOLD_MS,
   INTRO_SCENE_ID,
   SIGN_LETTERS,
   getScene,
@@ -140,7 +141,7 @@ export default function Story() {
     exactOnly: true,
     enabled: !timedOut,
     candidates: spellMode && spell ? spellExpected(spell) : CHOICE_IDS,
-    repeatHoldMs: spellMode ? 900 : undefined,
+    repeatHoldMs: spellMode ? HOLD_MS : undefined,
     onConfirm: (letter, _holdMs, _totalMs, grade) => {
       confirmRef.current(letter, grade);
     },

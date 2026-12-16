@@ -82,7 +82,7 @@ export type RankLetters = (hand: HandLandmarks, candidates?: readonly SignLetter
 /** Score at/above which a frame counts as a match. */
 export const MATCH_THRESHOLD = 0.7;
 /** How long a match must be held to confirm, ms. */
-export const HOLD_MS = 600;
+export const HOLD_MS = 1000;
 
 /**
  * Hold-to-confirm state machine (pure; the UI feeds it frames).

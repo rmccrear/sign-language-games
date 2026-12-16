@@ -23,7 +23,7 @@ The learning loop follows **PPP** pedagogy, and each stage is a game mode:
 | Stage | Game mode | What the player does |
 | --- | --- | --- |
 | **Present** | 🎬 *Sign Cards* | Watch a short video of the sign, read a tip, and flip the card to "learned". |
-| **Practice** | 🎯 *Hold It!* | Make the sign on webcam. MediaPipe tracks the hand in the browser, and holding the correct handshape for about 600 ms scores a hit. |
+| **Practice** | 🎯 *Hold It!* | Make the sign on webcam. MediaPipe tracks the hand in the browser, and holding the correct handshape for about a second scores a hit. |
 | **Produce** | 📖 *Sign Quest* | A branching story where every choice is a sign. Signing **A/B/C/D** (later whole words) picks what your character says or does. |
 
 ## Game modes
