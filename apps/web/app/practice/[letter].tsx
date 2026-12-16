@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import {
   getLesson,
+  holdCue,
   LESSONS,
   unlockedLetters,
   type ContextGrade,
@@ -189,12 +190,14 @@ export default function HoldItPractice() {
   const highlight = matched ? 'good' : score > 0 ? 'bad' : 'none';
   const barColor = matched ? '#2EC4B6' : score > 0 ? '#FF6B6B' : '#FFD166';
 
+  const holdCueText = holdCue(holdProgress, input.currentGrade?.tier);
   let status = 'Show your hand';
-  if (matched || holdProgress > 0) {
-    status =
-      input.currentGrade?.tier === 'close' && holdProgress > 0
-        ? 'Close… hold it'
-        : 'Hold it…';
+  if (holdCueText !== null) {
+    status = holdCueText;
+  } else if (holdProgress >= 1) {
+    status = 'Got it! ✓';
+  } else if (matched || holdProgress > 0) {
+    status = 'Good, hold it there…';
   } else if (score > 0) {
     status = hints.length > 0 ? `Almost! ${hints[0]}` : 'Almost!';
   }

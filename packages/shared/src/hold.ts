@@ -83,3 +83,20 @@ export const holdStep: (
     lastMatch: frame.now,
   };
 };
+
+/**
+ * Coaching line while a matched sign is being held (hold.progress in 0..1).
+ * Returns null when nothing is being held (progress <= 0) or the hold is done (>= 1).
+ *  - tier 'close' (look-alike in the right family): 'Close… hold it there'
+ *  - progress < 0.6:  'Good, hold it there…'
+ *  - otherwise:       'Almost… keep holding'
+ */
+export function holdCue(
+  progress: number,
+  tier?: 'exact' | 'close' | 'miss',
+): string | null {
+  if (progress <= 0 || progress >= 1) return null;
+  if (tier === 'close') return 'Close… hold it there';
+  if (progress < 0.6) return 'Good, hold it there…';
+  return 'Almost… keep holding';
+}

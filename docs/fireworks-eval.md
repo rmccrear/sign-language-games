@@ -370,3 +370,14 @@ Lessons:
   code they were written alongside, but not with reality. **Lesson:**
   model-written rules and fixtures need an outside reference, such as real
   data, before anyone trusts them.
+
+### Hold cue: "Good, hold it there…"
+
+User ask: make players hold a sign for about half a second, with a hint.
+The 0.6 s hold already existed, but its cue ("Hold it…") showed before the
+match and never changed. Claude specced a shared `holdCue(progress, tier)`
+(Good, hold it there… → Almost… keep holding; Close… hold it there for
+look-alikes). deepseek-ultrafast did it in **1 round, 16s**: the shared
+function, tests for every branch, and both screens. Browser QA found one gap:
+after the confirm, Hold It! fell back to "Good, hold it there…". Claude fixed
+it by hand ("Got it! ✓").

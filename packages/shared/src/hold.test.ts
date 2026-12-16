@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { HOLD_MS, MATCH_THRESHOLD } from './hand';
-import { holdStep, initialHold, RELEASE_THRESHOLD } from './hold';
+import { holdCue, holdStep, initialHold, RELEASE_THRESHOLD } from './hold';
 
 test('RELEASE_THRESHOLD is 0.55', () => {
   expect(RELEASE_THRESHOLD).toBe(0.55);
@@ -282,4 +282,38 @@ test('custom releaseThreshold is honored', () => {
   state = holdStep(state, { letter: 'D', score: 0.2, now: 560 }, opts);
   expect(state.letter).toBeNull();
   expect(state.progress).toBe(0);
+});
+
+test('holdCue returns null at 0 and at 1', () => {
+  expect(holdCue(0)).toBeNull();
+  expect(holdCue(0, 'exact')).toBeNull();
+  expect(holdCue(0, 'close')).toBeNull();
+  expect(holdCue(0, 'miss')).toBeNull();
+  expect(holdCue(1)).toBeNull();
+  expect(holdCue(1, 'exact')).toBeNull();
+  expect(holdCue(1, 'close')).toBeNull();
+  expect(holdCue(1, 'miss')).toBeNull();
+  expect(holdCue(-0.5)).toBeNull();
+});
+
+test('holdCue below 0.6 says to hold it there', () => {
+  expect(holdCue(0.3)).toBe('Good, hold it there…');
+  expect(holdCue(0.3, 'exact')).toBe('Good, hold it there…');
+  expect(holdCue(0.3, 'miss')).toBe('Good, hold it there…');
+  expect(holdCue(0.599)).toBe('Good, hold it there…');
+});
+
+test('holdCue at 0.6 and above says almost', () => {
+  expect(holdCue(0.6)).toBe('Almost… keep holding');
+  expect(holdCue(0.6, 'exact')).toBe('Almost… keep holding');
+  expect(holdCue(0.6, 'miss')).toBe('Almost… keep holding');
+  expect(holdCue(0.9)).toBe('Almost… keep holding');
+  expect(holdCue(0.9, 'exact')).toBe('Almost… keep holding');
+  expect(holdCue(0.9, 'miss')).toBe('Almost… keep holding');
+});
+
+test('holdCue close tier says close, hold it there while holding', () => {
+  expect(holdCue(0.3, 'close')).toBe('Close… hold it there');
+  expect(holdCue(0.6, 'close')).toBe('Close… hold it there');
+  expect(holdCue(0.9, 'close')).toBe('Close… hold it there');
 });

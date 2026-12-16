@@ -3,6 +3,7 @@ import {
   INTRO_SCENE_ID,
   SIGN_LETTERS,
   getScene,
+  holdCue,
   isPackUnlocked,
   signPhase,
   spellExpected,
@@ -423,14 +424,14 @@ export default function Story() {
       // In spell mode the active letter can be any SignLetter; accents stay
       // narrowed to choice ids, everything else uses a neutral blue.
       const accent = isChoiceId(activeLetter) ? ACCENTS[activeLetter] : COLORS.blue;
-      const closeNow = spellMode && input.currentGrade?.tier === 'close';
       return (
         <>
           {spellingLine}
           <Text style={textStyle}>
-            {closeNow
-              ? `Close… ${activeLetter}? hold it`
-              : `Signing ${activeLetter}… hold it!`}
+            {`${activeLetter}: ${
+              holdCue(holdProgress, spellMode ? input.currentGrade?.tier : undefined) ??
+              'Good, hold it there…'
+            }`}
           </Text>
           <View style={trackStyle}>
             <View
