@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import {
   MATCH_THRESHOLD,
+  RELEASE_THRESHOLD,
   createScoreSmoother,
   gradeInContext,
   holdStep,
@@ -26,9 +27,9 @@ export type UseSignInputOptions = {
   /** Default true. Disables input handling and keyboard simulation. */
   enabled?: boolean;
   /**
-   * Mode 'target' only. When the hand looks more like a look-alike letter
-   * (grade tier 'close' with lookalike !== target), do not let the hold fill:
-   * keep the score just under MATCH_THRESHOLD and show "That looks like X" as
+   * When the hand looks more like a look-alike letter (grade tier 'close'
+   * with lookalike !== the graded letter), do not let the hold fill:
+   * keep the score just under RELEASE_THRESHOLD and show "That looks like X" as
    * the first hint, so the player keeps adjusting instead of the round ending.
    */
   exactOnly?: boolean;
@@ -109,6 +110,25 @@ const SIM_KEYS: Record<string, SignLetter> = {
   s: 'S',
   e: 'E',
 };
+
+/**
+ * Smoother input for one grade. With exactOnly, a look-alike (tier 'close',
+ * lookalike !== letter) stays just under RELEASE_THRESHOLD and leads its hints
+ * with "That looks like X", so it can never confirm.
+ */
+function toRaw(g: ContextGrade, exactOnly: boolean): LetterScore {
+  if (exactOnly && g.tier === 'close' && g.lookalike !== g.letter) {
+    return {
+      letter: g.letter,
+      // Fixed just under RELEASE_THRESHOLD: high enough to stay the top entry
+      // (so its "looks like" hint shows), low enough that hold hysteresis can
+      // never carry an in-progress hold through to a confirm.
+      score: RELEASE_THRESHOLD - 0.01,
+      hints: [`That looks like ${g.lookalike}. Keep adjusting!`, ...g.hints.slice(1)],
+    };
+  }
+  return { letter: g.letter, score: g.score, hints: g.hints };
+}
 
 /** Latest grade for `letter` among `grades`, or null when absent. */
 function findGrade(
@@ -224,23 +244,13 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
         if (modeRef.current === 'choose') {
           const gs = rankInContext(hand, candidatesRef.current);
           grades = gs;
-          raw = gs.map((g) => ({ letter: g.letter, score: g.score, hints: g.hints }));
+          raw = gs.map((g) => toRaw(g, exactOnlyRef.current));
         } else {
           const t = targetRef.current;
           if (t) {
             const g = gradeInContext(hand, t);
             grades = [g];
-            if (exactOnlyRef.current && g.tier === 'close' && g.lookalike !== t) {
-              raw = [
-                {
-                  letter: t,
-                  score: Math.min(g.exactScore, MATCH_THRESHOLD - 0.01),
-                  hints: [`That looks like ${g.lookalike}. Keep adjusting!`, ...g.hints.slice(1)],
-                },
-              ];
-            } else {
-              raw = [{ letter: t, score: g.score, hints: g.hints }];
-            }
+            raw = [toRaw(g, exactOnlyRef.current)];
           } else {
             raw = [];
           }

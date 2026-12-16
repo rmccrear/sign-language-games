@@ -126,8 +126,18 @@ export default function Story() {
   // so we route the callback through a ref to avoid a cycle.
   const confirmRef = useRef<(letter: SignLetter, grade?: ContextGrade) => void>(() => {});
 
+  // 10-second clock per letter (spelling) or per choice, from the first hand frame.
+  const [attemptStart, setAttemptStart] = useState<number | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [timedOut, setTimedOut] = useState(false);
+  const [timeoutLookalike, setTimeoutLookalike] = useState<SignLetter | null>(null);
+  const [timeoutHint, setTimeoutHint] = useState<string | null>(null);
+
   const input = useSignInput({
     mode: 'choose',
+    // A look-alike (e.g. S when A is a choice) is a hint, never an answer.
+    exactOnly: true,
+    enabled: !timedOut,
     candidates: spellMode && spell ? spellExpected(spell) : CHOICE_IDS,
     repeatHoldMs: spellMode ? 900 : undefined,
     onConfirm: (letter, _holdMs, _totalMs, grade) => {
@@ -220,6 +230,8 @@ export default function Story() {
 
   const handleConfirm = useCallback(
     (letter: SignLetter, grade?: ContextGrade) => {
+      // Every confirmed letter or choice starts a fresh 10-second attempt.
+      setAttemptStart(null);
       if (!spellMode) {
         if (isChoiceId(letter)) choose(letter);
         return;
@@ -308,6 +320,53 @@ export default function Story() {
   const holdProgress = Math.min(1, Math.max(0, input.hold.progress));
   const holdWidth = `${Math.round(holdProgress * 100)}%` as `${number}%`;
   const handSeen = input.current.score > 0;
+
+  // --- 10-second attempt clock ---------------------------------------------
+  const clockAllowed =
+    !!scene && !outcome && !loading && !generating && !timedOut && !(spell?.done);
+  useEffect(() => {
+    setAttemptStart(null);
+    setTimedOut(false);
+  }, [scene?.id, outcome, spellMode]);
+  useEffect(() => {
+    if (attemptStart === null && clockAllowed && handSeen && !input.waitingForRelease) {
+      const t = Date.now();
+      setAttemptStart(t);
+      setNowMs(t);
+    }
+  }, [attemptStart, clockAllowed, handSeen, input.waitingForRelease]);
+  const clockRunning = attemptStart !== null && clockAllowed;
+  useEffect(() => {
+    if (!clockRunning) return;
+    const id = setInterval(() => setNowMs(Date.now()), 200);
+    return () => clearInterval(id);
+  }, [clockRunning]);
+  const secondsLeft = clockRunning
+    ? Math.max(0, ATTEMPT_SECONDS - (nowMs - (attemptStart ?? nowMs)) / 1000)
+    : ATTEMPT_SECONDS;
+  const latestHintsRef = useRef<string[]>([]);
+  latestHintsRef.current = input.current.hints;
+  useEffect(() => {
+    if (!clockRunning || secondsLeft > 0) return;
+    const first = latestHintsRef.current[0] ?? '';
+    const m = /^That looks like ([A-Z])\./.exec(first);
+    setTimeoutLookalike(m ? (m[1] as SignLetter) : null);
+    setTimeoutHint(latestHintsRef.current.find((h) => !h.startsWith('That looks like')) ?? null);
+    setTimedOut(true);
+  }, [clockRunning, secondsLeft]);
+  const retryAttempt = () => {
+    setTimedOut(false);
+    setAttemptStart(null);
+    setCoach(null);
+    // Keep any letters already spelled; just retry the current one.
+    input.reset();
+  };
+  const timerLine = (style: object) =>
+    clockRunning ? (
+      <Text style={[style, secondsLeft <= 3 ? styles.timerLow : null]}>
+        ⏱ {Math.ceil(secondsLeft)}s
+      </Text>
+    ) : null;
   const cameraHighlight: 'none' | 'good' | 'bad' = activeLetter
     ? 'good'
     : handSeen
@@ -380,6 +439,7 @@ export default function Story() {
           </View>
           {coachLine}
           {doubleLine}
+          {timerLine(textStyle)}
         </>
       );
     }
@@ -394,6 +454,7 @@ export default function Story() {
           ) : null}
           {coachLine}
           {doubleLine}
+          {timerLine(textStyle)}
         </>
       );
     }
@@ -434,8 +495,27 @@ export default function Story() {
     </View>
   );
 
+  const timeoutCard = timedOut ? (
+    <View style={styles.timeoutBackdrop}>
+      <View style={styles.timeoutCard}>
+        <Text style={styles.timeoutTitle}>⏰ Time&apos;s up!</Text>
+        {timeoutLookalike ? (
+          <Text style={styles.timeoutText}>It looked like {timeoutLookalike}.</Text>
+        ) : null}
+        {timeoutHint ? <Text style={styles.timeoutText}>Tip: {timeoutHint}</Text> : null}
+        {spellMode && spell && spell.typed.length > 0 ? (
+          <Text style={styles.timeoutText}>Your letters so far ({spell.typed}) are kept.</Text>
+        ) : null}
+        <Pressable style={styles.timeoutButton} onPress={retryAttempt}>
+          <Text style={styles.timeoutButtonText}>Try again</Text>
+        </Pressable>
+      </View>
+    </View>
+  ) : null;
+
   return (
     <View style={styles.root}>
+      {timeoutCard}
       {narrow ? (
         <View style={styles.cameraBar}>
           <HandCamera
@@ -692,7 +772,41 @@ export default function Story() {
   );
 }
 
+const ATTEMPT_SECONDS = 10;
+
 const styles = StyleSheet.create({
+  timerLow: { color: '#FF6B6B' },
+  timeoutBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 50,
+    backgroundColor: 'rgba(43,45,66,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  timeoutCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 24,
+    gap: 10,
+    width: '100%',
+    maxWidth: 380,
+    alignItems: 'center',
+  },
+  timeoutTitle: { fontSize: 26, fontWeight: '900', color: '#2B2D42' },
+  timeoutText: { fontSize: 16, color: '#2B2D42', textAlign: 'center', lineHeight: 22 },
+  timeoutButton: {
+    marginTop: 6,
+    backgroundColor: '#2EC4B6',
+    borderRadius: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 28,
+  },
+  timeoutButtonText: { color: '#FFFFFF', fontSize: 18, fontWeight: '900' },
   root: { flex: 1, backgroundColor: COLORS.bg },
   scroll: { padding: 20, paddingBottom: 48, alignItems: 'center' },
   title: { fontSize: 30, fontWeight: '900', color: COLORS.ink, marginTop: 8 },
