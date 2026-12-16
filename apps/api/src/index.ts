@@ -154,17 +154,19 @@ app.get("/samples/stats", async (c) => {
       "SELECT letter, label, COUNT(*) AS n FROM samples GROUP BY letter, label",
     ).all<{ letter: string; label: string; n: number }>();
 
-    const byLetter: Record<string, { good: number; mistake: number }> = {};
+    const byLetter: Record<string, { good: number; mistake: number; notSign: number }> = {};
     let total = 0;
 
     for (const row of rows.results) {
       const n = Number(row.n);
       total += n;
-      const entry = byLetter[row.letter] ?? { good: 0, mistake: 0 };
+      const entry = byLetter[row.letter] ?? { good: 0, mistake: 0, notSign: 0 };
       if (row.label === "good") {
         entry.good += n;
       } else if (row.label === "mistake") {
         entry.mistake += n;
+      } else if (row.label === "not-sign") {
+        entry.notSign += n;
       }
       byLetter[row.letter] = entry;
     }

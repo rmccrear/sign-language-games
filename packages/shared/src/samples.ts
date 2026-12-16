@@ -18,9 +18,14 @@ export const ALL_LETTERS = [
 ] as const;
 export type AnyLetter = (typeof ALL_LETTERS)[number];
 
-/** 'good' = a clean example of the letter; 'mistake' = a common learner error for it. */
-export type SampleLabel = 'good' | 'mistake';
-export const SAMPLE_LABELS: readonly SampleLabel[] = ['good', 'mistake'];
+/**
+ * 'good' = a clean example of the letter; 'mistake' = a common learner error for it;
+ * 'not-sign' = a hand that is not a finished sign (relaxed, half-formed, or moving
+ * between letters). For 'not-sign' the letter is only the closest one, as context.
+ * Any letter the classifier confirms on a 'not-sign' take is a false positive.
+ */
+export type SampleLabel = 'good' | 'mistake' | 'not-sign';
+export const SAMPLE_LABELS: readonly SampleLabel[] = ['good', 'mistake', 'not-sign'];
 
 /** Self-rating of the signer (optional). */
 export type SignerFluency = 'fluent' | 'teacher' | 'learning';
@@ -149,6 +154,11 @@ export type TakesToEvalLinesOptions = {
   every?: number;
   /** Include label 'mistake' takes (default false: their label is not what the hand shows). */
   includeMistakes?: boolean;
+  /**
+   * Emit ONLY label 'not-sign' takes (negatives for scripts/negatives.ts --recorded).
+   * Default false: 'not-sign' takes are always left out of letter eval lines.
+   */
+  notSignOnly?: boolean;
   /** Value for the split field (default 'contribute'). */
   split?: string;
 };

@@ -206,3 +206,10 @@ describe('compactFrame', () => {
     expect(frame).toEqual(before);
   });
 });
+
+describe("validateSampleTake: 'not-sign' label", () => {
+  test("accepts a 'not-sign' take and rejects unknown labels", () => {
+    expect(validateSampleTake({ ...validTake('C'), label: 'not-sign' }).ok).toBe(true);
+    expectFails({ ...validTake('C'), label: 'relaxed' }, 'label must be one of');
+  });
+});

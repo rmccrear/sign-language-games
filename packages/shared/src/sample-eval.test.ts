@@ -137,6 +137,21 @@ describe('evaluateTakes', () => {
     expect(report.perLetter['A']).toBeUndefined();
   });
 
+  test("a 'not-sign' take that confirms a letter is a false accept, never a correct example", () => {
+    const report = evaluateTakes([makeTake('A', 'not-sign', 'A')]);
+    expect(report.falseAccepts).toEqual([{ letter: 'A', label: 'not-sign', predicted: 'A' }]);
+    expect(report.perLetter.A).toBeUndefined();
+  });
+
+  test("not-sign takes stay out of letter eval lines and come out alone with notSignOnly", () => {
+    const good = { ...makeTake('A', 'good', 'A'), id: 'good-take' };
+    const neg = { ...makeTake('A', 'not-sign', 'none'), id: 'neg-take' };
+    expect(takesToEvalLines([good, neg], { includeMistakes: true }).some((l) => l.file.startsWith('neg-take#'))).toBe(false);
+    const only = takesToEvalLines([good, neg], { notSignOnly: true });
+    expect(only.length).toBeGreaterThan(0);
+    expect(only.every((l) => l.file.startsWith('neg-take#'))).toBe(true);
+  });
+
   test("a mistake take that predicts 'none' is not a false accept", () => {
     expect(rankLetters(splayedHand(999))[0]!.score).toBeLessThan(0.7);
     const report = evaluateTakes([makeTake('A', 'mistake', 'none')]);

@@ -124,7 +124,7 @@ export const evaluateTakes: EvaluateTakes = (takes) => {
       perLetter[take.letter] = agg;
     }
 
-    if (predicted !== 'none' && (take.label === 'mistake' || !supported)) {
+    if (predicted !== 'none' && (take.label !== 'good' || !supported)) {
       falseAccepts.push({ letter: take.letter, label: take.label, predicted });
     }
   }
@@ -149,10 +149,12 @@ export const evaluateTakes: EvaluateTakes = (takes) => {
 export const takesToEvalLines: TakesToEvalLines = (takes, opts) => {
   const every = Math.max(1, Math.floor(opts?.every ?? 5));
   const includeMistakes = opts?.includeMistakes ?? false;
+  const notSignOnly = opts?.notSignOnly ?? false;
   const split = opts?.split ?? 'contribute';
   const lines: EvalLine[] = [];
 
   for (const take of takes) {
+    if (notSignOnly ? take.label !== 'not-sign' : take.label === 'not-sign') continue;
     if (!includeMistakes && take.label === 'mistake') continue;
 
     const signer = take.signerId ?? 'anon';

@@ -142,3 +142,18 @@ Still open (from the report): S accepts M/N (thumb under the fingers,
 genuinely close), D accepts Q, E accepts X, and relaxed hands still pass as
 C (15%), S (10%) and E (9%). The synthetic relaxed set is a stand-in;
 recorded real relaxed hands would make a better negative set.
+
+### Recording real "Not a sign" hands
+
+The contribute screen has a **Not a sign** label: record a hand that should
+not count as any letter (resting, half-formed, or moving into and out of the
+chosen letter). Then:
+
+```bash
+bun scripts/export-samples.ts --remote --out takes.jsonl
+bun scripts/analyze-samples.ts takes.jsonl --not-sign-out not-sign.jsonl
+bun scripts/negatives.ts data/external/mendeley-asl/all-train.jsonl --recorded not-sign.jsonl
+```
+
+Any letter confirmed on a not-sign take also shows up in `analyze-samples`
+as a false accept. Not-sign takes are never written to letter eval lines.

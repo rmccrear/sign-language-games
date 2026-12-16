@@ -371,10 +371,23 @@ export default function ContributeScreen() {
                 selected={label === 'mistake'}
                 onPress={() => setLabel('mistake')}
               />
+              <Pill
+                label="Not a sign"
+                selected={label === 'not-sign'}
+                onPress={() => setLabel('not-sign')}
+              />
             </View>
             {label === 'mistake' ? (
               <Text style={styles.caption}>
                 Show a mistake learners often make for this letter.
+              </Text>
+            ) : null}
+            {label === 'not-sign' ? (
+              <Text style={styles.caption}>
+                Show a hand that should NOT count as any letter: resting, half-formed,
+                or moving between two letters (try moving into and out of the letter
+                above). The letter is just the closest one. If the app confirms a
+                letter, that&apos;s a false positive we can fix.
               </Text>
             ) : null}
 
@@ -427,7 +440,7 @@ export default function ContributeScreen() {
               ]}
             >
               <Text style={styles.primaryButtonText}>
-                {busy ? 'Recording…' : `Record letter ${letter}`}
+                {busy ? 'Recording…' : label === 'not-sign' ? `Record not-a-sign (near ${letter})` : `Record letter ${letter}`}
               </Text>
             </Pressable>
 

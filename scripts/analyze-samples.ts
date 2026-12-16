@@ -3,7 +3,7 @@
  * Replay signer-capture takes through the CURRENT classifier and print accuracy tables.
  *
  * Usage: bun scripts/analyze-samples.ts <file...> [--camera-only] [--json]
- *        [--eval-out <path>] [--every <n>] [--include-mistakes]
+ *        [--eval-out <path>] [--every <n>] [--include-mistakes] [--not-sign-out <path>]
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { SIGN_LETTERS, evaluateTakes, validateSampleTake } from '../packages/shared/src/index.ts';
@@ -11,7 +11,7 @@ import type { EvalReport, SampleTake } from '../packages/shared/src/index.ts';
 import { takesToEvalLines } from '../packages/shared/src/sample-eval.ts';
 
 const USAGE = `Usage: bun scripts/analyze-samples.ts <file...> [--camera-only] [--json]
-       [--eval-out <path>] [--every <n>] [--include-mistakes]
+       [--eval-out <path>] [--every <n>] [--include-mistakes] [--not-sign-out <path>]
 
   <file...>          .jsonl (one take per line) or .json (array of takes, or { takes: [...] })
   --camera-only      drop takes whose source is "simulated"
@@ -19,6 +19,7 @@ const USAGE = `Usage: bun scripts/analyze-samples.ts <file...> [--camera-only] [
   --eval-out <path>  also write eval-classifier JSONL for the kept takes to <path>
   --every <n>        keep every Nth frame in --eval-out (default 5, always keeps frame 0)
   --include-mistakes include label "mistake" takes in --eval-out (default: excluded)
+  --not-sign-out <p> write frames of "Not a sign" takes to <p> (negatives for scripts/negatives.ts --recorded)
 `;
 
 function table(header: string[], rows: string[][]): string {
@@ -142,11 +143,21 @@ function main(argv: string[]): number {
   let evalOut: string | null = null;
   let every = 5;
   let includeMistakes = false;
+  let notSignOut: string | null = null;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] ?? '';
     if (a === '--camera-only') cameraOnly = true;
     else if (a === '--json') json = true;
     else if (a === '--include-mistakes') includeMistakes = true;
+    else if (a === '--not-sign-out') {
+      const v = argv[i + 1];
+      if (!v) {
+        process.stderr.write('--not-sign-out requires a path\n' + USAGE);
+        return 2;
+      }
+      notSignOut = v;
+      i++;
+    }
     else if (a === '--eval-out') {
       const v = argv[i + 1];
       if (!v) {
@@ -217,6 +228,12 @@ function main(argv: string[]): number {
       return 1;
     }
     process.stderr.write(`wrote ${evalLines.length} eval lines -> ${evalOut}\n`);
+  }
+
+  if (notSignOut) {
+    const lines = takesToEvalLines(takes, { every, notSignOnly: true });
+    writeFileSync(notSignOut, lines.map((l) => JSON.stringify(l)).join('\n') + (lines.length ? '\n' : ''));
+    process.stderr.write(`wrote ${lines.length} not-sign frames -> ${notSignOut} (use: bun scripts/negatives.ts ... --recorded ${notSignOut})\n`);
   }
 
   const report = evaluateTakes(takes);
