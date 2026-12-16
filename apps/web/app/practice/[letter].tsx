@@ -23,6 +23,9 @@ import { useProgress } from '../../src/progress/ProgressProvider';
 import XpToast from '../../src/progress/XpToast';
 import { SIGN_IMAGES, fitSign } from '../../src/lib/signImages';
 
+/** Seconds to finish the letter, counted from when the hand first appears. */
+const ATTEMPT_SECONDS = 10;
+
 export default function HoldItPractice() {
   const { width } = useWindowDimensions();
   const narrow = width < 600;
@@ -44,6 +47,12 @@ export default function HoldItPractice() {
   const [lastHint, setLastHint] = useState<string | null>(null);
   const [streak, setStreak] = useState(0);
   const [bestTotalMs, setBestTotalMs] = useState<number | null>(null);
+  // 10-second attempt clock: starts on the first frame with a hand.
+  const [attemptStart, setAttemptStart] = useState<number | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [timedOut, setTimedOut] = useState(false);
+  const [timeoutLookalike, setTimeoutLookalike] = useState<SignLetter | null>(null);
+  const [timeoutHint, setTimeoutHint] = useState<string | null>(null);
 
   const handleConfirm = useCallback(
     (confirmed: SignLetter, holdMs: number, totalMs?: number, grade?: ContextGrade) => {
@@ -64,6 +73,7 @@ export default function HoldItPractice() {
       setLastLookalike(grade?.lookalike ?? null);
       setLastHint(grade?.hints[1] ?? grade?.hints[0] ?? null);
       setShowSuccess(true);
+      setAttemptStart(null);
       setStreak((s) => (exact ? s + 1 : s));
       setBestTotalMs((b) => (b === null || total < b ? total : b));
     },
@@ -75,6 +85,9 @@ export default function HoldItPractice() {
     target: lesson.letter,
     candidates: [lesson.letter],
     onConfirm: handleConfirm,
+    // A look-alike (e.g. G on the D screen) is a hint, not the end of the round.
+    exactOnly: true,
+    enabled: !timedOut,
   });
 
   const resetRef = useRef(input.reset);
@@ -85,6 +98,8 @@ export default function HoldItPractice() {
 
   useEffect(() => {
     setShowSuccess(false);
+    setTimedOut(false);
+    setAttemptStart(null);
     setXp(0);
     setLastHoldMs(0);
     setLastTotalMs(0);
@@ -103,6 +118,8 @@ export default function HoldItPractice() {
 
   const handleAgain = useCallback(() => {
     setShowSuccess(false);
+    setTimedOut(false);
+    setAttemptStart(null);
     setXp(0);
     setLastHoldMs(0);
     setLastTotalMs(0);
@@ -119,6 +136,8 @@ export default function HoldItPractice() {
     const nextLetter =
       index >= 0 ? unlocked[(index + 1) % unlocked.length] : unlocked[0];
     setShowSuccess(false);
+    setTimedOut(false);
+    setAttemptStart(null);
     router.replace(`/practice/${nextLetter ?? lesson.letter}`);
   }, [lesson.letter, progress]);
 
@@ -127,6 +146,45 @@ export default function HoldItPractice() {
   const hints = input.current.hints ?? [];
   const holdProgress = Math.max(0, Math.min(1, input.hold.progress));
   const pct = Math.round(holdProgress * 100);
+
+  const handSeen = score > 0 || hints.length > 0 || holdProgress > 0;
+  const clockRunning = attemptStart !== null && !showSuccess && !timedOut;
+
+  // Start the clock on the first frame with a hand (not while waiting for
+  // the previous letter's hand to drop).
+  useEffect(() => {
+    if (attemptStart === null && handSeen && !showSuccess && !timedOut && !input.waitingForRelease) {
+      const t = Date.now();
+      setAttemptStart(t);
+      setNowMs(t);
+    }
+  }, [attemptStart, handSeen, showSuccess, timedOut, input.waitingForRelease]);
+
+  useEffect(() => {
+    if (!clockRunning) return;
+    const id = setInterval(() => setNowMs(Date.now()), 200);
+    return () => clearInterval(id);
+  }, [clockRunning]);
+
+  const secondsLeft = clockRunning
+    ? Math.max(0, ATTEMPT_SECONDS - (nowMs - (attemptStart ?? nowMs)) / 1000)
+    : ATTEMPT_SECONDS;
+
+  const latestHintsRef = useRef<string[]>([]);
+  latestHintsRef.current = hints;
+  const latestGradeRef = useRef(input.currentGrade);
+  latestGradeRef.current = input.currentGrade;
+
+  useEffect(() => {
+    if (!clockRunning || secondsLeft > 0) return;
+    const g = latestGradeRef.current;
+    const lookalike = g && g.lookalike !== lesson.letter && g.familyScore >= 0.7 ? g.lookalike : null;
+    const tips = latestHintsRef.current.filter((h) => !h.startsWith('That looks like'));
+    setTimeoutLookalike(lookalike);
+    setTimeoutHint(tips[0] ?? null);
+    setTimedOut(true);
+    setStreak(0);
+  }, [clockRunning, secondsLeft, lesson.letter]);
 
   const highlight = matched ? 'good' : score > 0 ? 'bad' : 'none';
   const barColor = matched ? '#2EC4B6' : score > 0 ? '#FF6B6B' : '#FFD166';
@@ -192,6 +250,11 @@ export default function HoldItPractice() {
             />
           </View>
           <Text style={styles.statusText}>{status}</Text>
+          {clockRunning ? (
+            <Text style={[styles.timerText, secondsLeft <= 3 && styles.timerTextLow]}>
+              ⏱ {Math.ceil(secondsLeft)}s
+            </Text>
+          ) : null}
         </View>
       </HandCamera>
     </View>
@@ -293,12 +356,50 @@ export default function HoldItPractice() {
         </View>
       ) : null}
 
+      {timedOut ? (
+        <View style={styles.successBackdrop}>
+          <View style={[styles.successCard, narrow && styles.successCardNarrow]}>
+            <Text style={[styles.successTitle, narrow && styles.successTitleNarrow]}>
+              ⏰ Time&apos;s up!
+            </Text>
+            {timeoutLookalike ? (
+              <Text style={styles.closeHint}>
+                It looked like {timeoutLookalike}, not {lesson.letter}.
+              </Text>
+            ) : null}
+            {timeoutHint ? <Text style={styles.closeCaption}>Tip: {timeoutHint}</Text> : null}
+            <Pressable
+              style={[styles.button, { backgroundColor: '#2EC4B6' }]}
+              onPress={handleAgain}
+            >
+              <Text style={styles.buttonText}>Try again</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.button, { backgroundColor: '#3A86FF' }]}
+              onPress={handleNext}
+            >
+              <Text style={styles.buttonText}>Next letter →</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
       {xp > 0 ? <XpToast key={toastKey} amount={xp} visible={xp > 0} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  timerText: {
+    marginTop: 4,
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    textAlign: 'center',
+  },
+  timerTextLow: {
+    color: '#FF6B6B',
+  },
   screen: {
     flex: 1,
     backgroundColor: '#FFF9EC',

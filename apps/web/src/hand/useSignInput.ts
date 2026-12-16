@@ -26,6 +26,13 @@ export type UseSignInputOptions = {
   /** Default true. Disables input handling and keyboard simulation. */
   enabled?: boolean;
   /**
+   * Mode 'target' only. When the hand looks more like a look-alike letter
+   * (grade tier 'close' with lookalike !== target), do not let the hold fill:
+   * keep the score just under MATCH_THRESHOLD and show "That looks like X" as
+   * the first hint, so the player keeps adjusting instead of the round ending.
+   */
+  exactOnly?: boolean;
+  /**
    * Spelling double letters: while the SAME confirmed letter keeps being held,
    * fire onConfirm again for it after every repeatHoldMs of continued holding.
    * Off when undefined.
@@ -118,6 +125,8 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
   // --- latest-callback / latest-options refs (kept stable for consumers) ---
   const onConfirmRef = useRef(onConfirm);
   onConfirmRef.current = onConfirm;
+  const exactOnlyRef = useRef(opts.exactOnly ?? false);
+  exactOnlyRef.current = opts.exactOnly ?? false;
 
   const candidatesRef = useRef(candidates);
   candidatesRef.current = candidates;
@@ -221,7 +230,17 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
           if (t) {
             const g = gradeInContext(hand, t);
             grades = [g];
-            raw = [{ letter: t, score: g.score, hints: g.hints }];
+            if (exactOnlyRef.current && g.tier === 'close' && g.lookalike !== t) {
+              raw = [
+                {
+                  letter: t,
+                  score: Math.min(g.exactScore, MATCH_THRESHOLD - 0.01),
+                  hints: [`That looks like ${g.lookalike}. Keep adjusting!`, ...g.hints.slice(1)],
+                },
+              ];
+            } else {
+              raw = [{ letter: t, score: g.score, hints: g.hints }];
+            }
           } else {
             raw = [];
           }
