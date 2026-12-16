@@ -118,3 +118,27 @@ bend window (ratio 0.97–1.26).
 
 The C fixture's thumb pointed away from the fingers (75°). It was refit to
 match a real C (24°, 0.55 from the index tip).
+
+## False-positive check: hands that aren't a finished sign, Dec 16
+
+`bun scripts/negatives.ts <letters.jsonl> --others <others.jsonl>` reports
+how often each letter confirms on three negative sets:
+- **In-between:** two real hands of different letters, aligned and blended
+  30–65% of the way, like a hand mid-transition or not yet formed.
+  Passing as one of the two end letters is counted separately ("near end");
+  the 600 ms hold is what filters those out.
+- **Relaxed:** synthetic resting or half-closed hands, always between two poses.
+- **Unrecognized:** 5,327 real hands of H K M N P Q R U V W X, letters the
+  game doesn't teach.
+
+**Fixed G.** G checked "middle, ring and pinky curled" as an average, so an
+extended middle finger got averaged away. Half of all unrecognized hands
+passed as G (R, K, H, V, U). Each finger is now checked on its own: real
+G middle ≤ 0.81, those letters ≥ 1.15. Unrecognized hands passing as G went
+from 49.6% to 7.6%, and passing as any letter from 79.5% to 37.3%. Real G
+still confirms 97% (train) and 90% (test).
+
+Still open (from the report): S accepts M/N (thumb under the fingers,
+genuinely close), D accepts Q, E accepts X, and relaxed hands still pass as
+C (15%), S (10%) and E (9%). The synthetic relaxed set is a stand-in;
+recorded real relaxed hands would make a better negative set.

@@ -524,7 +524,12 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
       // middle fingertip separates G from D.
       return makeScore('G', [
         { score: extendedPartial(ratios.index), hint: 'Straighten your index finger' },
-        { score: meanOf([ratios.middle, ratios.ring, ratios.pinky].map((r) => below(r, 0.86, 0.05))), hint: 'Curl your middle, ring and pinky fingers' },
+        // Each finger on its own: averaging let an extended middle finger
+        // through (R, K, H, V, U passed as G). Real G middle <= 0.81; those
+        // letters' middle >= 1.15 (docs/calibration.md).
+        { score: below(ratios.middle, 0.95, 0.03), hint: 'Curl your middle finger' },
+        { score: below(ratios.ring, 0.88, 0.05), hint: 'Curl your ring finger' },
+        { score: below(ratios.pinky, 0.88, 0.05), hint: 'Curl your pinky' },
         { score: below(features.thumbToIndexTip, 1.12, 0.03), hint: 'Point your thumb alongside your index finger' },
         { score: above(features.thumbToMiddleTip, 0.47, 0.04), hint: 'Keep your thumb away from your middle finger' },
       ]);
