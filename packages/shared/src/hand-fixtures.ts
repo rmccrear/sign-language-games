@@ -95,7 +95,7 @@ type PoseSpec = {
 /**
  * Pose definitions (all angles in degrees).
  *
- * A, T, Y and E thumbs (and T's finger flexion) were re-fit so their
+ * A, C, T, Y and E thumbs (and T's finger flexion) were re-fit so their
  * measurements match real hands from the Mendeley ASL dataset
  * (docs/calibration.md), not just the rules that were written against them.
  */
@@ -133,7 +133,8 @@ const POSES: Record<FixturePose, PoseSpec> = {
       ring: { base: 6, flex: [38, 42, 40] },
       pinky: { base: 13, flex: [36, 44, 42] },
     },
-    thumb: [-30, -45, -60],
+    thumb: [-30, -30, -60],
+    thumbZ: [-0.3, -0.3, -0.3],
   },
   /** D: index straight; middle/ring/pinky curled; thumb tip touching the
    *  middle fingertip. */

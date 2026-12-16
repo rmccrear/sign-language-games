@@ -249,10 +249,10 @@ const D_THUMB_MIDDLE_CENTER = 0.47;
 const D_THUMB_MIDDLE_WIDTH = 0.04;
 
 const FINGERS_C = ['index', 'middle', 'ring', 'pinky'] as const;
-const C_STRAIGHT_CENTER = 1.29;
-const C_STRAIGHT_WIDTH = 0.035;
-const C_CURL_CENTER = 0.88;
-const C_CURL_WIDTH = 0.05;
+const C_STRAIGHT_CENTER = 1.26;
+const C_STRAIGHT_WIDTH = 0.02;
+const C_CURL_CENTER = 0.97;
+const C_CURL_WIDTH = 0.025;
 
 /** Bent-but-not-a-fist, with a wide window for loose C hands. */
 function cBentPartial(ratio: number): number {
@@ -438,6 +438,13 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
           score: sigmoid((D_LEAD_CENTER - (ratios.index - (ratios.middle + ratios.ring) / 2)) / D_LEAD_WIDTH),
           hint: 'Curve your index finger like the others',
         },
+        // Tightened against relaxed / in-between hands (fingers apart, thumb
+        // resting off to the side), using real C ranges (docs/calibration.md).
+        { score: below(togetherGap, 0.3, 0.02), hint: 'Keep your fingers together in the C' },
+        { score: below(features.thumbToMiddleTip, 0.86, 0.03), hint: 'Bring your thumb round to face your fingertips' },
+        { score: below(fingertipsToThumb, 0.86, 0.03), hint: 'Bring your thumb round to face your fingertips' },
+        { score: below(features.thumbToIndexTip, 0.8, 0.03), hint: 'Close the C a little: thumb closer to your index finger' },
+        { score: below(thumbIndexAngle, 36, 3), hint: 'Point your thumb toward your fingertips, under the C' },
       ]);
     }
 

@@ -93,3 +93,28 @@ is the rule's threshold (0.42) rather than the real-hand range.
 The controlled-eval set stays low (D 1%, F 26%, G 22%). It is filmed with
 the wrist out of frame and the hand side-on, which skews every
 measurement taken from the wrist. That's issue #2 (joint angles).
+
+## C tightened (user report: "C accepts anything"), Dec 16
+
+Real dataset signs almost never passed as C: 0.5% of 5,327 hands of letters
+we don't recognize (H K M N P Q R U V W X) did. The leak came from
+**relaxed, in-between hands**, which the dataset doesn't contain. 24.6% of
+synthetic relaxed hands (random blends of open, fist, A, B and O with
+jitter) passed as C. Compared with real C hands (95th percentile), those
+hands had the fingers further apart (0.36 vs 0.28) and the thumb not facing
+the fingertips (0.90 vs 0.81).
+
+C now also requires, using real-C ranges: fingers together (spread < 0.30),
+thumb facing the fingertips (thumb to middle tip < 0.86, fingertips to
+thumb < 0.86, thumb to index tip < 0.80, thumb angle < 36°), and a narrower
+bend window (ratio 0.97–1.26).
+
+| | Before | After |
+| --- | --- | --- |
+| Relaxed hands passing as C | 24.6% | **6.4%** |
+| Real C confirmed (train) | 93.6% | **96.1%** |
+| Real C confirmed (test, n=29) | 89.7% | 82.8% |
+| Unrecognized letters passing as C | 0.5% | 0.7% |
+
+The C fixture's thumb pointed away from the fingers (75°). It was refit to
+match a real C (24°, 0.55 from the index tip).

@@ -14,8 +14,10 @@ function looseC(t: number, opts = {}) {
   });
 }
 
-describe('loose C (real hands are rarely textbook)', () => {
-  for (const t of [0.3, 0.5, 0.6]) {
+describe('C: tolerant of a slightly loose C, strict about what is not a C', () => {
+  // Real C (Mendeley data): fingertips stay within ~0.8 palm of the thumb.
+  // Opening the fingers further makes the hand stop being a C.
+  for (const t of [0.1, 0.2]) {
     it(`accepts a C with fingers ${t * 100}% straightened`, () => {
       const hand = looseC(t);
       expect(scoreLetter(hand, 'C').score).toBeGreaterThanOrEqual(0.7);
@@ -24,7 +26,7 @@ describe('loose C (real hands are rarely textbook)', () => {
   }
 
   it('accepts a loose C seen rotated and mirrored', () => {
-    const hand = looseC(0.5, { rotateDeg: 70, mirror: true });
+    const hand = looseC(0.15, { rotateDeg: 70, mirror: true });
     expect(rankLetters(hand)[0]!.letter).toBe('C');
   });
 
@@ -39,5 +41,16 @@ describe('loose C (real hands are rarely textbook)', () => {
   it('keeps A and D away from C', () => {
     expect(scoreLetter(makeHand('A'), 'C').score).toBeLessThan(0.5);
     expect(scoreLetter(makeHand('D'), 'C').score).toBeLessThan(0.5);
+  });
+
+  it('rejects a hand opened well past a C', () => {
+    expect(scoreLetter(looseC(0.5), 'C').score).toBeLessThan(0.5);
+  });
+
+  it('rejects the open hand and the B hand at every angle', () => {
+    for (const opts of [{}, { rotateDeg: 90 }, { mirror: true }]) {
+      expect(scoreLetter(makeHand('open', opts), 'C').score).toBeLessThan(0.5);
+      expect(scoreLetter(makeHand('B', opts), 'C').score).toBeLessThan(0.5);
+    }
   });
 });
