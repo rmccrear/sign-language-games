@@ -381,3 +381,11 @@ look-alikes). deepseek-ultrafast did it in **1 round, 16s**: the shared
 function, tests for every branch, and both screens. Browser QA found one gap:
 after the confirm, Hold It! fell back to "Good, hold it there…". Claude fixed
 it by hand ("Got it! ✓").
+
+### Sign Quest: no time limit
+
+User: Quest players need time to read and decide, not just sign. Claude
+specced removing the 10s attempt clock and "Time's up" card from Sign Quest
+only (Hold It! keeps its drill timer). deepseek-ultrafast: **1 round, 8.6s**,
+−111 lines, with greps checking that the clock is gone and the look-alike
+hints and hold cue stay.
