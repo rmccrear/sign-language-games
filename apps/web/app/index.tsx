@@ -10,12 +10,15 @@ import {
 } from 'react-native';
 import {
   LETTER_PACKS,
+  MASTERY_HITS,
+  REVIEW_SESSION_SIZE,
   isPackUnlocked,
   lessonsInPack,
+  reviewSummary,
   signPhase,
   type Mastery,
 } from '@sign-language-games/shared';
-import { useProgress } from '../src/progress/ProgressProvider';
+import { todayLocal, useProgress } from '../src/progress/ProgressProvider';
 import { SIGN_IMAGES, fitSign } from '../src/lib/signImages';
 
 const MASTERY_BADGE: Record<Mastery, { label: string; color: string }> = {
@@ -32,6 +35,10 @@ export default function Home() {
   const tileWidth = Math.floor((contentWidth - 3 * 10) / 4);
   const levelSpan = level.intoLevel + level.forNext;
   const levelPct = levelSpan > 0 ? Math.round((level.intoLevel / levelSpan) * 100) : 0;
+  const summary = reviewSummary(progress, todayLocal());
+  const dueCount = summary.dueCount;
+  const scheduled = summary.scheduled;
+  const readyCount = Math.min(dueCount, REVIEW_SESSION_SIZE);
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
@@ -62,14 +69,57 @@ export default function Home() {
         </View>
       </View>
 
+      {/* From Memory */}
+      <View style={styles.section}>
+        {dueCount > 0 ? (
+          <Link href="/review" asChild>
+            <Pressable
+              style={StyleSheet.flatten([styles.card, styles.modeCard, styles.memoryDue])}
+              accessibilityRole="link"
+            >
+              <View style={styles.modeText}>
+                <Text style={[styles.modeTitle, styles.memoryTextLight]}>🧠 From Memory</Text>
+                <Text style={[styles.modeDesc, styles.memoryTextLight]}>
+                  {`${readyCount} sign${readyCount === 1 ? '' : 's'} ready`}
+                </Text>
+              </View>
+              <Text style={[styles.modeArrow, styles.memoryTextLight]}>→</Text>
+            </Pressable>
+          </Link>
+        ) : (
+          <View style={StyleSheet.flatten([styles.card, styles.modeCard])}>
+            <View style={styles.modeText}>
+              <Text style={styles.modeTitle}>🧠 From Memory</Text>
+              {scheduled > 0 ? (
+                <>
+                  <Text style={styles.modeDesc}>
+                    {summary.nextInDays === 1
+                      ? 'All caught up. Next round tomorrow.'
+                      : `All caught up. Next round in ${summary.nextInDays ?? 1} days.`}
+                  </Text>
+                  <Link href="/review" style={styles.memoryLink}>
+                    Play a free round
+                  </Link>
+                </>
+              ) : (
+                <Text style={styles.modeDesc}>Learn your first signs to open this.</Text>
+              )}
+            </View>
+          </View>
+        )}
+      </View>
+
       {/* Sign Deck */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>🗂️ Sign Deck</Text>
         {LETTER_PACKS.map((packLetters, i) => {
           const lessons = lessonsInPack(i);
           const unlocked = isPackUnlocked(progress, i);
-          const fromMemory = packLetters.filter(
+          const practiced = packLetters.filter(
             (letter) => signPhase(progress.deck[letter]) === 2,
+          ).length;
+          const recalled = packLetters.filter(
+            (letter) => progress.deck[letter].box >= 2,
           ).length;
           const prevPack = i > 0 ? LETTER_PACKS[i - 1] : undefined;
           const isNewPack =
@@ -89,7 +139,7 @@ export default function Home() {
                   ) : null}
                 </View>
                 <Text style={styles.packProgress}>
-                  {fromMemory}/{packLetters.length} from memory
+                  {`Guided ${practiced}/${packLetters.length} · From memory ${recalled}/${packLetters.length}`}
                 </Text>
               </View>
 
@@ -141,7 +191,7 @@ export default function Home() {
 
               {!unlocked && prevPack ? (
                 <Text style={styles.lockCaption}>
-                  Unlocks when you can sign {prevPack.join(', ')} from memory.
+                  Unlocks after {MASTERY_HITS.practiced} exact signs of each: {prevPack.join(', ')}.
                 </Text>
               ) : null}
             </View>
@@ -265,7 +315,14 @@ const styles = StyleSheet.create({
   },
   packTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   packTitle: { fontSize: 16, fontWeight: '900', color: '#2B2D42' },
-  packProgress: { fontSize: 13, fontWeight: '800', color: '#7A6A55' },
+  packProgress: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#7A6A55',
+    flexShrink: 1,
+    textAlign: 'right',
+    marginLeft: 8,
+  },
   newPill: {
     backgroundColor: '#DFF5F2',
     borderRadius: 999,
@@ -321,6 +378,15 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
+  },
+  memoryDue: { backgroundColor: '#2EC4B6' },
+  memoryTextLight: { color: '#FFFFFF' },
+  memoryLink: {
+    marginTop: 6,
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#3A86FF',
+    textDecorationLine: 'underline',
   },
   modeEmoji: { fontSize: 32, marginRight: 14 },
   modeText: { flex: 1 },
