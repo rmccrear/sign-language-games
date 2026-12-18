@@ -78,9 +78,9 @@ letters. "Top guess" means the right letter scored highest of the 24.
 
 | Image set | Hands | Top guess correct | Accepted | A wrong letter also accepted |
 | --- | --- | --- | --- | --- |
-| Training (used to tune the rules) | 15,994 | 96.1% | 96.7% | 8.5% |
-| Test | 690 | **93.3%** | 94.5% | 13.9% |
-| Controlled evaluation (harder) | 10,743 | **60.0%** | 56.7% | 35.1% |
+| Training (used to tune the rules) | 15,994 | 96.5% | 96.8% | 7.2% |
+| Test | 690 | **95.2%** | 94.8% | 8.1% |
+| Controlled evaluation (harder) | 10,743 | **62.2%** | 57.6% | 28.2% |
 
 Neither check set is fully independent. The fist rules (S, T, E, M, N) were
 tuned partly on the controlled set, and we looked at test results while working.
@@ -100,10 +100,8 @@ To reproduce this, follow [docs/calibration.md](docs/calibration.md), then run
 - Some letters rarely earn an "exact" on the harder images: D 0%, V 6% (only 36
   hands), G 15%, F 21%, K 33%, R 40%. A player could get stuck on one, because
   the next pack needs three exact signs of each letter.
-- **S got worse** when M and N were added. On 30 test images its exact rate fell
-  from 73% to 63%, and it is the top guess only 50% of the time (was 73%).
 - No fluent Deaf signer has reviewed the lessons or the letter order yet.
-- Relaxed, half-closed hands can sometimes pass as C, S or E.
+- Relaxed, half-closed hands can sometimes pass as C or S.
 - We have not yet measured how much players learn.
 - This is a starting point for fingerspelling, not a replacement for Deaf-led
   instruction. ASL is a full language, and fingerspelling is one small part.
