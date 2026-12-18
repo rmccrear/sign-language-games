@@ -473,6 +473,7 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
         size={332}
         highlight={cameraHighlight}
         debug={showDebug}
+        idle={reading || continuing !== null}
       >
         <View style={styles.cameraStatus}>{renderStatus(false)}</View>
       </HandCamera>
@@ -501,6 +502,7 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
             size={150}
             highlight={cameraHighlight}
             debug={showDebug}
+            idle={reading || continuing !== null}
           />
           <View style={styles.cameraBarBody}>{renderStatus(true)}</View>
         </View>

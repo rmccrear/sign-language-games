@@ -18,6 +18,8 @@ export type HandCameraProps = {
   size?: number;
   /** Show a small tracker diagnostics badge (fps, status). */
   debug?: boolean;
+  /** No hand is expected right now (the player is reading), so do not treat one as missing. */
+  idle?: boolean;
   children?: ReactNode;
 };
 
@@ -50,6 +52,13 @@ const LOST_HAND_MS = 600;
 /** How long a hand must be tracked before the video goes away, so one false detection does not hide it. */
 const FOUND_HAND_MS = 300;
 
+/**
+ * How long without a hand before the video returns with a "move it back" hint.
+ * The tracker misses hands that fill the frame. Long enough that dropping a
+ * hand between signs does not bring the video back.
+ */
+const MISSING_HAND_MS = 3000;
+
 /** Absolute-fill style (this react-native version lacks absoluteFillObject). */
 const ABSOLUTE_FILL = {
   position: 'absolute',
@@ -62,6 +71,7 @@ const ABSOLUTE_FILL = {
 /**
  * Webcam view that helps the player get their hand in frame: it starts as a
  * mirrored video, then shows only the hand marks once a hand has been found.
+ * The video returns if the hand goes missing for a while.
  * Web only; on native we render a friendly card.
  */
 export function HandCamera(props: HandCameraProps) {
@@ -84,6 +94,7 @@ function WebHandCamera({
   highlight = 'none',
   size,
   debug = false,
+  idle = false,
   children,
 }: HandCameraProps) {
   const {
@@ -114,15 +125,28 @@ function WebHandCamera({
 
   const trackingReady = trackerStatus === 'ready';
 
-  // Stays true when the hand leaves: players drop their hand between signs, and
-  // the video should not flash back each time.
   const [handFound, setHandFound] = useState(false);
+  const [handMissing, setHandMissing] = useState(false);
   const handVisible = hand !== null;
   useEffect(() => {
-    if (!handVisible || handFound) return;
-    const id = setTimeout(() => setHandFound(true), FOUND_HAND_MS);
+    if (!trackingReady) return;
+    if (handVisible) {
+      const id = setTimeout(() => {
+        setHandFound(true);
+        setHandMissing(false);
+      }, FOUND_HAND_MS);
+      return () => clearTimeout(id);
+    }
+    if (idle) {
+      setHandMissing(false);
+      return;
+    }
+    const id = setTimeout(() => {
+      setHandFound(false);
+      setHandMissing(true);
+    }, MISSING_HAND_MS);
     return () => clearTimeout(id);
-  }, [handVisible, handFound]);
+  }, [trackingReady, handVisible, idle]);
   const showVideo = trackingReady && !handFound;
 
   const view = loadView(load, Date.now());
@@ -224,7 +248,11 @@ function WebHandCamera({
 
     if (cameraStatus === 'ready') {
       if (trackerStatus === 'error') return trackerError ?? 'Could not load hand tracking.';
-      if (trackerStatus === 'ready' && !hand) return 'Hold your hand up to the camera ✋';
+      if (trackerStatus === 'ready' && !hand) {
+        return handMissing
+          ? "Can't see your hand? Move it back a little ✋"
+          : 'Hold your hand up to the camera ✋';
+      }
     }
 
     return null;
