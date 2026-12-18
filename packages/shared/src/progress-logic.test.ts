@@ -10,6 +10,7 @@ import {
 } from './progress-logic';
 import { XP, MASTERY_HITS, type Progress, type SignRecord } from './progress';
 import { SIGN_LETTERS, type SignLetter } from './hand';
+import { addDays } from './review';
 import { LESSONS, lessonsInPack } from './lessons';
 
 const TODAY = '2024-06-10';
@@ -26,7 +27,7 @@ describe('initialProgress', () => {
     expect(p.lastPlayed).toBeNull();
     expect(p.endings).toEqual([]);
     for (const letter of ['A', 'B', 'C', 'D'] as SignLetter[]) {
-      expect(p.deck[letter]).toEqual({ mastery: 'new', hits: 0, bestMs: null });
+      expect(p.deck[letter]).toEqual({ mastery: 'new', hits: 0, bestMs: null, box: 0, due: null });
     }
   });
 
@@ -95,10 +96,11 @@ describe('lesson-viewed', () => {
     const p = initialProgress();
     const q: Progress = {
       ...p,
-      deck: { ...p.deck, C: { mastery: 'fluent', hits: 20, bestMs: 500 } },
+      deck: { ...p.deck, C: { mastery: 'fluent', hits: 20, bestMs: 500, box: 5, due: '2024-06-20' } },
     };
     const out = applyProgressEvent(q, { type: 'lesson-viewed', letter: 'C' }, TODAY);
     expect(out.deck.C.mastery).toBe('fluent');
+    expect(out.deck.C.box).toBe(5);
   });
 });
 
@@ -145,7 +147,7 @@ describe('sign-confirmed', () => {
 describe('sign-confirmed close (exact: false)', () => {
   test('awards XP.closeSign and leaves hits, mastery and bestMs alone', () => {
     const base = initialProgress();
-    const record: SignRecord = { mastery: 'practiced', hits: 5, bestMs: 1600 };
+    const record: SignRecord = { mastery: 'practiced', hits: 5, bestMs: 1600, box: 2, due: TODAY };
     const p: Progress = { ...base, deck: { ...base.deck, T: record } };
     const out = applyProgressEvent(
       p,
@@ -171,9 +173,7 @@ describe('sign-confirmed close (exact: false)', () => {
       { type: 'sign-confirmed', letter: 'E', ms: 2000, source: 'practice', exact: false },
       TODAY,
     );
-    expect(out.deck.E.mastery).toBe('seen');
-    expect(out.deck.E.hits).toBe(0);
-    expect(out.deck.E.bestMs).toBeNull();
+    expect(out.deck.E).toEqual({ mastery: 'seen', hits: 0, bestMs: null, box: 0, due: null });
   });
 
   test('exact: true behaves exactly like the old exact confirmation', () => {
@@ -186,6 +186,80 @@ describe('sign-confirmed close (exact: false)', () => {
     expect(out.deck.A.hits).toBe(1);
     expect(out.deck.A.bestMs).toBe(1200);
     expect(out.deck.A.mastery).toBe('seen');
+  });
+});
+
+describe('spaced review schedule', () => {
+  const scheduledRecord = (box: number, due: string | null): SignRecord => ({
+    mastery: 'practiced',
+    hits: MASTERY_HITS.practiced,
+    bestMs: 2000,
+    box,
+    due,
+  });
+  const withRecord = (letter: SignLetter, record: SignRecord): Progress => {
+    const base = initialProgress();
+    return { ...base, deck: { ...base.deck, [letter]: record } };
+  };
+
+  test('the exact hit that makes a letter practiced schedules it: box 1, due today', () => {
+    let p = initialProgress();
+    for (let i = 1; i < MASTERY_HITS.practiced; i++) {
+      p = applyProgressEvent(p, { type: 'sign-confirmed', letter: 'A', ms: 2000, source: 'practice' }, TODAY);
+      expect([p.deck.A.box, p.deck.A.due]).toEqual([0, null]);
+    }
+    p = applyProgressEvent(p, { type: 'sign-confirmed', letter: 'A', ms: 2000, source: 'practice' }, TODAY);
+    expect([p.deck.A.box, p.deck.A.due]).toEqual([1, TODAY]);
+  });
+
+  test('an exact spell of a due letter applies the clean rule; other sources leave the schedule alone', () => {
+    const p = withRecord('A', scheduledRecord(2, TODAY));
+    const q = applyProgressEvent(p, { type: 'sign-confirmed', letter: 'A', ms: 2000, source: 'spell' }, TODAY);
+    expect([q.deck.A.box, q.deck.A.due]).toEqual([3, addDays(TODAY, 3)]);
+    for (const source of ['practice', 'story', 'review'] as const) {
+      const r = applyProgressEvent(p, { type: 'sign-confirmed', letter: 'A', ms: 2000, source }, TODAY);
+      expect([r.deck.A.box, r.deck.A.due]).toEqual([2, TODAY]);
+    }
+  });
+
+  test('review-graded: clean up, peeked down (never below 1), missed keeps the box; no xp; ignored unless due', () => {
+    const p = withRecord('A', scheduledRecord(4, TODAY));
+    const clean = applyProgressEvent(p, { type: 'review-graded', letter: 'A', outcome: 'clean' }, TODAY);
+    expect([clean.deck.A.box, clean.deck.A.due, clean.xp]).toEqual([5, addDays(TODAY, 14), p.xp]);
+    const peeked = applyProgressEvent(p, { type: 'review-graded', letter: 'A', outcome: 'peeked' }, TODAY);
+    expect([peeked.deck.A.box, peeked.deck.A.due]).toEqual([3, addDays(TODAY, 1)]);
+    const missed = applyProgressEvent(p, { type: 'review-graded', letter: 'A', outcome: 'missed' }, TODAY);
+    expect([missed.deck.A.box, missed.deck.A.due]).toEqual([4, addDays(TODAY, 1)]);
+    const atBox1 = applyProgressEvent(
+      withRecord('B', scheduledRecord(1, TODAY)),
+      { type: 'review-graded', letter: 'B', outcome: 'peeked' },
+      TODAY,
+    );
+    expect([atBox1.deck.B.box, atBox1.deck.B.due]).toEqual([1, addDays(TODAY, 1)]);
+    // Not due: ignored, so a letter moves at most one box a day.
+    const future = withRecord('C', scheduledRecord(3, '2024-06-20'));
+    const ignored = applyProgressEvent(future, { type: 'review-graded', letter: 'C', outcome: 'clean' }, TODAY);
+    expect(ignored.deck.C).toEqual(future.deck.C);
+  });
+
+  test('normalizeProgress keeps valid box/due and repairs the rest', () => {
+    const raw = {
+      xp: 0,
+      streak: 0,
+      lastPlayed: null,
+      endings: [],
+      deck: {
+        A: { mastery: 'practiced', hits: 3, bestMs: null, box: 4, due: '2024-06-20' },
+        B: { mastery: 'practiced', hits: 3, bestMs: null, box: 0, due: '2024-06-20' },
+        C: { mastery: 'fluent', hits: 10, bestMs: null },
+        D: { mastery: 'seen', hits: 1, bestMs: null, box: 2, due: 'tomorrow' },
+      },
+    };
+    const p = normalizeProgress(raw);
+    expect(p.deck.A).toEqual({ mastery: 'practiced', hits: 3, bestMs: null, box: 4, due: '2024-06-20' });
+    expect(p.deck.B).toEqual({ mastery: 'practiced', hits: 3, bestMs: null, box: 2, due: null });
+    expect(p.deck.C).toEqual({ mastery: 'fluent', hits: 10, bestMs: null, box: 3, due: null });
+    expect(p.deck.D).toEqual({ mastery: 'seen', hits: 1, bestMs: null, box: 2, due: null });
   });
 });
 
@@ -274,22 +348,22 @@ describe('levelFromXp', () => {
 
 describe('signPhase', () => {
   test('new -> 1', () => {
-    const record: SignRecord = { mastery: 'new', hits: 0, bestMs: null };
+    const record: SignRecord = { mastery: 'new', hits: 0, bestMs: null, box: 0, due: null };
     expect(signPhase(record)).toBe(1);
   });
 
   test('seen -> 1', () => {
-    const record: SignRecord = { mastery: 'seen', hits: 1, bestMs: 2000 };
+    const record: SignRecord = { mastery: 'seen', hits: 1, bestMs: 2000, box: 0, due: null };
     expect(signPhase(record)).toBe(1);
   });
 
   test('practiced -> 2', () => {
-    const record: SignRecord = { mastery: 'practiced', hits: 3, bestMs: 1500 };
+    const record: SignRecord = { mastery: 'practiced', hits: 3, bestMs: 1500, box: 1, due: null };
     expect(signPhase(record)).toBe(2);
   });
 
   test('fluent -> 2', () => {
-    const record: SignRecord = { mastery: 'fluent', hits: 10, bestMs: 800 };
+    const record: SignRecord = { mastery: 'fluent', hits: 10, bestMs: 800, box: 2, due: null };
     expect(signPhase(record)).toBe(2);
   });
 
@@ -327,6 +401,7 @@ describe('immutability', () => {
       { type: 'sign-confirmed', letter: 'B', ms: 800, source: 'practice' },
       { type: 'story-choice', sceneId: 's1', letter: 'C' },
       { type: 'ending-reached', sceneId: 'e1' },
+      { type: 'review-graded', letter: 'D', outcome: 'clean' },
     ];
     for (const e of events) {
       const p = withLastPlayed(initialProgress(), '2024-06-09', 2);
@@ -372,12 +447,12 @@ describe('normalizeProgress', () => {
     expect(p.streak).toBe(2);
     expect(p.lastPlayed).toBe('2024-06-09');
     expect(p.endings).toEqual(['end-a']);
-    expect(p.deck.A).toEqual({ mastery: 'fluent', hits: 12, bestMs: 700 });
-    expect(p.deck.B).toEqual({ mastery: 'practiced', hits: 3, bestMs: 1600 });
-    expect(p.deck.C).toEqual({ mastery: 'seen', hits: 1, bestMs: null });
-    expect(p.deck.D).toEqual({ mastery: 'new', hits: 0, bestMs: null });
+    expect(p.deck.A).toEqual({ mastery: 'fluent', hits: 12, bestMs: 700, box: 3, due: null });
+    expect(p.deck.B).toEqual({ mastery: 'practiced', hits: 3, bestMs: 1600, box: 2, due: null });
+    expect(p.deck.C).toEqual({ mastery: 'seen', hits: 1, bestMs: null, box: 0, due: null });
+    expect(p.deck.D).toEqual({ mastery: 'new', hits: 0, bestMs: null, box: 0, due: null });
     for (const letter of ['O', 'L', 'I', 'Y', 'F', 'G'] as SignLetter[]) {
-      expect(p.deck[letter]).toEqual({ mastery: 'new', hits: 0, bestMs: null });
+      expect(p.deck[letter]).toEqual({ mastery: 'new', hits: 0, bestMs: null, box: 0, due: null });
     }
   });
 
@@ -400,8 +475,8 @@ describe('normalizeProgress', () => {
       endings: [],
     };
     const p = normalizeProgress(raw);
-    expect(p.deck.A).toEqual({ mastery: 'new', hits: 0, bestMs: null });
-    expect(p.deck.B).toEqual({ mastery: 'new', hits: 0, bestMs: null });
+    expect(p.deck.A).toEqual({ mastery: 'new', hits: 0, bestMs: null, box: 0, due: null });
+    expect(p.deck.B).toEqual({ mastery: 'new', hits: 0, bestMs: null, box: 0, due: null });
     expect(p.xp).toBe(10);
   });
 
@@ -491,7 +566,7 @@ describe('packs', () => {
 
   test('pack-0 letters all fluent: pack 1 unlocked', () => {
     const base = initialProgress();
-    const fluent: SignRecord = { mastery: 'fluent', hits: MASTERY_HITS.fluent, bestMs: 900 };
+    const fluent: SignRecord = { mastery: 'fluent', hits: MASTERY_HITS.fluent, bestMs: 900, box: 3, due: null };
     const p: Progress = {
       ...base,
       deck: { ...base.deck, A: fluent, B: fluent, C: fluent, D: fluent },

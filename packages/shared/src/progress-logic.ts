@@ -9,11 +9,13 @@ import {
   type NormalizeProgress,
   type Progress,
   type ProgressEvent,
+  type ReviewOutcome,
   type SignPhaseOf,
   type SignRecord,
   type UnlockedLetters,
 } from './progress';
 import { LETTER_PACKS, SIGN_LETTERS, type SignLetter } from './hand';
+import { REVIEW_DAYS, REVIEW_MAX_BOX, addDays, isDue } from './review';
 
 /**
  * Level thresholds: finishing level n (i.e. reaching level n+1) requires a
@@ -44,16 +46,7 @@ export function levelFromXp(xp: number): {
 
 /** Yesterday of a local YYYY-MM-DD date string, via UTC date math. */
 function yesterdayOf(today: string): string {
-  // `Number(...)` keeps the previous `map(Number)` coercion semantics
-  // (undefined -> NaN) while satisfying noUncheckedIndexedAccess.
-  const parts = today.split('-');
-  const y = Number(parts[0]);
-  const m = Number(parts[1]);
-  const d = Number(parts[2]);
-  const t = Date.UTC(y, m - 1, d);
-  const y2 = new Date(t - 86_400_000);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${y2.getUTCFullYear()}-${pad(y2.getUTCMonth() + 1)}-${pad(y2.getUTCDate())}`;
+  return addDays(today, -1);
 }
 
 /**
@@ -63,7 +56,7 @@ function yesterdayOf(today: string): string {
 export const initialProgress: InitialProgress = () => {
   const deck: Record<SignLetter, SignRecord> = {} as Record<SignLetter, SignRecord>;
   for (const letter of SIGN_LETTERS) {
-    deck[letter] = { mastery: 'new', hits: 0, bestMs: null };
+    deck[letter] = { mastery: 'new', hits: 0, bestMs: null, box: 0, due: null };
   }
   return {
     xp: 0,
@@ -144,6 +137,25 @@ function copyDeck(deck: Record<SignLetter, SignRecord>): Record<SignLetter, Sign
 }
 
 /**
+ * One From Memory outcome on a letter that is due (docs/learning-strategy.md
+ * section 3). clean: one box up (capped at REVIEW_MAX_BOX), scheduled by
+ * REVIEW_DAYS. peeked: one box down, never below 1, due tomorrow. missed: the
+ * box is kept, due tomorrow (a miss never moves a letter down). No XP.
+ */
+function applyReviewOutcome(record: SignRecord, outcome: ReviewOutcome, today: string): void {
+  if (outcome === 'clean') {
+    const box = Math.min(REVIEW_MAX_BOX, record.box + 1);
+    record.box = box;
+    record.due = addDays(today, REVIEW_DAYS[box] ?? 30);
+  } else if (outcome === 'peeked') {
+    record.box = Math.max(1, record.box - 1);
+    record.due = addDays(today, 1);
+  } else {
+    record.due = addDays(today, 1);
+  }
+}
+
+/**
  * Pure, immutable progress reducer. Never mutates `p`; returns a new Progress
  * with no shared mutable structure with the input (deck records and endings
  * array are always copied).
@@ -186,6 +198,16 @@ export const applyProgressEvent: ApplyProgressEvent = (p, e, today) => {
       prev.hits = hits;
       prev.mastery = masteryFromHits(hits);
       prev.bestMs = prev.bestMs === null ? e.ms : Math.min(prev.bestMs, e.ms);
+      // Spaced review (docs/learning-strategy.md section 3): the hit that
+      // makes a letter practiced (or fluent) schedules it; an exact spell of
+      // a due letter counts as a clean review. Nothing else moves the
+      // schedule.
+      if (prev.box === 0 && (prev.mastery === 'practiced' || prev.mastery === 'fluent')) {
+        prev.box = 1;
+        prev.due = today;
+      } else if (e.source === 'spell' && isDue(prev, today)) {
+        applyReviewOutcome(prev, 'clean', today);
+      }
       break;
     }
     case 'word-spelled': {
@@ -204,6 +226,14 @@ export const applyProgressEvent: ApplyProgressEvent = (p, e, today) => {
         xp += XP.newEnding;
         endings.push(e.sceneId);
       }
+      break;
+    }
+    case 'review-graded': {
+      // One card of a From Memory round. No XP (an exact hit also sends
+      // 'sign-confirmed' with source 'review'), and the schedule only moves
+      // when the letter is due, so a letter moves at most one box a day.
+      const prev = deck[e.letter];
+      if (isDue(prev, today)) applyReviewOutcome(prev, e.outcome, today);
       break;
     }
     default: {
@@ -233,6 +263,11 @@ function isMastery(v: unknown): v is Mastery {
   return v === 'new' || v === 'seen' || v === 'practiced' || v === 'fluent';
 }
 
+/** Narrow `unknown` to a valid local YYYY-MM-DD due date (or null). */
+function isDueDate(v: unknown): v is string | null {
+  return v === null || (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v));
+}
+
 /**
  * Normalize anything parsed from storage into a valid Progress. Pure.
  * Unusable input yields initialProgress(); known deck records are kept (copied)
@@ -254,11 +289,27 @@ export const normalizeProgress: NormalizeProgress = (raw) => {
     for (const letter of SIGN_LETTERS) {
       const rec = rawDeck[letter];
       if (!isRecord(rec)) continue;
-      const { mastery, hits, bestMs } = rec;
+      const { mastery, hits, bestMs, box, due } = rec;
       if (!isMastery(mastery)) continue;
       if (typeof hits !== 'number') continue;
       if (!(typeof bestMs === 'number' || bestMs === null)) continue;
-      deck[letter] = { mastery, hits, bestMs };
+      // Spaced review box/due: kept when valid. A missing or invalid box (or
+      // 0 while practiced/fluent, which old saves never had) starts the
+      // letter scheduled with a cleared date; an invalid due date alone just
+      // clears the date.
+      const boxNum = typeof box === 'number' ? box : Number.NaN;
+      const boxOk =
+        (Number.isInteger(boxNum) && boxNum >= 1 && boxNum <= REVIEW_MAX_BOX) ||
+        (boxNum === 0 && (mastery === 'new' || mastery === 'seen'));
+      const nextBox = boxOk
+        ? boxNum
+        : mastery === 'fluent'
+          ? 3
+          : mastery === 'practiced'
+            ? 2
+            : 0;
+      const nextDue = boxOk && isDueDate(due) ? due : null;
+      deck[letter] = { mastery, hits, bestMs, box: nextBox, due: nextDue };
     }
   }
 
