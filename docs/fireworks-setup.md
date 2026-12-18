@@ -1,7 +1,8 @@
 # Fireworks Ultra-Fast Buildathon setup
 
-Event: Dec 14–20, 2026, online. **Submissions are due Mon Dec 21, 07:59 UTC** on
-HackerSquad (a working project plus a demo video). Rules:
+Event: Dec 14–20, 2026, online. **Submissions are due Sun Dec 20,
+8:59 PM PST (Mon Dec 21, 04:59 UTC)** on HackerSquad (a working project plus a
+demo video narrated by a human; AI voiceovers are ineligible). Rules:
 <https://ultra-fast-buildathon.fireworks.ai/rules> · Help: <https://discord.gg/fireworks-ai>
 
 Registering gives **7 days of Nexus Pro free**, or $40 in credits if you
