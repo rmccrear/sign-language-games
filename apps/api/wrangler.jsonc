@@ -6,7 +6,7 @@
   "vars": {
     "FIREWORKS_BASE_URL": "https://api.fireworks.ai/inference/v1",
     "FIREWORKS_MODEL": "auto",
-    "ALLOWED_ORIGINS": "http://localhost:24680,https://sign-language-games.pages.dev,https://sign-language-games-web.fooyinfighter.workers.dev"
+    "ALLOWED_ORIGINS": "http://localhost:24680,https://sign.robertm.cc,https://sign-language-games.pages.dev,https://sign-language-games-web.fooyinfighter.workers.dev"
   },
   "ratelimits": [
     {
