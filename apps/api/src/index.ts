@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { SAMPLE_LIMITS, validateSampleTake } from "@sign-language-games/shared";
+import { GENRES, SAMPLE_LIMITS, isGenreId, validateSampleTake } from "@sign-language-games/shared";
 import type { AppEnv, Bindings } from "./bindings";
 import { generateStoryScene } from "./fireworks";
 
@@ -34,12 +34,6 @@ app.use("/samples/*", corsMiddleware);
 
 app.get("/health", (c) => c.json({ ok: true }));
 
-type GenerateBody = {
-  setting?: unknown;
-  goal?: unknown;
-  knownSigns?: unknown;
-};
-
 app.post("/story/generate", async (c) => {
   const ip = c.req.header("CF-Connecting-IP") ?? "anon";
   const { success } = await c.env.STORY_LIMITER.limit({ key: ip });
@@ -47,35 +41,21 @@ app.post("/story/generate", async (c) => {
     return c.json({ error: "Too many requests, try again in a minute" }, 429);
   }
 
-  let body: GenerateBody;
+  let body: unknown;
   try {
-    body = (await c.req.json()) as GenerateBody;
+    body = await c.req.json();
   } catch {
     return c.json({ error: "Invalid JSON body" }, 400);
   }
 
-  const errors: string[] = [];
-  if (typeof body.setting !== "string" || body.setting.length === 0) {
-    errors.push("setting must be a non-empty string");
-  }
-  if (typeof body.goal !== "string" || body.goal.length === 0) {
-    errors.push("goal must be a non-empty string");
-  }
-  if (
-    !Array.isArray(body.knownSigns) ||
-    !body.knownSigns.every((s) => typeof s === "string")
-  ) {
-    errors.push("knownSigns must be an array of strings");
-  }
-  if (errors.length > 0) {
-    return c.json({ error: "Invalid request", errors }, 400);
+  // Web builds from before genres send no `genre`; they only had the cafe story.
+  const genre = (body as { genre?: unknown } | null)?.genre ?? "everyday";
+  if (!isGenreId(genre)) {
+    const known = GENRES.map((entry) => entry.id).join(", ");
+    return c.json({ error: "Invalid request", errors: [`genre must be one of ${known}`] }, 400);
   }
 
-  const result = await generateStoryScene(c.env, {
-    setting: body.setting as string,
-    goal: body.goal as string,
-    knownSigns: body.knownSigns as string[],
-  });
+  const result = await generateStoryScene(c.env, genre);
 
   if (!result.ok) {
     return c.json({ error: result.status === 422 ? "Invalid scene" : "Upstream error", errors: result.errors }, result.status);

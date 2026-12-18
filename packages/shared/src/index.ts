@@ -1,4 +1,5 @@
 export * from './story';
+export * from './genres';
 export * from './hand';
 export * from './hold';
 export * from './smooth';

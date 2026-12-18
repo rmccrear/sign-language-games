@@ -1,10 +1,30 @@
 import { describe, expect, it } from "bun:test";
-import { INTENT_CATEGORIES, categoryGuide, checkIntentDiversity } from "./intents";
+import {
+  ADVENTURE_CATEGORIES,
+  CONVERSATION_CATEGORIES,
+  categoryGuide,
+  checkIntentDiversity as checkDiversity,
+} from "./intents";
 
-describe("INTENT_CATEGORIES", () => {
-  it("has eight unique categories", () => {
-    expect(INTENT_CATEGORIES.length).toBe(8);
-    expect(new Set(INTENT_CATEGORIES).size).toBe(INTENT_CATEGORIES.length);
+const checkIntentDiversity = (choices: Parameters<typeof checkDiversity>[0]) =>
+  checkDiversity(choices, CONVERSATION_CATEGORIES);
+
+describe("adventure categories", () => {
+  const choices = [
+    { id: "A", category: "talk" },
+    { id: "B", category: "investigate" },
+    { id: "C", category: "use-item" },
+    { id: "D", category: "be-bold" },
+  ];
+
+  it("are accepted for adventures and rejected for conversations", () => {
+    expect(checkDiversity(choices, ADVENTURE_CATEGORIES)).toEqual({ ok: true });
+    expect(checkDiversity(choices, CONVERSATION_CATEGORIES).ok).toBe(false);
+  });
+
+  it("does not accept names inherited from Object", () => {
+    const result = checkDiversity([{ id: "A", category: "constructor" }], ADVENTURE_CATEGORIES);
+    expect(result.ok).toBe(false);
   });
 });
 
@@ -99,15 +119,16 @@ describe("checkIntentDiversity", () => {
 });
 
 describe("categoryGuide", () => {
-  it("lists every category once with a meaning and an example", () => {
-    const guide = categoryGuide();
-    const lines = guide.split("\n").filter((line) => line.startsWith("- "));
-    expect(lines.length).toBe(INTENT_CATEGORIES.length);
-    for (const category of INTENT_CATEGORIES) {
-      expect(guide).toContain(`${category}:`);
-    }
-    for (const line of lines) {
-      expect(line).toContain("Example:");
-    }
-  });
+  for (const categories of [CONVERSATION_CATEGORIES, ADVENTURE_CATEGORIES]) {
+    it(`lists every category once with a meaning and an example (${Object.keys(categories)[0]}...)`, () => {
+      const lines = categoryGuide(categories).split("\n");
+      const names = Object.keys(categories);
+      expect(names.length).toBe(8);
+      expect(lines.length).toBe(names.length);
+      names.forEach((name, index) => {
+        expect(lines[index]).toStartWith(`- ${name}: `);
+        expect(lines[index]).toContain("Example:");
+      });
+    });
+  }
 });

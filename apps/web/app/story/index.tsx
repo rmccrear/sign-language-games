@@ -1,8 +1,9 @@
 import {
   CHOICE_IDS,
   HOLD_MS,
-  INTRO_SCENE_ID,
   SIGN_LETTERS,
+  genreEndingIds,
+  getGenre,
   getScene,
   holdCue,
   isPackUnlocked,
@@ -11,6 +12,7 @@ import {
   spellStart,
   spellStep,
   type ContextGrade,
+  type GenreId,
   type SignLetter,
   type SpellState,
   type StoryChoice,
@@ -38,19 +40,9 @@ import { SIGN_ASPECT, SIGN_IMAGES, fitSign } from '../../src/lib/signImages';
 import { useProgress } from '../../src/progress/ProgressProvider';
 import XpToast from '../../src/progress/XpToast';
 import { SpellWord, type SpellWordProps } from '../../src/spell/SpellWord';
+import { GenrePicker } from '../../src/story/GenrePicker';
+import { loadGenre, saveGenre } from '../../src/story/genreStore';
 
-const KNOWN_SIGNS: readonly string[] = [
-  'hello',
-  'thank you',
-  'goodbye',
-  'hungry',
-  'water',
-  'coffee',
-  'bus',
-  'north',
-];
-const SETTING = 'a busy station cafe';
-const GOAL = 'order something to eat and find your way around the station';
 const XP_PER_CHOICE = 15;
 
 type GenerateResponse = { scene: StoryScene };
@@ -75,13 +67,6 @@ const ACCENTS: Record<StoryChoiceId, string> = {
   D: COLORS.yellow,
 };
 
-/** A scene is terminal when every choice loops back to the intro (or it is missing). */
-function isTerminalScene(scene: StoryScene | undefined): boolean {
-  if (!scene) return true;
-  if (scene.choices.length === 0) return true;
-  return scene.choices.every((choice) => choice.nextSceneId === INTRO_SCENE_ID);
-}
-
 function isChoiceId(value: string): value is StoryChoiceId {
   return value === 'A' || value === 'B' || value === 'C' || value === 'D';
 }
@@ -90,14 +75,38 @@ function isSignLetter(value: string): value is SignLetter {
   return (SIGN_LETTERS as readonly string[]).includes(value);
 }
 
+/** Sign Quest: pick a genre (the last one is remembered), then play its story. */
 export default function Story() {
+  const { progress } = useProgress();
+  const [genreId, setGenreId] = useState<GenreId | null>(loadGenre);
+
+  if (genreId === null) {
+    return (
+      <GenrePicker
+        endings={progress.endings}
+        onPick={(id) => {
+          saveGenre(id);
+          setGenreId(id);
+        }}
+      />
+    );
+  }
+  return <StoryPlayer genreId={genreId} onChangeStory={() => setGenreId(null)} />;
+}
+
+type StoryPlayerProps = { genreId: GenreId; onChangeStory: () => void };
+
+function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
+  const genre = getGenre(genreId);
+  const { introSceneId } = genre;
+  const endingIds = genreEndingIds(genreId);
   const { width } = useWindowDimensions();
   const narrow = width < 760;
 
   const { debug, spell: spellParam } = useLocalSearchParams<{ debug?: string; spell?: string }>();
   const showDebug = debug === '1';
 
-  const [sceneId, setSceneId] = useState<string>(INTRO_SCENE_ID);
+  const [sceneId, setSceneId] = useState<string>(introSceneId);
   const [scene, setScene] = useState<StoryScene | null>(null);
   const [isGenerated, setIsGenerated] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -162,7 +171,7 @@ export default function Story() {
     );
     setSpellTiers([]);
     setCoach(null);
-  }, [scene?.id, spellMode, isGenerated]);
+  }, [scene, spellMode]);
 
   useEffect(() => {
     if (!xpToast) return;
@@ -198,7 +207,8 @@ export default function Story() {
       // Generated scenes point at scene ids that do not exist in shared data,
       // so they always resolve to an outcome card instead of a new scene.
       if (isGenerated) {
-        dispatch({ type: 'ending-reached', sceneId: choice.nextSceneId });
+        // Prefixed so a model-chosen id never counts as one of the genre's own endings.
+        dispatch({ type: 'ending-reached', sceneId: `generated:${genreId}:${choice.nextSceneId}` });
         setOutcome(choice);
         awardXp(XP_PER_CHOICE);
         // The hand that confirmed is usually still held: wait for a release.
@@ -207,7 +217,9 @@ export default function Story() {
       }
 
       const nextSceneId = choice.nextSceneId;
-      if (isTerminalScene(getScene(nextSceneId))) {
+      if (nextSceneId === introSceneId) {
+        setCelebrate('🏁 The end! Try a different path this time.');
+      } else {
         dispatch({ type: 'ending-reached', sceneId: nextSceneId });
         setCelebrate('🎉 Scene complete!');
       }
@@ -219,7 +231,7 @@ export default function Story() {
       // we do not instantly confirm the next scene's choice too.
       input.reset({ requireRelease: true });
     },
-    [scene, isGenerated, dispatch, awardXp, input],
+    [scene, isGenerated, genreId, introSceneId, dispatch, awardXp, input],
   );
 
   const handleConfirm = useCallback(
@@ -278,9 +290,7 @@ export default function Story() {
     setError(null);
     try {
       const data = await postJSON<GenerateResponse>('/story/generate', {
-        setting: SETTING,
-        goal: GOAL,
-        knownSigns: [...KNOWN_SIGNS],
+        genre: genreId,
       });
       setScene(data.scene);
       setIsGenerated(true);
@@ -295,14 +305,14 @@ export default function Story() {
     }
   };
 
-  const backToCafe = () => {
+  const backToStart = () => {
     setOutcome(null);
     setIsGenerated(false);
     setCelebrate(null);
     setStep(1);
     setPeeked(new Set());
-    setScene(getScene(INTRO_SCENE_ID) ?? null);
-    setSceneId(INTRO_SCENE_ID);
+    setScene(getScene(introSceneId) ?? null);
+    setSceneId(introSceneId);
     input.reset({ requireRelease: true });
   };
 
@@ -455,6 +465,16 @@ export default function Story() {
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>🗺️ Sign Quest</Text>
+        <View style={styles.genreBar}>
+          <Text style={styles.genreName}>
+            {genre.emoji} {genre.title} · 🏁{' '}
+            {endingIds.filter((id) => progress.endings.includes(id)).length}/{endingIds.length}{' '}
+            endings
+          </Text>
+          <Pressable accessibilityRole="button" onPress={onChangeStory} style={styles.changeStory}>
+            <Text style={styles.changeStoryText}>Change story</Text>
+          </Pressable>
+        </View>
         <Text style={styles.subtitle}>
           {spellMode
             ? 'Fingerspell a word to choose what happens next.'
@@ -502,10 +522,10 @@ export default function Story() {
                     <Text style={styles.outcomeText}>{outcome.text}</Text>
                     <Pressable
                       accessibilityRole="button"
-                      onPress={backToCafe}
+                      onPress={backToStart}
                       style={styles.backButton}
                     >
-                      <Text style={styles.backButtonText}>Back to the cafe</Text>
+                      <Text style={styles.backButtonText}>Back to the start</Text>
                     </Pressable>
                   </View>
                 ) : (
@@ -708,6 +728,22 @@ const styles = StyleSheet.create({
     marginTop: 4,
     marginBottom: 18,
     textAlign: 'center',
+  },
+  genreBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    marginTop: 4,
+  },
+  genreName: { fontSize: 15, fontWeight: '900', color: COLORS.ink },
+  changeStory: { paddingVertical: 6, paddingHorizontal: 4 },
+  changeStoryText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: COLORS.blue,
+    textDecorationLine: 'underline',
   },
   phaseLegend: {
     fontSize: 12,

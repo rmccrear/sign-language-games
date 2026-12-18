@@ -1,3 +1,4 @@
+import { genreScenes, getGenre, type GenreId } from './genres';
 import { SIGN_LETTERS } from './hand';
 
 export type StoryChoiceId = 'A' | 'B' | 'C' | 'D';
@@ -143,12 +144,19 @@ const SCENES: Record<string, StoryScene> = {
   [askingDirections.id]: askingDirections,
   [takingTheBus.id]: takingTheBus,
   [leavingPolitely.id]: leavingPolitely,
+  ...Object.fromEntries(genreScenes.map((scene) => [scene.id, scene])),
 };
 
 export const scenes: readonly StoryScene[] = Object.values(SCENES);
 
 export function getScene(id: string): StoryScene | undefined {
   return SCENES[id];
+}
+
+/** Ids of a genre's collectible endings: the scenes its opening choices lead to. */
+export function genreEndingIds(genreId: GenreId): string[] {
+  const opening = getScene(getGenre(genreId).introSceneId);
+  return (opening?.choices ?? []).map((choice) => choice.nextSceneId);
 }
 
 function isChoiceId(value: string): value is StoryChoiceId {

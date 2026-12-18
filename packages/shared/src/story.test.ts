@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test';
+import { GENRES, genreScenes, isGenreId } from './genres';
 import {
   CHOICE_IDS,
   INTRO_SCENE_ID,
+  genreEndingIds,
   getScene,
   scenes,
   validateScene,
@@ -144,11 +146,29 @@ describe('story', () => {
     }
   });
 
-  test('outcome scenes loop back to the intro', () => {
-    for (const scene of scenes) {
-      if (scene.id === INTRO_SCENE_ID) continue;
-      expect(scene.choices.every((choice) => choice.nextSceneId === INTRO_SCENE_ID)).toBe(true);
+  test('every genre opens on its own scene and has four endings that loop back to it', () => {
+    for (const genre of GENRES) {
+      expect(getScene(genre.introSceneId)).toBeDefined();
+      const endings = genreEndingIds(genre.id);
+      expect(new Set(endings).size).toBe(4);
+      for (const id of endings) {
+        const choices = getScene(id)?.choices ?? [];
+        expect(choices).toHaveLength(4);
+        expect(choices.every((choice) => choice.nextSceneId === genre.introSceneId)).toBe(true);
+      }
     }
+  });
+
+  test('scene ids are unique and every scene belongs to a genre', () => {
+    expect(new Set(genreScenes.map((scene) => scene.id)).size).toBe(genreScenes.length);
+    const reachable = GENRES.flatMap((g) => [g.introSceneId, ...genreEndingIds(g.id)]);
+    expect([...reachable].sort()).toEqual(scenes.map((scene) => scene.id).sort());
+  });
+
+  test('isGenreId only accepts known genres', () => {
+    expect(isGenreId('space')).toBe(true);
+    expect(isGenreId('western')).toBe(false);
+    expect(isGenreId(null)).toBe(false);
   });
 
   test('getScene returns undefined for unknown ids', () => {

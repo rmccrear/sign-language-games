@@ -36,9 +36,11 @@ saying the same thing. You sign the choice to make it.
 
 - Scenes start with letters `A`–`D`, then unlock word signs (`HELLO`,
   `HUNGRY`, `BUS`, `NORTH` …).
-- **AI story generation (Fireworks):** the player picks a setting, goal, and
-  the signs they know, and an LLM drafts new scenes. Every choice must use a
-  sign they have learned, and the four choices must have distinct intents.
+- **Genres:** the player picks Fantasy, Space, Mystery, Spooky or Everyday.
+  Each has its own bundled story (an opening and four endings to collect).
+- **AI story generation (Fireworks):** an LLM drafts new scenes in the chosen
+  genre. The client sends only the genre id; the setting, goal and tone live in
+  `apps/api/src/genre-briefs.ts`. The four choices must have distinct intents.
 - Endings are collectible, so players replay to find every branch.
 
 ### 2. Hold It! (practice arcade)
