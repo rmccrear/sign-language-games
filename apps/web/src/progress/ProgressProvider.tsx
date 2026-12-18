@@ -19,7 +19,7 @@ import {
 const STORAGE_KEY = 'slg.progress.v1';
 
 /** Local date as YYYY-MM-DD (not UTC). */
-function todayLocal(): string {
+export function todayLocal(): string {
   const d = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

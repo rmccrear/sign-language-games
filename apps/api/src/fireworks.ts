@@ -246,7 +246,7 @@ Rules:
 - A "cue" may use any letters of the alphabet. It is separate from "word", and the two may differ.
 - Every choice must include "nextSceneId"; if unsure, use "intro".
 - Every choice must have a "word": one UPPER-CASE English word, 2-6 letters long, using ONLY these letters: ${lettersText}.
-- Each "word" must relate to that choice's meaning (examples from the game: ${wordExamples}).
+- Each "word" must relate to that choice's meaning${wordExamples ? ` (examples from the game: ${wordExamples})` : ""}.
 - The four words must start with four DIFFERENT letters, so the first sign already decides which choice is being spelled.
 - Before answering, check every letter of every word against the allowed letter list: ${lettersText}. A word containing any other letter is invalid.
 ${adventure ? ADVENTURE_RULES : "- Only use vocabulary appropriate for a learner who knows the provided signs."}

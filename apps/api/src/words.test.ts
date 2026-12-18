@@ -171,6 +171,11 @@ describe("systemPrompt letters", () => {
     expect(prompt).not.toContain("A B C D O L I Y F G T S E");
   });
 
+  test("leaves the sample words out when none can be spelled with packs 1-2", () => {
+    const letters = ["A", "B", "C", "D", "O", "L", "I", "Y", "F", "G"] as const;
+    expect(systemPrompt("space", letters)).not.toContain("examples from the game");
+  });
+
   test("defaults to the 13 letters older web builds know", () => {
     const prompt = systemPrompt("everyday");
     expect(prompt).toContain(DEFAULT_STORY_LETTERS.join(" "));
