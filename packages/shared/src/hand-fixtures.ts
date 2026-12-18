@@ -263,7 +263,7 @@ const POSES: Record<FixturePose, PoseSpec> = {
       ring: { base: 5, flex: [40, 110, 70] },
       pinky: { base: 12, flex: [40, 110, 70] },
     },
-    thumb: [15, 30, 30],
+    thumb: [60, 30, 0],
     thumbZ: [-0.1, -0.1, -0.1],
   },
   /** U: index and middle straight up, side by side; thumb over the folded fingers. */

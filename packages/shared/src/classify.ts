@@ -147,6 +147,15 @@ type Analysis = {
   indexHook: number;
   /** Where the index points in the image, degrees from straight up: 0 up, 90 sideways, 180 down. */
   indexDirection: number;
+  /**
+   * Thumb tip height against the middle PIP, in knuckle-line lengths: S lays the
+   * thumb up over the fingers, E tucks it down under them.
+   */
+  thumbHeight: number;
+  /** Pinky tip height above the thumb MCP, in knuckle-line lengths (S folds tight, N drapes lower). */
+  pinkyTipLift: number;
+  /** Ring DIP height above the pinky tip, in knuckle-line lengths (S folds tight: small; M drapes: large). */
+  ringOverPinky: number;
 };
 
 function analyze(hand: HandLandmarks): Analysis {
@@ -230,6 +239,17 @@ function analyze(hand: HandLandmarks): Analysis {
   const axisLen = Math.max(Math.hypot(axisX, axisY), 1e-9);
   const sideways = (a: Landmark, b: Landmark): number =>
     ((a.x - b.x) * axisX + (a.y - b.y) * axisY) / axisLen / palmSize;
+  // The matching "up" direction in the image: across the knuckle line, away from
+  // the wrist. Measured in knuckle-line lengths, so it avoids depth entirely.
+  const middleMcp = point(LM.MIDDLE_MCP);
+  const palmX = middleMcp.x - wrist.x;
+  const palmY = middleMcp.y - wrist.y;
+  const palmAlongAxis = (palmX * axisX + palmY * axisY) / (axisLen * axisLen);
+  const upX = palmX - palmAlongAxis * axisX;
+  const upY = palmY - palmAlongAxis * axisY;
+  const upLen = Math.max(Math.hypot(upX, upY), 1e-9);
+  const higher = (a: Landmark, b: Landmark): number =>
+    ((a.x - b.x) * upX + (a.y - b.y) * upY) / upLen / axisLen;
   const indexTip = point(LM.INDEX_TIP);
   const middleTip = point(LM.MIDDLE_TIP);
   const ringPip = point(LM.RING_PIP);
@@ -262,6 +282,9 @@ function analyze(hand: HandLandmarks): Analysis {
     thumbBehindFingers: (thumbTip.z - point(LM.MIDDLE_PIP).z) / palmSize,
     indexHook: dist(indexTip, point(LM.INDEX_PIP)) / palmSize,
     indexDirection,
+    thumbHeight: higher(thumbTip, point(LM.MIDDLE_PIP)),
+    pinkyTipLift: higher(point(LM.PINKY_TIP), point(LM.THUMB_MCP)),
+    ringOverPinky: higher(point(LM.RING_DIP), point(LM.PINKY_TIP)),
   };
 }
 
@@ -405,7 +428,7 @@ function makeScore(letter: SignLetter, partials: Partial[]): LetterScore {
   }
 
   const sorted = [...clamped].sort((a, b) => a.score - b.score);
-  const hints = sorted.filter((p) => p.score < 0.8).map((p) => p.hint);
+  const hints = [...new Set(sorted.filter((p) => p.score < 0.8).map((p) => p.hint))];
   if (hints.length === 0 && sorted[0]) {
     hints.push(sorted[0].hint);
   }
@@ -455,6 +478,9 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
     thumbBehindFingers,
     indexHook,
     indexDirection,
+    thumbHeight,
+    pinkyTipLift,
+    ringOverPinky,
   } = analyze(hand);
 
   switch (letter) {
@@ -619,10 +645,10 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
         { score: fistFinger(ratios.ring), hint: 'Curl your ring finger' },
         { score: fistFinger(ratios.pinky), hint: 'Curl your pinky finger' },
         { score: below(fingertipsToThumb, 0.64, 0.03), hint: 'Wrap your thumb across the front of your fingers' },
-        { score: above(thumbIndexAngle, 83, 2.5), hint: 'Lay your thumb across your fingers, not under them' },
+        { score: above(thumbHeight, -0.67, 0.04), hint: 'Lay your thumb across your fingers, not under them' },
         // In M and N the thumb goes behind the fingers, which drape over it.
         { score: below(thumbBehindFingers, 0, 0.02), hint: 'Keep your thumb in front of your fingers' },
-        { score: below(indexHook, 0.58, 0.012), hint: 'Fold your fingers tight, with the thumb outside them' },
+        { score: above(pinkyTipLift, 0.18, 0.04), hint: 'Fold your fingers tight, with the thumb outside them' },
       ]);
     }
 
@@ -648,6 +674,7 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
         { score: meanOf([ratios.index, ratios.middle, ratios.ring, ratios.pinky].map((r) => below(r, 0.88, 0.025))), hint: 'Bend your fingertips down' },
         { score: below(fingertipsToThumb, 0.5, 0.06), hint: 'Curl your fingertips down onto your thumb' },
         { score: below(thumbIndexAngle, 83, 2.5), hint: 'Tuck your thumb under your fingertips' },
+        { score: below(thumbHeight, -0.67, 0.04), hint: 'Bring your thumb down under your fingertips' },
         { score: below(thumbOut, 0.64, 0.025), hint: 'Tuck your thumb in close to your palm' },
         // On its own: averaging let X's raised, hooked index through.
         { score: below(ratios.index, 0.95, 0.02), hint: 'Bend your index finger down like the others' },
@@ -770,6 +797,8 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
         { score: below(middleRingTipGap, 0.26, 0.008), hint: 'Bring your ring finger over your thumb too' },
         { score: below(thumbToRingMcp, 0.6, 0.04), hint: 'Tuck your thumb under three fingers' },
         { score: above(thumbBehindFingers, -0.14, 0.015), hint: 'Put your thumb behind your fingers, not in front' },
+        // S folds the fingertips tight into the palm.
+        { score: above(ringOverPinky, 0.29, 0.02), hint: 'Drape your fingers over your thumb instead of squeezing a fist' },
         // E lays the thumb flat under the fingertips instead.
         { score: above(thumbIndexAngle, 72, 2), hint: 'Point your thumb across your palm, towards your pinky' },
       ]);
@@ -787,6 +816,8 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
         { score: below(thumbToRingPip, 0.6, 0.03), hint: 'Tuck your thumb under two fingers' },
         { score: below(fingertipsToThumb, 0.78, 0.02), hint: 'Let your fingertips rest over your thumb' },
         { score: above(thumbBehindFingers, -0.08, 0.015), hint: 'Put your thumb behind your fingers, not in front' },
+        // S squeezes the fingertips up into the palm instead.
+        { score: below(pinkyTipLift, 0.2, 0.04), hint: 'Drape your fingers over your thumb instead of squeezing a fist' },
       ]);
     }
 
