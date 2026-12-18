@@ -913,7 +913,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   barHoldTrack: {
-    height: 8,
+    height: 12,
     borderRadius: 999,
     backgroundColor: COLORS.track,
     overflow: 'hidden',
@@ -1079,7 +1079,7 @@ const styles = StyleSheet.create({
   generateButtonText: { color: '#FFFFFF', fontSize: 17, fontWeight: '900' },
   error: { color: COLORS.coral, fontWeight: '800', textAlign: 'center' },
   cameraHoldFill: {
-    height: 8,
+    height: 12,
     borderRadius: 999,
   },
   coachTextLight: {
