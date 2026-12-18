@@ -193,15 +193,19 @@ written during the event.
   `Lingua-Lens-Explorer`. No code was copied.
 
 **AI assistance (material).**
-- **Claude Code** (Anthropic) planned the work, wrote docs, specs and tooling,
-  calibrated the classifier, reviewed changes, and wrote some application code
-  directly.
-- **Fireworks models via Nexus Auto** (DeepSeek V4.1 Flash and GLM-5.3) wrote
-  much of the first version: the shared package and tests, the API, and the
-  app screens. Later work includes Sign Quest's floating gesture box and the
-  camera retry. [docs/fireworks-eval.md](docs/fireworks-eval.md) has a
-  task-by-task record, and newer commits carry a
-  `Generated-By: Fireworks <model>` line when Fireworks wrote the code.
+- **Fireworks models via Nexus Auto** (mostly DeepSeek V4.1 Flash and GLM-5.3)
+  wrote most of the application code: about three quarters of the non-test
+  lines as of Dec 18 (commit `c3ff58a`), nearly all of them on Dec 15. That
+  includes most of the hand tracking, Hold It!, the original Sign Quest,
+  progress, spelling mode, the API and the Contribute screen. The figure is an
+  estimate; [docs/fireworks-share.md](docs/fireworks-share.md) explains it.
+- **Claude Code** (Anthropic) planned the work, wrote the specs, docs and
+  tooling, tuned the sign recognition on real hands, and reviewed changes. It
+  also wrote some features directly, including the look-alike hints, genre
+  picker, letter cues, feedback form and camera view changes.
+- [docs/fireworks-eval.md](docs/fireworks-eval.md) records the Fireworks tasks,
+  including failures. Newer commits carry a `Generated-By: Fireworks <model>`
+  line when Fireworks wrote the code.
 
 **Sign images:** the pictures in `apps/web/assets/signs/` are cropped from the
 author's own ASL fingerspelling chart (used in the prototype). Fireworks vision
