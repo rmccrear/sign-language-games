@@ -33,6 +33,8 @@ export type UseSignInputOptions = {
    * the first hint, so the player keeps adjusting instead of the round ending.
    */
   exactOnly?: boolean;
+  /** How long a sign must be held to confirm it. Default HOLD_MS. */
+  holdMs?: number;
   /**
    * Spelling double letters: while the SAME confirmed letter keeps being held,
    * fire onConfirm again for it after every repeatHoldMs of continued holding.
@@ -159,6 +161,9 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
 
   const enabledRef = useRef(enabled !== false);
   enabledRef.current = enabled !== false;
+
+  const holdMsRef = useRef(opts.holdMs);
+  holdMsRef.current = opts.holdMs;
 
   const repeatHoldMsRef = useRef<number | undefined>(repeatHoldMs);
   repeatHoldMsRef.current = repeatHoldMs;
@@ -328,7 +333,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
       const prev = holdRef.current;
       // Feed the TOP smoothed entry: do NOT null the letter below
       // MATCH_THRESHOLD — holdStep's own threshold + release hysteresis decide.
-      const next = holdStep(prev, { letter: topLetter, score: topScore, now });
+      const next = holdStep(prev, { letter: topLetter, score: topScore, now }, { holdMs: holdMsRef.current });
       holdRef.current = next;
       setHold(next);
       setCurrent({

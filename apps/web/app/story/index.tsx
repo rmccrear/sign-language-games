@@ -1,6 +1,5 @@
 import {
   CHOICE_IDS,
-  HOLD_MS,
   SIGN_LETTERS,
   genreEndingIds,
   getGenre,
@@ -45,6 +44,8 @@ import { GenrePicker } from '../../src/story/GenrePicker';
 import { loadGenre, saveGenre } from '../../src/story/genreStore';
 
 const XP_PER_CHOICE = 15;
+/** Longer than practice (HOLD_MS): a choice moves the story on, so it should be deliberate. */
+const STORY_HOLD_MS = 1500;
 
 type GenerateResponse = { scene: StoryScene };
 
@@ -143,7 +144,8 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
     // A look-alike (e.g. S when A is a choice) is a hint, never an answer.
     exactOnly: true,
     candidates: spellMode && spell ? spellExpected(spell) : CHOICE_IDS,
-    repeatHoldMs: spellMode ? HOLD_MS : undefined,
+    holdMs: STORY_HOLD_MS,
+    repeatHoldMs: spellMode ? STORY_HOLD_MS : undefined,
     onConfirm: (letter, _holdMs, _totalMs, grade) => {
       confirmRef.current(letter, grade);
     },
