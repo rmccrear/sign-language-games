@@ -9,6 +9,13 @@ export type SignRecord = {
   hits: number;
   /** Best time-to-confirm in ms (lower is better), null if never. */
   bestMs: number | null;
+  /**
+   * Spaced review box, 0-6 (docs/learning-strategy.md). 0 = not scheduled;
+   * 1 = practiced with the picture, not yet signed from memory.
+   */
+  box: number;
+  /** Local date (YYYY-MM-DD) the next review is due; null with box >= 1 means now. */
+  due: string | null;
 };
 
 export type Progress = {
@@ -22,6 +29,13 @@ export type Progress = {
   endings: string[];
 };
 
+/**
+ * clean: signed exactly, without peeking. peeked: the picture was opened.
+ * missed: no exact sign (close, wrong or out of time). A miss never moves a
+ * letter down, because the recognizer may be the one at fault.
+ */
+export type ReviewOutcome = 'clean' | 'peeked' | 'missed';
+
 export type ProgressEvent =
   | { type: 'lesson-viewed'; letter: SignLetter }
   /**
@@ -34,9 +48,15 @@ export type ProgressEvent =
       type: 'sign-confirmed';
       letter: SignLetter;
       ms: number;
-      source: 'practice' | 'story' | 'spell';
+      source: 'practice' | 'story' | 'spell' | 'review';
       exact?: boolean;
     }
+  /**
+   * One card of a From Memory round is finished. Ignored unless the letter is
+   * due, so a letter moves at most one box a day. Gives no XP: an exact hit
+   * also sends 'sign-confirmed' with source 'review'.
+   */
+  | { type: 'review-graded'; letter: SignLetter; outcome: ReviewOutcome }
   /** A whole word fingerspelled in Sign Quest. `closeCount` letters were only close. */
   | { type: 'word-spelled'; word: string; closeCount: number }
   | { type: 'story-choice'; sceneId: string; letter: SignLetter }
