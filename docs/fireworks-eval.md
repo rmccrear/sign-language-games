@@ -389,3 +389,24 @@ specced removing the 10s attempt clock and "Time's up" card from Sign Quest
 only (Hold It! keeps its drill timer). deepseek-ultrafast: **1 round, 8.6s**,
 −111 lines, with greps checking that the clock is gone and the look-alike
 hints and hold cue stay.
+
+## Session: 24 letters and spaced review (Dec 18)
+
+- **Strategy (Claude Fable + Fireworks):** seven calls for proposals, critiques
+  and word lists. All four proposals gave a different pack order, so Claude
+  decided. See [learning-strategy.md](learning-strategy.md).
+- **Rules, lessons, pictures (Claude):** data analysis on real hands, by hand.
+- **Coding (Fireworks), each passing its check in round 1:**
+
+| Task | Model | Time |
+| --- | --- | --- |
+| Review scheduling, queue and old-save migration | glm-5p3 | 139 s |
+| Story words limited to unlocked letters (web and API) | deepseek-ultrafast | 30 s |
+| From Memory screen | deepseek-ultrafast | 31 s |
+| Home card, pack counts, Hold It! button | deepseek-ultrafast | 11 s |
+
+- **Why round 1:** the scheduling task had acceptance tests written by Claude
+  before the code existed, kept out of the files Fireworks could edit.
+- **Fixed by hand after review:** an empty "examples" list in the story prompt
+  for players with only packs 1-2, a "Close!" note that hid the hold cue, and two
+  buttons on one screen both called "Try again".
