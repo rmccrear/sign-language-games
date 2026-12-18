@@ -48,6 +48,9 @@ import { loadGenre, saveGenre } from '../../src/story/genreStore';
 const XP_PER_CHOICE = 15;
 /** Longer than practice (HOLD_MS): a choice moves the story on, so it should be deliberate. */
 const STORY_HOLD_MS = 1500;
+/** Facing the camera matters most: a fist that leans toward or away from it is often misread. Sideways tilt is fine. */
+const PLACEMENT_TIP =
+  "Keep your whole hand in the frame, about an arm's length away. Face your palm straight at the camera and don't angle it away.";
 /** Each new scene starts with time to read: signs are hidden and signing is off. */
 const READ_SECONDS = 5;
 /** Below this width the gesture box is a bar pinned above the story; above it, a floating box. */
@@ -523,7 +526,7 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
         {narrow ? null : (
           <>
             <Text style={styles.placementTip}>
-              Keep your whole hand in the frame, palm toward the camera, about an arm's length away.
+              {PLACEMENT_TIP}
             </Text>
             <Text style={styles.noCameraHint}>No camera? Hold a letter key (like A) to simulate a sign.</Text>
           </>
@@ -812,8 +815,7 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
 
             {narrow ? (
               <Text style={styles.placementTip}>
-                Keep your whole hand in the frame, palm toward the camera, about an arm's
-                length away.
+                {PLACEMENT_TIP}
               </Text>
             ) : null}
           </View>
