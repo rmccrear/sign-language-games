@@ -3,7 +3,8 @@ import { makeHand, type FixturePose } from './hand-fixtures';
 import { LM, type Landmark } from './hand';
 
 const ALL_POSES: FixturePose[] = [
-  'A', 'B', 'C', 'D', 'O', 'L', 'I', 'Y', 'F', 'G', 'T', 'S', 'E', 'open', 'fist',
+  'A', 'B', 'C', 'D', 'O', 'L', 'I', 'Y', 'F', 'G', 'T', 'S', 'E',
+  'U', 'H', 'W', 'R', 'V', 'N', 'K', 'P', 'M', 'X', 'Q', 'open', 'fist',
 ];
 
 type Pt = { x: number; y: number };

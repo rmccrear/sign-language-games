@@ -13,6 +13,7 @@ import {
   getLesson,
   holdCue,
   LESSONS,
+  reviewSummary,
   unlockedLetters,
   type ContextGrade,
   type SignLetter,
@@ -20,7 +21,7 @@ import {
 import { DebugOverlay } from '../../src/hand/DebugOverlay';
 import { HandCamera } from '../../src/hand/HandCamera';
 import { useSignInput } from '../../src/hand/useSignInput';
-import { useProgress } from '../../src/progress/ProgressProvider';
+import { todayLocal, useProgress } from '../../src/progress/ProgressProvider';
 import XpToast from '../../src/progress/XpToast';
 import { SIGN_IMAGES, fitSign } from '../../src/lib/signImages';
 
@@ -37,6 +38,7 @@ export default function HoldItPractice() {
   const lesson = getLesson(upper) ?? getLesson('A') ?? LESSONS[0]!;
 
   const { dispatch, progress } = useProgress();
+  const dueCount = reviewSummary(progress, todayLocal()).dueCount;
 
   const [xp, setXp] = useState(0);
   const [toastKey, setToastKey] = useState(0);
@@ -349,6 +351,14 @@ export default function HoldItPractice() {
             >
               <Text style={styles.buttonText}>Next letter →</Text>
             </Pressable>
+            {dueCount > 0 ? (
+              <Pressable
+                style={[styles.button, { backgroundColor: '#FF6B6B' }]}
+                onPress={() => router.push('/review')}
+              >
+                <Text style={styles.buttonText}>🧠 Sign from memory</Text>
+              </Pressable>
+            ) : null}
             <Pressable
               style={[styles.button, { backgroundColor: '#FFD166' }]}
               onPress={() => router.push('/story')}

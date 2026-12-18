@@ -18,16 +18,18 @@ import {
   type SignLetter,
 } from './hand';
 
-export type HandFamily = 'fist' | 'round' | 'point' | 'pinky' | 'flat' | 'pinch';
+export type HandFamily = 'fist' | 'round' | 'point' | 'pinky' | 'flat' | 'pinch' | 'two-finger' | 'three';
 
 /** Look-alike families. Every SignLetter belongs to exactly one. */
 export const LETTER_FAMILY: Record<SignLetter, HandFamily> = {
-  A: 'fist', S: 'fist', T: 'fist', E: 'fist',
+  A: 'fist', S: 'fist', T: 'fist', E: 'fist', M: 'fist', N: 'fist',
   C: 'round', O: 'round',
-  D: 'point', L: 'point', G: 'point',
+  D: 'point', L: 'point', G: 'point', Q: 'point', X: 'point',
+  U: 'two-finger', V: 'two-finger', R: 'two-finger', K: 'two-finger', H: 'two-finger', P: 'two-finger',
   I: 'pinky', Y: 'pinky',
   B: 'flat',
   F: 'pinch',
+  W: 'three',
 };
 
 export type GradeTier = 'exact' | 'close' | 'miss';

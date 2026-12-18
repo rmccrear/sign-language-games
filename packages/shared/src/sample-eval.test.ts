@@ -97,31 +97,31 @@ describe('evaluateTakes', () => {
     expect(report.falseAccepts).toEqual([]);
   });
 
-  test("a good 'Q' take made from 'open' hands: perLetter correct 0, confusion row 'Q'", () => {
-    const report = evaluateTakes([makeTake('Q', 'good', 'open')]);
+  test("a good 'Z' take made from 'open' hands: perLetter correct 0, confusion row 'Z'", () => {
+    const report = evaluateTakes([makeTake('Z', 'good', 'open')]);
 
-    expect(report.perLetter['Q']).toEqual({ takes: 1, correct: 0, accuracy: 0 });
-    const row = report.confusion['Q'];
+    expect(report.perLetter['Z']).toEqual({ takes: 1, correct: 0, accuracy: 0 });
+    const row = report.confusion['Z'];
     expect(row).toBeDefined();
     expect(Object.values(row ?? {}).reduce((a, b) => a + b, 0)).toBe(1);
-    // 'Q' is outside SIGN_LETTERS, so no frame can hit it.
+    // 'Z' is outside SIGN_LETTERS, so no frame can hit it.
     expect(report.takes[0]?.frameHitRate).toBe(0);
     // A 'good' take of an unsupported letter that the classifier accepts as a
     // supported letter counts as a false accept (see EvalReport.falseAccepts).
     const predicted = report.takes[0]?.predicted ?? 'none';
-    expect(predicted as string).not.toBe('Q');
+    expect(predicted as string).not.toBe('Z');
     if (predicted === 'none') {
       expect(report.falseAccepts).toEqual([]);
     } else {
-      expect(report.falseAccepts).toEqual([{ letter: 'Q', label: 'good', predicted }]);
+      expect(report.falseAccepts).toEqual([{ letter: 'Z', label: 'good', predicted }]);
     }
   });
 
-  test("a good 'Q' take the classifier rejects (splayed hands) yields no false accept", () => {
-    const report = evaluateTakes([makeTake('Q', 'good', 'none')]);
+  test("a good 'Z' take the classifier rejects (splayed hands) yields no false accept", () => {
+    const report = evaluateTakes([makeTake('Z', 'good', 'none')]);
 
     expect(report.takes[0]?.predicted).toBe('none');
-    expect(report.perLetter['Q']).toEqual({ takes: 1, correct: 0, accuracy: 0 });
+    expect(report.perLetter['Z']).toEqual({ takes: 1, correct: 0, accuracy: 0 });
     expect(report.takes[0]?.frameHitRate).toBe(0);
     expect(report.falseAccepts).toEqual([]);
   });

@@ -35,20 +35,25 @@ To see the later spelling mode without unlocking it, add `?spell=1` to the
 | --- | --- |
 | 📘 **Sign Cards** | See a picture of the handshape and a tip for making it. |
 | 🎯 **Hold It!** | Make the sign on webcam and hold it for 1 second. Each attempt lasts 10 seconds, with a hint and a retry if it doesn't match. |
+| 🧠 **From Memory** | Sign letters you've learned with the picture hidden. They come back after 1, 3, 7, 14 and 30 days. |
 | 📖 **Sign Quest** | Choose what happens in a story by signing. Five genres: Fantasy, Space, Mystery, Spooky and Everyday. |
 
-- **13 letters in three packs:** A B C D → O L I Y F G → T S E.
-- **Picture → memory → spelling.** Each letter starts with its picture shown.
-  After enough correct signs, the picture goes away and you sign from memory.
-  A pack unlocks when you can sign the whole previous pack from memory. Once
-  A–D are learned, Sign Quest has you fingerspell a word to choose.
+- **24 letters in seven packs:** A B C D → O L I Y F G → T S E → U H W →
+  R V N → K P M → X Q. That is every ASL letter except J and Z, which move.
+- **Picture → memory → spelling.** Three exact signs of a letter with its
+  picture shown put it into From Memory. Three of every letter in a pack unlock
+  the next pack. Once A–D are learned, Sign Quest has you fingerspell a word to
+  choose, using only letters you have unlocked.
+- **Spaced review.** A letter signed from memory waits longer before it returns.
+  Peeking brings it back tomorrow, and look-alikes are reviewed together.
+  Review never blocks a new pack. The plan and its limits are in
+  [docs/learning-strategy.md](docs/learning-strategy.md).
 - **Progress:** XP, levels, daily streaks, a Sign Deck with mastery per letter,
   and collectible story endings. It's saved in your browser.
 - **Contribute signs:** volunteers can record hand landmarks (points, not
   video) to help improve recognition.
 
-**Not built yet:** the other 13 letters (including J and Z, which need motion),
-word signs, lesson videos from fluent signers, accounts, and syncing progress
+**Not built yet:** J and Z (they need motion), word signs, lesson videos from fluent signers, accounts, and syncing progress
 between devices.
 
 ## How signs are recognized
@@ -60,22 +65,26 @@ are explainable, a miss can turn into a useful hint.
 
 - **Grade only what's asked.** The game checks the target letter or the current
   choices, not the whole alphabet.
-- **Look-alikes are hints, not answers.** A, S, T and E are all fists and look
-  very similar on a webcam, so the game coaches the difference.
+- **Look-alikes are hints, not answers.** A, S, T, E, M and N are all fists and
+  look very similar on a webcam, so the game coaches the difference.
 - **Video stays on your device.** Frames are never uploaded. Hand landmarks are
   sent only if you choose to record them on the Contribute screen.
 
 ### Accuracy on real hands
 
-Measured Dec 18 on the Mendeley ASL Image Dataset (CC BY 4.0), across all 13
-letters. "Top guess" means the right letter scored highest of the 13.
+Measured Dec 18 on the Mendeley ASL Image Dataset (CC BY 4.0), across all 24
+letters. "Top guess" means the right letter scored highest of the 24.
 "Accepted" means the right letter scored high enough for the game to take it.
 
 | Image set | Hands | Top guess correct | Accepted | A wrong letter also accepted |
 | --- | --- | --- | --- | --- |
-| Training (used to tune the rules) | 10,667 | 97.5% | 97.6% | 4.0% |
-| Test | 372 | **93.8%** | 92.7% | 9.1% |
-| Controlled evaluation (harder) | 6,875 | **58.9%** | 52.9% | 26.2% |
+| Training (used to tune the rules) | 15,994 | 96.5% | 96.8% | 7.2% |
+| Test | 690 | **95.2%** | 94.8% | 8.1% |
+| Controlled evaluation (harder) | 10,743 | **62.2%** | 57.6% | 28.2% |
+
+Neither check set is fully independent. The fist rules (S, T, E, M, N) were
+tuned partly on the controlled set, and we looked at test results while working.
+Images where MediaPipe found no hand are not counted.
 
 The controlled set includes hands filmed side-on with the wrist out of frame,
 which skews every measurement taken from the wrist. These are single images. The
@@ -88,8 +97,11 @@ To reproduce this, follow [docs/calibration.md](docs/calibration.md), then run
 ### Known limits
 
 - Side-on hands, or a wrist out of frame, are often misread.
-- Some untaught letters can pass as taught ones: M and N as S, Q as D, X as E.
-- Relaxed, half-closed hands can sometimes pass as C, S or E.
+- Some letters rarely earn an "exact" on the harder images: D 0%, V 6% (only 36
+  hands), G 15%, F 21%, K 33%, R 40%. A player could get stuck on one, because
+  the next pack needs three exact signs of each letter.
+- No fluent Deaf signer has reviewed the lessons or the letter order yet.
+- Relaxed, half-closed hands can sometimes pass as C or S.
 - We have not yet measured how much players learn.
 - This is a starting point for fingerspelling, not a replacement for Deaf-led
   instruction. ASL is a full language, and fingerspelling is one small part.
@@ -101,7 +113,7 @@ To reproduce this, follow [docs/calibration.md](docs/calibration.md), then run
 1. **In the game.** Sign Quest asks Nexus Auto to write new story scenes. The
    Worker checks each scene before a player sees it: four choices with
    different intents. Invalid scenes are rejected, and spelling words are used
-   only if every letter is one the game teaches. In four live requests on
+   only if the player has unlocked every letter. In four live requests on
    Dec 18, scenes took 9–22 seconds. Each story's opening scenes are bundled,
    so they start without waiting and don't depend on the model.
 2. **Building it.** Claude Code sent scoped coding tasks to Nexus Auto with

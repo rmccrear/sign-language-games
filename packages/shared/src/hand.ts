@@ -26,11 +26,15 @@ export const LM = {
   PINKY_MCP: 17, PINKY_PIP: 18, PINKY_DIP: 19, PINKY_TIP: 20,
 } as const;
 
-/** Letters the recognizer supports (static handshapes only, no motion letters yet). */
+/** Letters the recognizer supports: every still handshape. J and Z need motion and are not here yet. */
 export type SignLetter =
   | 'A' | 'B' | 'C' | 'D'
   | 'O' | 'L' | 'I' | 'Y' | 'F' | 'G'
-  | 'T' | 'S' | 'E';
+  | 'T' | 'S' | 'E'
+  | 'U' | 'H' | 'W'
+  | 'R' | 'V' | 'N'
+  | 'K' | 'P' | 'M'
+  | 'X' | 'Q';
 
 /**
  * Letters are learned in packs. Each pack goes picture -> from memory ->
@@ -39,11 +43,18 @@ export type SignLetter =
  * words it unlocks (DOG, FOOD, GOLD, BIG, FLAG ...). Pack 3 (T, S, E) are
  * fist-family letters that look very close to A on a webcam: they rely on
  * context grading (context.ts), where the expected letter decides.
+ * Packs 4-7 add the other still letters; the order and the reasons are in
+ * docs/learning-strategy.md. Only append packs: reordering would change what
+ * existing players have unlocked.
  */
 export const LETTER_PACKS: readonly (readonly SignLetter[])[] = [
   ['A', 'B', 'C', 'D'],
   ['O', 'L', 'I', 'Y', 'F', 'G'],
   ['T', 'S', 'E'],
+  ['U', 'H', 'W'],
+  ['R', 'V', 'N'],
+  ['K', 'P', 'M'],
+  ['X', 'Q'],
 ];
 export const SIGN_LETTERS: readonly SignLetter[] = LETTER_PACKS.flat();
 
