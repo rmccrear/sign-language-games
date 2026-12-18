@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import {
   MATCH_THRESHOLD,
   RELEASE_THRESHOLD,
+  SIGN_LETTERS,
   createScoreSmoother,
   gradeInContext,
   holdStep,
@@ -97,21 +98,9 @@ export type UseSignInputResult = {
 const EMPTY_CURRENT: UseSignInputCurrent = { letter: null, score: 0, hints: [] };
 
 /** Keys that drive the web keyboard simulation. */
-const SIM_KEYS: Record<string, SignLetter> = {
-  a: 'A',
-  b: 'B',
-  c: 'C',
-  d: 'D',
-  o: 'O',
-  l: 'L',
-  i: 'I',
-  y: 'Y',
-  f: 'F',
-  g: 'G',
-  t: 'T',
-  s: 'S',
-  e: 'E',
-};
+const SIM_KEYS: Record<string, SignLetter> = Object.fromEntries(
+  SIGN_LETTERS.map((letter) => [letter.toLowerCase(), letter]),
+);
 
 /**
  * Smoother input for one grade. With exactOnly, a look-alike (tier 'close',

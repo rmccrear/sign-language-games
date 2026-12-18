@@ -16,7 +16,7 @@ function first(grades: readonly ContextGrade[]): ContextGrade {
 
 describe('LETTER_FAMILY', () => {
   test('covers every SIGN_LETTERS letter exactly once', () => {
-    expect(Object.keys(LETTER_FAMILY)).toHaveLength(13);
+    expect(Object.keys(LETTER_FAMILY)).toHaveLength(SIGN_LETTERS.length);
     expect(Object.keys(LETTER_FAMILY).sort()).toEqual([...SIGN_LETTERS].sort());
     for (const letter of SIGN_LETTERS) {
       expect(LETTER_FAMILY[letter]).toBeDefined();

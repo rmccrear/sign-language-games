@@ -122,6 +122,31 @@ type Analysis = {
   thumbToMiddlePip: number;
   /** Average index/middle/ring tip to thumb tip, in palm sizes (small for E). */
   fingertipsToThumb: number;
+  /** Index tip to middle tip, in palm sizes (small: U, H, R; large: V, K, P). */
+  indexMiddleTipGap: number;
+  /**
+   * How far the index tip sits on the thumb side of the middle tip, in palm
+   * sizes along the knuckle line. About 0 or negative when they cross (R).
+   */
+  indexMiddleSide: number;
+  /** Middle tip to ring tip, in palm sizes (N leaves the ring finger off the thumb, M does not). */
+  middleRingTipGap: number;
+  /** Thumb tip to ring PIP, in palm sizes (V rests the thumb there, K does not). */
+  thumbToRingPip: number;
+  /** Thumb tip to ring MCP, in palm sizes (small for M). */
+  thumbToRingMcp: number;
+  /** Thumb tip past the ring PIP towards the index side, in palm sizes (T > N > M). */
+  thumbSideOfRing: number;
+  /**
+   * Depth of the thumb tip against the middle PIP, in palm sizes: negative when
+   * the thumb is in front of the fingers (S), near 0 or positive when it is
+   * tucked behind them (M, N).
+   */
+  thumbBehindFingers: number;
+  /** Index tip to index PIP, in palm sizes (small when hooked: X; M/N drape, S folds tight). */
+  indexHook: number;
+  /** Where the index points in the image, degrees from straight up: 0 up, 90 sideways, 180 down. */
+  indexDirection: number;
 };
 
 function analyze(hand: HandLandmarks): Analysis {
@@ -197,6 +222,20 @@ function analyze(hand: HandLandmarks): Analysis {
     palmSize;
   const fingersTogether = togetherGap < TOGETHER_STATE_MAX;
 
+  // Signed distances along the knuckle line (pinky -> index), so they read the
+  // same for left, right, mirrored and rotated hands.
+  const pinkyMcp = point(LM.PINKY_MCP);
+  const axisX = indexMcp.x - pinkyMcp.x;
+  const axisY = indexMcp.y - pinkyMcp.y;
+  const axisLen = Math.max(Math.hypot(axisX, axisY), 1e-9);
+  const sideways = (a: Landmark, b: Landmark): number =>
+    ((a.x - b.x) * axisX + (a.y - b.y) * axisY) / axisLen / palmSize;
+  const indexTip = point(LM.INDEX_TIP);
+  const middleTip = point(LM.MIDDLE_TIP);
+  const ringPip = point(LM.RING_PIP);
+  const indexDirection =
+    (Math.abs(Math.atan2(indexTip.x - indexMcp.x, indexMcp.y - indexTip.y)) * 180) / Math.PI;
+
   return {
     features: {
       fingers,
@@ -214,6 +253,15 @@ function analyze(hand: HandLandmarks): Analysis {
     thumbToIndexPip,
     thumbToMiddlePip,
     fingertipsToThumb,
+    indexMiddleTipGap: dist(indexTip, middleTip) / palmSize,
+    indexMiddleSide: sideways(indexTip, middleTip),
+    middleRingTipGap: dist(middleTip, point(LM.RING_TIP)) / palmSize,
+    thumbToRingPip: dist(thumbTip, ringPip) / palmSize,
+    thumbToRingMcp: dRingMcp / palmSize,
+    thumbSideOfRing: sideways(thumbTip, ringPip),
+    thumbBehindFingers: (thumbTip.z - point(LM.MIDDLE_PIP).z) / palmSize,
+    indexHook: dist(indexTip, point(LM.INDEX_PIP)) / palmSize,
+    indexDirection,
   };
 }
 
@@ -376,6 +424,16 @@ const fistFinger = (r: number) => below(r, 0.92, 0.05);
 /** Fingers rounded but not straight and not fisted (O). */
 const roundFinger = (r: number) => above(r, 0.84, 0.035) * below(r, 1.1, 0.04);
 
+/** Ring and pinky folded down in the two-finger letters; H, P and Q only fold loosely. */
+const foldedFinger = (r: number) => below(r, 1.12, 0.04);
+/** Index and middle tips side by side (U, H, R) or spread (V, K, P). */
+const tipsTogether = (gap: number) => below(gap, 0.37, 0.025);
+const tipsApart = (gap: number) => above(gap, 0.37, 0.025);
+/** The hand has to point a certain way: U is up, the same shape sideways is H. */
+const pointsUp = (deg: number) => below(deg, 52, 3);
+const pointsSideways = (deg: number) => above(deg, 56, 3) * below(deg, 124, 3);
+const pointsDown = (deg: number) => above(deg, 124, 3);
+
 export const scoreLetter: ScoreLetter = (hand, letter) => {
   const {
     features,
@@ -388,6 +446,15 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
     thumbToIndexPip,
     thumbToMiddlePip,
     fingertipsToThumb,
+    indexMiddleTipGap,
+    indexMiddleSide,
+    middleRingTipGap,
+    thumbToRingPip,
+    thumbToRingMcp,
+    thumbSideOfRing,
+    thumbBehindFingers,
+    indexHook,
+    indexDirection,
   } = analyze(hand);
 
   switch (letter) {
@@ -465,6 +532,10 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
           score: sigmoid((D_THUMB_MIDDLE_CENTER - features.thumbToMiddleTip) / D_THUMB_MIDDLE_WIDTH),
           hint: 'Bring your thumb to your middle fingertip',
         },
+        // Keeps Q (a pinch pointing down) out.
+        { score: below(indexDirection, 124, 3), hint: 'Point your index finger up, not down' },
+        // Real D rounds these fingers to the thumb; X folds them into a fist.
+        { score: above(ratios.ring, 0.79, 0.02), hint: 'Round your other fingers to meet your thumb, not into a fist' },
       ]);
     }
 
@@ -532,6 +603,10 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
         { score: below(ratios.pinky, 0.88, 0.05), hint: 'Curl your pinky' },
         { score: below(features.thumbToIndexTip, 1.12, 0.03), hint: 'Point your thumb alongside your index finger' },
         { score: above(features.thumbToMiddleTip, 0.47, 0.04), hint: 'Keep your thumb away from your middle finger' },
+        // The same hand pointing down is Q.
+        { score: below(indexDirection, 124, 3), hint: 'Point to the side, not down' },
+        // A hooked index is X.
+        { score: above(indexHook, 0.445, 0.01), hint: 'Straighten your index finger, do not hook it' },
       ]);
     }
 
@@ -545,6 +620,9 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
         { score: fistFinger(ratios.pinky), hint: 'Curl your pinky finger' },
         { score: below(fingertipsToThumb, 0.64, 0.03), hint: 'Wrap your thumb across the front of your fingers' },
         { score: above(thumbIndexAngle, 83, 2.5), hint: 'Lay your thumb across your fingers, not under them' },
+        // In M and N the thumb goes behind the fingers, which drape over it.
+        { score: below(thumbBehindFingers, 0, 0.02), hint: 'Keep your thumb in front of your fingers' },
+        { score: below(indexHook, 0.58, 0.012), hint: 'Fold your fingers tight, with the thumb outside them' },
       ]);
     }
 
@@ -559,6 +637,8 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
         { score: below(thumbToMiddlePip, 0.42, 0.022), hint: 'Tuck your thumb between your index and middle fingers' },
         { score: below(thumbToIndexPip, 0.42, 0.05), hint: 'Tuck your thumb under your index finger' },
         { score: above(fingertipsToThumb, 0.66, 0.03), hint: 'Keep your fingertips off your thumb' },
+        // N tucks the thumb one finger further across.
+        { score: above(thumbSideOfRing, 0.27, 0.03), hint: 'Tuck your thumb under your index finger only' },
       ]);
     }
 
@@ -569,6 +649,144 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
         { score: below(fingertipsToThumb, 0.5, 0.06), hint: 'Curl your fingertips down onto your thumb' },
         { score: below(thumbIndexAngle, 83, 2.5), hint: 'Tuck your thumb under your fingertips' },
         { score: below(thumbOut, 0.64, 0.025), hint: 'Tuck your thumb in close to your palm' },
+        // On its own: averaging let X's raised, hooked index through.
+        { score: below(ratios.index, 0.95, 0.02), hint: 'Bend your index finger down like the others' },
+      ]);
+    }
+
+    case 'U': {
+      return makeScore('U', [
+        { score: extendedPartial(ratios.index), hint: 'Straighten your index finger' },
+        { score: extendedPartial(ratios.middle), hint: 'Straighten your middle finger' },
+        { score: foldedFinger(ratios.ring), hint: 'Fold your ring finger down' },
+        { score: foldedFinger(ratios.pinky), hint: 'Fold your pinky down' },
+        { score: tipsTogether(indexMiddleTipGap), hint: 'Press your two fingers together' },
+        { score: above(indexMiddleSide, 0.065, 0.012), hint: 'Keep your two fingers side by side, not crossed' },
+        { score: pointsUp(indexDirection), hint: 'Point your fingers up, not to the side' },
+      ]);
+    }
+
+    case 'H': {
+      return makeScore('H', [
+        { score: extendedPartial(ratios.index), hint: 'Straighten your index finger' },
+        { score: extendedPartial(ratios.middle), hint: 'Straighten your middle finger' },
+        { score: foldedFinger(ratios.ring), hint: 'Fold your ring finger in' },
+        { score: foldedFinger(ratios.pinky), hint: 'Fold your pinky in' },
+        { score: below(indexMiddleTipGap, 0.42, 0.02), hint: 'Press your two fingers together' },
+        { score: pointsSideways(indexDirection), hint: 'Turn your hand so the two fingers point to the side' },
+      ]);
+    }
+
+    case 'R': {
+      return makeScore('R', [
+        { score: extendedPartial(ratios.index), hint: 'Straighten your index finger' },
+        { score: above(ratios.middle, 1.12, 0.04), hint: 'Straighten your middle finger' },
+        { score: foldedFinger(ratios.ring), hint: 'Fold your ring finger down' },
+        { score: foldedFinger(ratios.pinky), hint: 'Fold your pinky down' },
+        { score: tipsTogether(indexMiddleTipGap), hint: 'Wrap your two fingers close together' },
+        { score: below(indexMiddleSide, 0.065, 0.012), hint: 'Cross your middle finger over your index finger' },
+      ]);
+    }
+
+    case 'V': {
+      return makeScore('V', [
+        { score: extendedPartial(ratios.index), hint: 'Straighten your index finger' },
+        { score: extendedPartial(ratios.middle), hint: 'Straighten your middle finger' },
+        { score: foldedFinger(ratios.ring), hint: 'Fold your ring finger down' },
+        { score: foldedFinger(ratios.pinky), hint: 'Fold your pinky down' },
+        { score: tipsApart(indexMiddleTipGap), hint: 'Spread your two fingers into a V' },
+        { score: below(thumbToRingPip, 0.4, 0.025), hint: 'Rest your thumb on your folded ring finger' },
+        // Tipped over with the fingers apart is P.
+        { score: below(indexDirection, 60, 3), hint: 'Point your fingers up' },
+      ]);
+    }
+
+    case 'K': {
+      // V with the thumb moved up between the two fingers.
+      return makeScore('K', [
+        { score: extendedPartial(ratios.index), hint: 'Straighten your index finger' },
+        { score: extendedPartial(ratios.middle), hint: 'Straighten your middle finger' },
+        { score: foldedFinger(ratios.ring), hint: 'Fold your ring finger down' },
+        { score: foldedFinger(ratios.pinky), hint: 'Fold your pinky down' },
+        { score: tipsApart(indexMiddleTipGap), hint: 'Spread your index and middle fingers' },
+        { score: above(thumbToRingPip, 0.4, 0.025), hint: 'Lift your thumb off your ring finger' },
+        { score: below(thumbToMiddlePip, 0.45, 0.03), hint: 'Put your thumb between your two fingers' },
+        { score: pointsUp(indexDirection), hint: 'Point your fingers up (pointing down is P)' },
+      ]);
+    }
+
+    case 'P': {
+      // K tipped over: index sideways or down, middle hanging, thumb on it.
+      return makeScore('P', [
+        { score: extendedPartial(ratios.index), hint: 'Straighten your index finger' },
+        { score: above(ratios.middle, 0.88, 0.025), hint: 'Let your middle finger point down, not curl in' },
+        { score: below(ratios.ring, 1.3, 0.04), hint: 'Fold your ring finger in' },
+        { score: above(indexMiddleTipGap, 0.43, 0.02), hint: 'Spread your index and middle fingers' },
+        { score: below(thumbToMiddlePip, 0.52, 0.025), hint: 'Touch your thumb to your middle finger' },
+        { score: above(indexDirection, 60, 4), hint: 'Tip your hand over so the fingers point down' },
+      ]);
+    }
+
+    case 'Q': {
+      // G pointing at the floor.
+      return makeScore('Q', [
+        { score: extendedPartial(ratios.index), hint: 'Straighten your index finger' },
+        { score: below(ratios.middle, 1.2, 0.04), hint: 'Curl your middle finger in' },
+        { score: below(ratios.ring, 1.15, 0.04), hint: 'Curl your ring finger in' },
+        { score: below(ratios.pinky, 1.15, 0.04), hint: 'Curl your pinky in' },
+        { score: above(thumbToMiddlePip, 0.5, 0.02), hint: 'Keep your thumb off your middle finger' },
+        { score: below(thumbIndexAngle, 38, 4), hint: 'Point your thumb down alongside your index finger' },
+        { score: pointsDown(indexDirection), hint: 'Point your index finger and thumb down' },
+      ]);
+    }
+
+    case 'W': {
+      return makeScore('W', [
+        { score: extendedPartial(ratios.index), hint: 'Straighten your index finger' },
+        { score: extendedPartial(ratios.middle), hint: 'Straighten your middle finger' },
+        { score: extendedPartial(ratios.ring), hint: 'Straighten your ring finger' },
+        { score: below(ratios.pinky, 1.16, 0.03), hint: 'Hold your pinky down with your thumb' },
+      ]);
+    }
+
+    case 'X': {
+      return makeScore('X', [
+        { score: fistFinger(ratios.middle), hint: 'Curl your middle finger' },
+        { score: fistFinger(ratios.ring), hint: 'Curl your ring finger' },
+        { score: fistFinger(ratios.pinky), hint: 'Curl your pinky finger' },
+        { score: above(ratios.index - ratios.middle, 0.25, 0.03), hint: 'Lift your index finger up' },
+        { score: below(indexHook, 0.43, 0.015), hint: 'Bend your index finger into a hook' },
+      ]);
+    }
+
+    case 'M': {
+      // Three fingers drape over the thumb, so its tip reaches the ring knuckle.
+      return makeScore('M', [
+        { score: meanOf([ratios.middle, ratios.ring].map(fistFinger)), hint: 'Fold your middle and ring fingers down' },
+        { score: below(ratios.index, 0.92, 0.03), hint: 'Fold your index finger down' },
+        { score: below(ratios.pinky, 0.92, 0.03), hint: 'Fold your pinky down' },
+        { score: above(indexHook, 0.485, 0.012), hint: 'Drape your fingers over your thumb instead of squeezing a fist' },
+        { score: below(thumbSideOfRing, 0.25, 0.03), hint: 'Push your thumb further under, towards your pinky' },
+        { score: below(middleRingTipGap, 0.26, 0.008), hint: 'Bring your ring finger over your thumb too' },
+        { score: below(thumbToRingMcp, 0.6, 0.04), hint: 'Tuck your thumb under three fingers' },
+        { score: above(thumbBehindFingers, -0.14, 0.015), hint: 'Put your thumb behind your fingers, not in front' },
+        // E lays the thumb flat under the fingertips instead.
+        { score: above(thumbIndexAngle, 72, 2), hint: 'Point your thumb across your palm, towards your pinky' },
+      ]);
+    }
+
+    case 'N': {
+      // Two fingers drape over the thumb; the ring finger folds in beside it.
+      return makeScore('N', [
+        { score: meanOf([ratios.middle, ratios.ring].map(fistFinger)), hint: 'Fold your middle and ring fingers down' },
+        { score: below(ratios.index, 0.92, 0.03), hint: 'Fold your index finger down' },
+        { score: below(ratios.pinky, 0.92, 0.03), hint: 'Fold your pinky down' },
+        { score: above(indexHook, 0.485, 0.012), hint: 'Drape your fingers over your thumb instead of squeezing a fist' },
+        { score: below(thumbSideOfRing, 0.4, 0.03), hint: 'Push your thumb under your middle finger too' },
+        { score: above(middleRingTipGap, 0.245, 0.008), hint: 'Drape only two fingers over your thumb' },
+        { score: below(thumbToRingPip, 0.6, 0.03), hint: 'Tuck your thumb under two fingers' },
+        { score: below(fingertipsToThumb, 0.78, 0.02), hint: 'Let your fingertips rest over your thumb' },
+        { score: above(thumbBehindFingers, -0.08, 0.015), hint: 'Put your thumb behind your fingers, not in front' },
       ]);
     }
 

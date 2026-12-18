@@ -5,7 +5,9 @@ import { makeHand, type MakeHandOptions } from './hand-fixtures';
 import { LETTER_FAMILY } from './context';
 
 const LETTERS: readonly SignLetter[] = SIGN_LETTERS;
-const FIST_FAMILY: readonly SignLetter[] = ['A', 'S', 'T', 'E'];
+const FIST_FAMILY: readonly SignLetter[] = ['A', 'S', 'T', 'E', 'M', 'N'];
+/** Letters where the direction the hand points is part of the sign. */
+const POINTING: readonly SignLetter[] = ['U', 'H', 'V', 'K', 'P', 'Q', 'G', 'D'];
 
 const TRANSFORMS: MakeHandOptions[] = [
   {},
@@ -24,6 +26,8 @@ describe('classify letters', () => {
   for (const letter of LETTERS) {
     test(`${letter} matches and ranks first across transforms`, () => {
       for (const opts of TRANSFORMS) {
+        // A quarter turn makes these a different letter (U becomes H).
+        if (POINTING.includes(letter) && Math.abs(opts.rotateDeg ?? 0) === 90) continue;
         const hand = makeHand(letter, opts);
         const own = scoreLetter(hand, letter);
         expect(own.score).toBeGreaterThanOrEqual(MATCH_THRESHOLD);
@@ -59,6 +63,19 @@ describe('classify letters', () => {
         expect(ranked[0]?.letter).toBe(pose);
       }
     }
+  });
+
+  test('the direction of the hand decides U/H, K/P and G/Q', () => {
+    const passes = (pose: SignLetter, rotateDeg: number, as: SignLetter) =>
+      scoreLetter(makeHand(pose, { rotateDeg }), as).score >= MATCH_THRESHOLD;
+    expect(passes('U', 90, 'H')).toBe(true);
+    expect(passes('U', 90, 'U')).toBe(false);
+    expect(passes('U', 0, 'H')).toBe(false);
+    expect(passes('K', 0, 'P')).toBe(false);
+    expect(passes('K', 130, 'K')).toBe(false);
+    expect(passes('Q', 0, 'G')).toBe(false);
+    expect(passes('G', -90, 'G')).toBe(true);
+    expect(passes('G', -90, 'Q')).toBe(false);
   });
 
   test('open and fist are rejected appropriately', () => {

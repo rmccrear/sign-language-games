@@ -90,6 +90,9 @@ type PoseSpec = {
    *  (multiplied by PALM and accumulated along the chain like x/y).
    *  Defaults to 0 for every segment, so the thumb stays in-plane. */
   thumbZ?: Flex3;
+  /** How the sign is naturally held: in-plane rotation applied before opts.
+   *  Degrees clockwise from upright (H sideways, P and Q pointing down). */
+  heldAt?: number;
 };
 
 /**
@@ -98,6 +101,8 @@ type PoseSpec = {
  * A, C, T, Y and E thumbs (and T's finger flexion) were re-fit so their
  * measurements match real hands from the Mendeley ASL dataset
  * (docs/calibration.md), not just the rules that were written against them.
+ * D, T and packs 4-7 were fit by random search until each passes its own
+ * real-hand rule with a margin, so some joint angles look arbitrary.
  */
 const POSES: Record<FixturePose, PoseSpec> = {
   /** A: four fingers fully curled (~90deg+ per joint, tips folded back
@@ -140,12 +145,13 @@ const POSES: Record<FixturePose, PoseSpec> = {
    *  middle fingertip. */
   D: {
     fingers: {
-      index: { base: -4, flex: [2, 3, 2] },
-      middle: { base: 0, flex: [95, 95, 95] },
-      ring: { base: 5, flex: [95, 95, 95] },
-      pinky: { base: 12, flex: [95, 95, 95] },
+      index: { base: -4, flex: [0, 3, 0] },
+      middle: { base: -12, flex: [65, 56, 54] },
+      ring: { base: 2, flex: [80, 60, 31] },
+      pinky: { base: 16, flex: [45, 53, 38] },
     },
-    thumb: [10, 85, -20],
+    thumb: [1, 85, -33],
+    thumbZ: [-0.42, -0.12, -0.23],
   },
   /** O: all four fingers bent into a rounded O (~50-55deg per joint, a bit
    *  more than C) and the thumb curved in depth so its tip meets the index
@@ -224,13 +230,13 @@ const POSES: Record<FixturePose, PoseSpec> = {
    *  across the fingers. */
   T: {
     fingers: {
-      index: { base: -4, flex: [110, 100, 80] },
-      middle: { base: 0, flex: [110, 100, 80] },
+      index: { base: -2, flex: [110, 100, 80] },
+      middle: { base: -5, flex: [110, 100, 80] },
       ring: { base: 5, flex: [110, 100, 80] },
-      pinky: { base: 12, flex: [110, 100, 80] },
+      pinky: { base: 9, flex: [110, 63, 80] },
     },
-    thumb: [-15, 15, 75],
-    thumbZ: [-0.25, -0.25, -0.25],
+    thumb: [-24, 11, 45],
+    thumbZ: [-0.19, -0.31, -0.21],
   },
   /** S: the canonical ASL fist; four fingers fully curled (same angles as
    *  the fist pose) with the thumb wrapped ACROSS THE FRONT of the curled
@@ -259,6 +265,130 @@ const POSES: Record<FixturePose, PoseSpec> = {
     },
     thumb: [15, 30, 30],
     thumbZ: [-0.1, -0.1, -0.1],
+  },
+  /** U: index and middle straight up, side by side; thumb over the folded fingers. */
+  U: {
+    fingers: {
+      index: { base: 3, flex: [2, 2, 2] },
+      middle: { base: 3, flex: [2, 2, 2] },
+      ring: { base: 5, flex: [92, 95, 84] },
+      pinky: { base: 13, flex: [95, 95, 95] },
+    },
+    thumb: [-4, 52, 54],
+    thumbZ: [-0.32, -0.16, -0.22],
+  },
+  /** H: the U handshape held sideways. */
+  H: {
+    fingers: {
+      index: { base: 4, flex: [2, 2, 2] },
+      middle: { base: 1, flex: [2, 2, 2] },
+      ring: { base: 5, flex: [95, 95, 95] },
+      pinky: { base: 12, flex: [95, 95, 95] },
+    },
+    thumb: [5, 50, 45],
+    thumbZ: [-0.2, -0.2, -0.14],
+    heldAt: 85,
+  },
+  /** R: index and middle up and crossed (index tip past the middle tip). */
+  R: {
+    fingers: {
+      index: { base: 14, flex: [2, 2, 2] },
+      middle: { base: -5, flex: [2, 2, 2] },
+      ring: { base: 5, flex: [95, 95, 95] },
+      pinky: { base: 12, flex: [95, 95, 95] },
+    },
+    thumb: [5, 50, 45],
+    thumbZ: [-0.2, -0.2, -0.2],
+  },
+  /** V: index and middle up and spread; thumb on the folded ring finger. */
+  V: {
+    fingers: {
+      index: { base: -12, flex: [2, 2, 2] },
+      middle: { base: 8, flex: [2, 2, 2] },
+      ring: { base: 5, flex: [95, 95, 95] },
+      pinky: { base: 12, flex: [95, 95, 95] },
+    },
+    thumb: [5, 50, 45],
+    thumbZ: [-0.2, -0.2, -0.2],
+  },
+  /** K: like V, with the thumb up between the two fingers. */
+  K: {
+    fingers: {
+      index: { base: -16, flex: [15, 0, 5] },
+      middle: { base: -1, flex: [20, 0, 0] },
+      ring: { base: -4, flex: [120, 94, 65] },
+      pinky: { base: 10, flex: [99, 93, 94] },
+    },
+    thumb: [9, 6, 9],
+    thumbZ: [-0.08, 0.07, -0.19],
+  },
+  /** P: K tipped over: index down and out, middle hanging, thumb on it. */
+  P: {
+    fingers: {
+      index: { base: -4, flex: [2, 2, 2] },
+      middle: { base: 8, flex: [50, 10, 5] },
+      ring: { base: 5, flex: [80, 80, 60] },
+      pinky: { base: 12, flex: [80, 80, 60] },
+    },
+    thumb: [0, 10, 10],
+    thumbZ: [-0.2, -0.2, -0.2],
+    heldAt: 125,
+  },
+  /** W: index, middle and ring up; thumb holds the pinky down. */
+  W: {
+    fingers: {
+      index: { base: -10, flex: [2, 2, 2] },
+      middle: { base: 0, flex: [2, 2, 2] },
+      ring: { base: 10, flex: [2, 2, 2] },
+      pinky: { base: 20, flex: [80, 70, 60] },
+    },
+    thumb: [10, 60, 60],
+    thumbZ: [-0.2, -0.2, -0.2],
+  },
+  /** N: thumb behind two draped fingers; the ring finger folds in beside it. */
+  N: {
+    fingers: {
+      index: { base: -16, flex: [120, 120, 4] },
+      middle: { base: 10, flex: [110, 101, 0] },
+      ring: { base: -5, flex: [120, 91, 0] },
+      pinky: { base: 21, flex: [120, 87, 1] },
+    },
+    thumb: [2, 61, 110],
+    thumbZ: [0.08, -0.36, -0.01],
+  },
+  /** M: thumb behind three draped fingers. */
+  M: {
+    fingers: {
+      index: { base: -16, flex: [120, 120, 4] },
+      middle: { base: -3, flex: [120, 67, 65] },
+      ring: { base: 13, flex: [120, 82, 21] },
+      pinky: { base: 21, flex: [120, 87, 1] },
+    },
+    thumb: [76, 15, 17],
+    thumbZ: [0.1, 0.03, -0.15],
+  },
+  /** X: fist with the index raised and hooked. */
+  X: {
+    fingers: {
+      index: { base: -5, flex: [3, 80, 70] },
+      middle: { base: 0, flex: [95, 90, 92] },
+      ring: { base: 4, flex: [95, 95, 93] },
+      pinky: { base: 7, flex: [95, 90, 95] },
+    },
+    thumb: [5, 55, 57],
+    thumbZ: [-0.31, -0.16, -0.12],
+  },
+  /** Q: the G handshape pointing down. */
+  Q: {
+    fingers: {
+      index: { base: -1, flex: [5, 2, 2] },
+      middle: { base: 0, flex: [64, 70, 45] },
+      ring: { base: 4, flex: [80, 70, 53] },
+      pinky: { base: 12, flex: [80, 60, 50] },
+    },
+    thumb: [-23, -7, -5],
+    thumbZ: [0.08, 0.03, 0.04],
+    heldAt: 165,
   },
   /** open: all fingers straight and spread; thumb spread out to the side. */
   open: {
@@ -377,7 +507,7 @@ export function makeHand(pose: FixturePose, opts: MakeHandOptions = {}): Landmar
   ];
 
   const scale = opts.scale ?? 1;
-  const rotateDeg = opts.rotateDeg ?? 0;
+  const rotateDeg = (opts.rotateDeg ?? 0) + (spec.heldAt ?? 0);
   const mirror = opts.mirror ?? false;
   const tx = opts.translate?.x ?? 0;
   const ty = opts.translate?.y ?? 0;
