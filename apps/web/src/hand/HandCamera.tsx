@@ -44,6 +44,9 @@ const ASPECT_RATIO = 4 / 3;
 /** How often the time-dependent load view (warmup easing, slow warnings) refreshes. */
 const LOAD_TICK_MS = 500;
 
+/** How long to keep reporting an empty frame after the hand leaves (longer than the hold's grace period). */
+const LOST_HAND_MS = 600;
+
 /** Absolute-fill style (this react-native version lacks absoluteFillObject). */
 const ABSOLUTE_FILL = {
   position: 'absolute',
@@ -54,7 +57,7 @@ const ABSOLUTE_FILL = {
 } as const;
 
 /**
- * Webcam + hand-landmark overlay. Web only; on native we render a friendly card.
+ * Live hand marks from the webcam; the camera picture itself is never shown. Web only; on native we render a friendly card.
  */
 export function HandCamera(props: HandCameraProps) {
   if (Platform.OS !== 'web') {
@@ -142,9 +145,19 @@ function WebHandCamera({
   onHandRef.current = onHand;
   useEffect(() => {
     onHandRef.current?.(hand, handedness);
+    if (hand) return;
+    // The tracker reports a lost hand only once, but the sign input fades scores
+    // and drops an unfinished hold over several empty frames. Keep sending them
+    // briefly so "I see your hand" clears and a hold cannot resume later.
+    const interval = setInterval(() => onHandRef.current?.(null, null), 33);
+    const timeout = setTimeout(() => clearInterval(interval), LOST_HAND_MS);
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
   }, [hand, handedness]);
 
-  // Draw the 21 landmarks + bones onto the overlay canvas (only once tracking is ready).
+  // Draw the 21 landmarks + bones onto the canvas (only once tracking is ready).
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -161,7 +174,7 @@ function WebHandCamera({
     const color = SKELETON_COLORS[highlight];
 
     ctx.strokeStyle = color;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 8;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
@@ -179,7 +192,7 @@ function WebHandCamera({
     for (let i = 0; i < hand.length; i += 1) {
       const p = hand[i];
       ctx.beginPath();
-      ctx.arc(p.x * w, p.y * h, i === 0 ? 6 : 4, 0, Math.PI * 2);
+      ctx.arc(p.x * w, p.y * h, i === 0 ? 13 : 10, 0, Math.PI * 2);
       ctx.fill();
     }
   }, [hand, connections, highlight, trackerStatus]);
@@ -221,15 +234,20 @@ function WebHandCamera({
     <View
       style={[styles.container, sizeStyle, { borderColor: BORDER_COLORS[highlight] }]}
     >
-      {/* Mirrored selfie view — stays mounted while loading so the camera warms up */}
+      {/*
+        Feeds the hand tracker only: kept invisible so players see their hand
+        marks, not themselves. Use opacity, not display: none, which can make
+        browsers stop decoding frames.
+      */}
       <video
         ref={videoRef}
         autoPlay
         muted
         playsInline
-        style={{ ...videoStyle, opacity: trackingReady ? 1 : 0 }}
+        aria-hidden
+        style={videoStyle}
       />
-      {/* Same mirroring so the skeleton lines up with the video */}
+      {/* Mirrored, so the marks move the way a reflection would */}
       <canvas
         ref={canvasRef}
         width={VIDEO_WIDTH}
@@ -290,10 +308,8 @@ const videoStyle: CSSProperties = {
   width: '100%',
   height: '100%',
   objectFit: 'cover',
-  transform: 'scaleX(-1)',
-  backgroundColor: '#000000',
+  opacity: 0,
   pointerEvents: 'none',
-  transition: 'opacity 250ms ease',
 };
 
 const canvasStyle: CSSProperties = {
@@ -333,7 +349,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderRadius: 20,
     borderWidth: 3,
-    backgroundColor: '#000000',
+    backgroundColor: '#1f2235',
   },
   loadingPanel: {
     ...ABSOLUTE_FILL,
