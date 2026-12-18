@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 
 export type WebcamStatus =
@@ -13,6 +13,7 @@ export type UseWebcamResult = {
   videoRef: RefObject<HTMLVideoElement | null>;
   status: WebcamStatus;
   error: string | null;
+  retry: () => void;
 };
 
 const VIDEO_CONSTRAINTS: MediaStreamConstraints = {
@@ -20,10 +21,20 @@ const VIDEO_CONSTRAINTS: MediaStreamConstraints = {
   audio: false,
 };
 
+/**
+ * Chrome can reject getUserMedia with AbortError while the camera is busy or
+ * slow to wake, so temporary failures are retried a couple of times.
+ */
+const START_RETRIES = 2;
+const RETRY_DELAY_MS = 1000;
+
 export function useWebcam(enabled: boolean): UseWebcamResult {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [status, setStatus] = useState<WebcamStatus>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
   useEffect(() => {
     if (!enabled) {
@@ -48,55 +59,74 @@ export function useWebcam(enabled: boolean): UseWebcamResult {
     setError(null);
 
     const start = async () => {
-      try {
-        const media = await mediaDevices.getUserMedia(VIDEO_CONSTRAINTS);
+      for (let tryIndex = 0; ; tryIndex += 1) {
+        try {
+          const media = await mediaDevices.getUserMedia(VIDEO_CONSTRAINTS);
 
-        if (cancelled) {
-          media.getTracks().forEach((track) => track.stop());
-          return;
-        }
-
-        stream = media;
-
-        const video = videoRef.current;
-        if (video) {
-          video.srcObject = media;
-          video.muted = true;
-          video.playsInline = true;
-          try {
-            await video.play();
-          } catch {
-            // Autoplay can be blocked until a user gesture; the stream is still attached.
+          if (cancelled) {
+            media.getTracks().forEach((track) => track.stop());
+            return;
           }
-        }
 
-        if (!cancelled) setStatus('ready');
-      } catch (err) {
-        if (cancelled) return;
+          stream = media;
 
-        const name = (err as { name?: string } | null)?.name ?? '';
-        const message = err instanceof Error ? err.message : null;
+          const video = videoRef.current;
+          if (video) {
+            video.srcObject = media;
+            video.muted = true;
+            video.playsInline = true;
+            try {
+              await video.play();
+            } catch {
+              // Autoplay can be blocked until a user gesture; the stream is still attached.
+            }
+          }
 
-        if (
-          name === 'NotAllowedError' ||
-          name === 'PermissionDeniedError' ||
-          name === 'SecurityError'
-        ) {
-          setStatus('denied');
-          setError('Camera access was denied. Allow the camera in your browser and try again.');
-        } else if (
-          name === 'NotFoundError' ||
-          name === 'DevicesNotFoundError' ||
-          name === 'OverconstrainedError'
-        ) {
+          if (!cancelled) setStatus('ready');
+          return;
+        } catch (err) {
+          if (cancelled) return;
+
+          const name = (err as { name?: string } | null)?.name ?? '';
+
+          if (
+            name === 'NotAllowedError' ||
+            name === 'PermissionDeniedError' ||
+            name === 'SecurityError'
+          ) {
+            setStatus('denied');
+            setError('Camera access was denied. Allow the camera in your browser and try again.');
+            return;
+          }
+
+          if (
+            name === 'NotFoundError' ||
+            name === 'DevicesNotFoundError' ||
+            name === 'OverconstrainedError'
+          ) {
+            setStatus('error');
+            setError('No usable camera was found on this device.');
+            return;
+          }
+
+          const temporary =
+            name === 'AbortError' ||
+            name === 'NotReadableError' ||
+            name === 'TrackStartError';
+
+          if (temporary && tryIndex < START_RETRIES) {
+            await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+            if (cancelled) return;
+            continue;
+          }
+
           setStatus('error');
-          setError('No usable camera was found on this device.');
-        } else if (name === 'NotReadableError' || name === 'TrackStartError') {
-          setStatus('error');
-          setError('The camera is already in use by another app.');
-        } else {
-          setStatus('error');
-          setError(message || 'Could not start the camera.');
+          setError(
+            temporary
+              ? "The camera didn't start. Close other apps or tabs using it."
+              : "The camera didn't start.",
+          );
+          return;
         }
       }
     };
@@ -121,9 +151,9 @@ export function useWebcam(enabled: boolean): UseWebcamResult {
         video.srcObject = null;
       }
     };
-  }, [enabled]);
+  }, [enabled, attempt]);
 
-  return { videoRef, status, error };
+  return { videoRef, status, error, retry };
 }
 
 export default useWebcam;

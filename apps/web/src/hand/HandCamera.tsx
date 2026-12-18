@@ -101,6 +101,7 @@ function WebHandCamera({
     videoRef,
     status: cameraStatus,
     error: cameraError,
+    retry: retryCamera,
   } = useWebcam(true);
 
   // Always enabled: the detect loop waits for the video itself, so the model
@@ -270,6 +271,9 @@ function WebHandCamera({
     transition: 'width 300ms ease',
   } as unknown as ViewStyle;
 
+  // Sign Quest on phones can render the camera only 150px wide, so tighten spacing.
+  const compact = size != null && size < 200;
+
   // The outer box is exactly the 4:3 frame: fixed width when `size` is given,
   // otherwise the full available width capped at 640 — never a larger dark box.
   const sizeStyle: ViewStyle =
@@ -333,8 +337,22 @@ function WebHandCamera({
       ) : null}
 
       {trackingReady && statusText ? (
-        <View style={styles.statusOverlay} pointerEvents="none">
-          <Text style={styles.statusText}>{statusText}</Text>
+        <View
+          style={[styles.statusOverlay, compact && styles.statusOverlayCompact]}
+          pointerEvents="box-none"
+        >
+          <Text style={[styles.statusText, compact && styles.statusTextCompact]}>
+            {statusText}
+          </Text>
+          {cameraStatus === 'error' || cameraStatus === 'denied' ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={retryCamera}
+              style={[styles.retryButton, compact && styles.retryButtonCompact]}
+            >
+              <Text style={styles.retryText}>Try again</Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
 
@@ -451,6 +469,10 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: '#f2c14e',
   },
+  retryButtonCompact: {
+    marginTop: 6,
+    paddingVertical: 4,
+  },
   retryText: {
     color: '#1f2235',
     fontSize: 14,
@@ -477,6 +499,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 16,
   },
+  statusOverlayCompact: {
+    padding: 6,
+  },
   statusText: {
     color: '#FFFFFF',
     fontSize: 14,
@@ -487,6 +512,11 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 999,
     overflow: 'hidden',
+  },
+  statusTextCompact: {
+    fontSize: 11,
+    paddingHorizontal: 8,
+    borderRadius: 12,
   },
   overlay: {
     ...ABSOLUTE_FILL,
