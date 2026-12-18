@@ -41,6 +41,8 @@ saying the same thing. You sign the choice to make it.
 - **AI story generation (Fireworks):** an LLM drafts new scenes in the chosen
   genre. The client sends only the genre id; the setting, goal and tone live in
   `apps/api/src/genre-briefs.ts`. The four choices must have distinct intents.
+- **Letter cues:** each choice's sentence highlights a word starting with its
+  own letter ("B for Boo"), so the sign has something to stick to.
 - Endings are collectible, so players replay to find every branch.
 
 ### 2. Hold It! (practice arcade)

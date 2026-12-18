@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { validateScene, type StoryScene } from "@sign-language-games/shared";
-import { dropWordsIfOnlyWordErrors } from "./fireworks";
+import { dropBrokenAids } from "./fireworks";
 
 /** A structurally valid scene whose four words are valid and start with F, L, G, B. */
 function baseScene(): StoryScene {
@@ -40,7 +40,7 @@ function baseScene(): StoryScene {
   };
 }
 
-describe("dropWordsIfOnlyWordErrors", () => {
+describe("dropBrokenAids", () => {
   test("returns the scene without words when every error is a word error", () => {
     const scene = baseScene();
     // FOOD and FLAG both start with F: the only validation error is word-related.
@@ -52,7 +52,7 @@ describe("dropWordsIfOnlyWordErrors", () => {
     expect(errors.length).toBeGreaterThan(0);
     expect(errors.every((error) => error.toLowerCase().includes("word"))).toBe(true);
 
-    const dropped = dropWordsIfOnlyWordErrors(scene, errors);
+    const dropped = dropBrokenAids(scene, errors);
     if (dropped === null) {
       throw new Error("expected a word-less scene to be returned");
     }
@@ -81,7 +81,7 @@ describe("dropWordsIfOnlyWordErrors", () => {
     const errors = validation.ok ? [] : validation.errors;
     expect(errors.every((error) => error.toLowerCase().includes("word"))).toBe(true);
 
-    const dropped = dropWordsIfOnlyWordErrors(scene, errors);
+    const dropped = dropBrokenAids(scene, errors);
     expect(dropped).not.toBeNull();
     expect(dropped?.choices.every((choice) => choice.word === undefined)).toBe(true);
   });
@@ -97,7 +97,7 @@ describe("dropWordsIfOnlyWordErrors", () => {
     expect(errors.some((error) => error.toLowerCase().includes("word"))).toBe(true);
     expect(errors.some((error) => !error.toLowerCase().includes("word"))).toBe(true);
 
-    expect(dropWordsIfOnlyWordErrors(scene, errors)).toBeNull();
+    expect(dropBrokenAids(scene, errors)).toBeNull();
   });
 
   test("returns null when there are no errors (documented: nothing to recover)", () => {
@@ -105,7 +105,7 @@ describe("dropWordsIfOnlyWordErrors", () => {
     expect(validateScene(scene).ok).toBe(true);
     // With an empty error list the caller already has a valid scene, so the
     // helper signals "no fallback needed" by returning null.
-    expect(dropWordsIfOnlyWordErrors(scene, [])).toBeNull();
+    expect(dropBrokenAids(scene, [])).toBeNull();
   });
 
   test("returns null when the word-less scene still fails validation", () => {
@@ -113,9 +113,18 @@ describe("dropWordsIfOnlyWordErrors", () => {
     scene.choices = scene.choices.slice(0, 3); // structurally broken: only three choices
 
     // Errors that mention only words, but dropping them cannot fix the structure.
-    const dropped = dropWordsIfOnlyWordErrors(scene, [
+    const dropped = dropBrokenAids(scene, [
       'scene "intro" choice #1 word "FOOD" must be 2-6 letters long',
     ]);
     expect(dropped).toBeNull();
+  });
+
+  test("drops broken cues but keeps good words", () => {
+    const scene = baseScene();
+    scene.choices = scene.choices.map((choice) => ({ ...choice, cue: "Zebra" }));
+    const validation = validateScene(scene);
+    const dropped = dropBrokenAids(scene, validation.ok ? [] : validation.errors);
+    expect(dropped?.choices.every((choice) => !("cue" in choice))).toBe(true);
+    expect(dropped?.choices.every((choice) => !!choice.word)).toBe(true);
   });
 });

@@ -11,6 +11,7 @@ import {
   spellExpected,
   spellStart,
   spellStep,
+  splitCue,
   type ContextGrade,
   type GenreId,
   type SignLetter,
@@ -544,6 +545,9 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
                         ? fitSign(id, 60, 56)
                         : { height: 64, width: 64 * SIGN_ASPECT[id] };
                       const word = choice.word ?? '';
+                      // "B for Boo": only while the choice is signed with one letter.
+                      const cue =
+                        !spellMode && choice.cue ? splitCue(choice.text, choice.cue) : null;
                       const spellActive =
                         !spellMode || !spell || spell.candidates.includes(word);
                       const nextHint = spellNextHint(word, spellActive);
@@ -630,12 +634,30 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
                                   : `🧠 Sign ${id} from memory to…`}
                             </Text>
 
-                            <Text style={styles.choiceText}>{choice.text}</Text>
+                            <Text style={styles.choiceText}>
+                              {cue ? (
+                                <>
+                                  {cue.before}
+                                  <Text
+                                    style={[
+                                      styles.cueWord,
+                                      { color: tagColor, backgroundColor: tagBg },
+                                    ]}
+                                  >
+                                    <Text style={styles.cueLetter}>{cue.match.charAt(0)}</Text>
+                                    {cue.match.slice(1)}
+                                  </Text>
+                                  {cue.after}
+                                </>
+                              ) : (
+                                choice.text
+                              )}
+                            </Text>
 
                             <View style={styles.tagRow}>
                               <View style={[styles.tag, { backgroundColor: tagBg }]}>
                                 <Text style={[styles.tagText, { color: tagColor }]}>
-                                  {choice.intent}
+                                  {cue ? `${id} for ${cue.match}` : choice.intent}
                                 </Text>
                               </View>
                             </View>
@@ -879,6 +901,8 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   choiceText: { fontSize: 16, lineHeight: 23, fontWeight: '700', color: COLORS.ink },
+  cueWord: { fontWeight: '900', borderRadius: 6 },
+  cueLetter: { fontSize: 21, textDecorationLine: 'underline' },
   tagRow: { flexDirection: 'row' },
   tag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   tagText: { fontSize: 11, fontWeight: '900', letterSpacing: 0.5, textTransform: 'uppercase' },

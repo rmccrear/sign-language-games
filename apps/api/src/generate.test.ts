@@ -45,6 +45,7 @@ describe("genre prompts", () => {
     test(`${id}: the example follows the rules the model is given`, () => {
       const example = exampleOf(systemPrompt(id));
       expect(validateScene(example)).toEqual({ ok: true });
+      expect(example.choices.every((choice) => !!choice.cue && !!choice.word)).toBe(true);
       expect(checkIntentDiversity(example.choices, GENRE_BRIEFS[id].categories)).toEqual({ ok: true });
       expect(userPrompt(id)).toContain(GENRE_BRIEFS[id].setting);
     });
@@ -58,6 +59,16 @@ describe("generateStoryScene", () => {
     expect(result.ok).toBe(false);
     expect(sent.length).toBe(3);
     expect(sent[1]).toContain("hide-or-escape");
+  });
+
+  test("asks again for missing cues, then settles for a scene without them", async () => {
+    const scene = exampleOf(systemPrompt("space"));
+    for (const choice of scene.choices) delete choice.cue;
+    const sent = stubModel(scene);
+    const result = await generateStoryScene(env, "space");
+    expect(result.ok).toBe(true);
+    expect(sent.length).toBe(3);
+    expect(sent[1]).toContain("missing a");
   });
 });
 

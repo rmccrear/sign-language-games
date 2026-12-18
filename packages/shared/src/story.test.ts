@@ -6,6 +6,7 @@ import {
   genreEndingIds,
   getScene,
   scenes,
+  splitCue,
   validateScene,
   type SceneValidation,
   type StoryChoice,
@@ -229,5 +230,39 @@ describe('spelling words', () => {
 
   test('accepts a scene with no words at all', () => {
     expect(validateScene(makeScene(validChoices()))).toEqual({ ok: true });
+  });
+});
+
+describe('cues', () => {
+  const cued = () => [
+    makeChoice('A', { text: 'Offer it an apple.', cue: 'Apple' }),
+    makeChoice('B', { text: 'Shout "Boo!" loudly.', cue: 'Boo' }),
+    makeChoice('C', { text: 'Follow the cat.', cue: 'Cat' }),
+    makeChoice('D', { text: 'Dash away.', cue: 'Dash' }),
+  ];
+
+  test('every bundled choice has a cue', () => {
+    for (const scene of scenes) {
+      for (const choice of scene.choices) expect(choice.cue ?? '').not.toBe('');
+    }
+  });
+
+  test('accepts cues that match their letter and text', () => {
+    expect(validateScene(makeScene(cued()))).toEqual({ ok: true });
+  });
+
+  test('rejects a missing cue, a wrong letter, and a cue that is not in the text', () => {
+    const [a, b, c, d] = cued() as [StoryChoice, StoryChoice, StoryChoice, StoryChoice];
+    const errors = (changed: StoryChoice) =>
+      errorsOf(validateScene(makeScene([a, changed, c, d]))).join(' ');
+    expect(errors({ ...b, cue: undefined })).toContain('missing a cue');
+    expect(errors({ ...b, cue: 'Shout' })).toContain("must start with the choice's letter B");
+    expect(errors({ ...b, cue: 'Bat' })).toContain("appear in the choice's text");
+  });
+
+  test('splitCue finds whole words only, ignoring case', () => {
+    expect(splitCue('Shout "Boo!" now', 'boo')).toEqual({ before: 'Shout "', match: 'Boo', after: '!" now' });
+    expect(splitCue('Look in the category list', 'cat')).toBeNull();
+    expect(splitCue('Anything', '.*')).toBeNull();
   });
 });

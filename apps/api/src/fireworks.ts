@@ -43,7 +43,8 @@ const CONVERSATION_EXAMPLE = `{
       "id": "A",
       "intent": "express a need",
       "category": "request-item",
-      "text": "I'm hungry - could I order a warm sandwich and a coffee, please?",
+      "text": "I'm hungry - could I have an apple and a coffee, please?",
+      "cue": "apple",
       "nextSceneId": "ordering-food",
       "word": "FOOD"
     },
@@ -51,7 +52,8 @@ const CONVERSATION_EXAMPLE = `{
       "id": "B",
       "intent": "ask direction",
       "category": "ask-information",
-      "text": "Excuse me, which way is north from here?",
+      "text": "Excuse me, which way is the bus stop?",
+      "cue": "bus",
       "nextSceneId": "asking-directions",
       "word": "LOST"
     },
@@ -59,7 +61,8 @@ const CONVERSATION_EXAMPLE = `{
       "id": "C",
       "intent": "greet the barista",
       "category": "greet",
-      "text": "Hello! Good afternoon, it is nice to meet you.",
+      "text": "Good afternoon! What a cosy cafe this is.",
+      "cue": "cafe",
       "nextSceneId": "greeting-the-barista",
       "word": "GOOD"
     },
@@ -67,7 +70,8 @@ const CONVERSATION_EXAMPLE = `{
       "id": "D",
       "intent": "exit politely",
       "category": "decline-or-leave",
-      "text": "No thank you, I have to head off now - goodbye.",
+      "text": "No thank you, I have to dash - goodbye.",
+      "cue": "dash",
       "nextSceneId": "leaving-politely",
       "word": "BYE"
     }
@@ -81,35 +85,39 @@ const ADVENTURE_EXAMPLE = `{
   "choices": [
     {
       "id": "A",
-      "intent": "search the sand",
-      "category": "use-item",
-      "text": "Grab the rusty spade and dig under the palm tree.",
-      "nextSceneId": "buried-box",
-      "word": "DIG"
+      "intent": "chat with the parrot",
+      "category": "talk",
+      "text": "Ask the parrot about its tiny hat.",
+      "cue": "ask",
+      "nextSceneId": "parrot-chat",
+      "word": "TALE"
     },
     {
       "id": "B",
       "intent": "get away",
       "category": "hide-or-escape",
       "text": "Hop back into your boat and row around the island.",
+      "cue": "boat",
       "nextSceneId": "around-the-island",
-      "word": "BOAT"
+      "word": "SAIL"
     },
     {
       "id": "C",
-      "intent": "chat with the parrot",
-      "category": "talk",
-      "text": "Call out to the parrot and ask about its hat.",
-      "nextSceneId": "parrot-chat",
-      "word": "CALL"
-    },
-    {
-      "id": "D",
       "intent": "be brave",
       "category": "be-bold",
       "text": "Go straight past the parrot and into the cave.",
+      "cue": "cave",
       "nextSceneId": "glowing-cave",
       "word": "GO"
+    },
+    {
+      "id": "D",
+      "intent": "search the sand",
+      "category": "use-item",
+      "text": "Dig under the palm tree with a rusty spade.",
+      "cue": "dig",
+      "nextSceneId": "buried-box",
+      "word": "DIG"
     }
   ]
 }`;
@@ -146,7 +154,7 @@ JSON Schema:
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "intent", "category", "text", "nextSceneId", "word"],
+        "required": ["id", "intent", "category", "text", "cue", "nextSceneId", "word"],
         "properties": {
           "id": { "type": "string", "enum": ["A", "B", "C", "D"] },
           "intent": {
@@ -161,6 +169,10 @@ JSON Schema:
           "text": {
             "type": "string",
             "description": "${adventure ? "what the learner does, as a short instruction such as 'Follow the trail of glitter.'" : "what the learner says or signs"}"
+          },
+          "cue": {
+            "type": "string",
+            "description": "one memorable word copied from this choice's text that starts with this choice's id letter"
           },
           "nextSceneId": {
             "type": "string",
@@ -184,6 +196,9 @@ Rules:
 - All four categories MUST be different: no two choices may share a category.
 - The choice "text" must clearly perform that category's action (a "${adventure ? "use-item" : "request-item"}" choice must actually ${adventure ? "use" : "ask for"} an item, not merely mention one).
 - Every choice must have non-empty "text".
+- Every choice must have a "cue": one memorable word that starts with the choice's OWN id letter (choice A: a word starting with A, B with B, C with C, D with D) and appears in that choice's "text", spelled exactly the same. Write it in lower case, and keep normal capitals in "text" ("I would like an apple", never "an Apple"). It teaches the letter, like "B for Boo".
+- Pick each cue first, then write a natural sentence around it. Use a vivid noun or verb of 3 or more letters (Ask, Apple, Boat, Bell, Cave, Climb, Dig, Door), never a filler word such as "and", "but", "could" or "do".
+- A "cue" may use any letters of the alphabet. It is separate from "word", and the two may differ.
 - Every choice must include "nextSceneId"; if unsure, use "intro".
 - Every choice must have a "word": one UPPER-CASE English word, 2-6 letters long, using ONLY these letters: ${SIGN_LETTERS_TEXT}.
 - Each "word" must relate to that choice's meaning (examples from the game: ${adventure ? ADVENTURE_WORDS : CONVERSATION_WORDS}).
@@ -221,10 +236,11 @@ function correctionPrompt(errors: string[], categories: CategorySet): string {
     "Validation errors:",
     ...errors.map((error) => `- ${error}`),
     "Return the corrected StoryScene as a single JSON object with the required fields",
-    "id, prompt, and choices[] where each choice has id (A|B|C|D), intent, category, text, nextSceneId, word.",
+    "id, prompt, and choices[] where each choice has id (A|B|C|D), intent, category, text, cue, nextSceneId, word.",
     `Every choice needs a "category" from: ${Object.keys(categories).join(", ")}.`,
     "All four categories MUST be different, and each choice's text must clearly perform its category's action.",
     `Every choice also needs a "word": one UPPER-CASE English word, 2-6 letters, using ONLY these letters: ${SIGN_LETTERS_TEXT}.`,
+    `Every choice also needs a "cue": a word of 3 or more letters that starts with the choice's own id letter and appears in its text.`,
     "The four words must start with four DIFFERENT letters and relate to their choice's meaning.",
     "No markdown, no code fences, no extra keys.",
   ].join("\n");
@@ -257,7 +273,7 @@ function slugify(text: string): string {
  * { scene: {...} } wrapper, fills a missing scene id with a slug, assigns
  * choice ids A-D by position when missing/invalid/duplicated, keeps each
  * choice's lowercased intent category, uppercases/cleans each choice's
- * spelling word (dropping it when empty), and defaults a missing nextSceneId
+ * spelling word and cue (dropping them when empty), and defaults a missing nextSceneId
  * to the intro scene.
  */
 function normalizeScene(raw: unknown): CategorizedScene {
@@ -298,6 +314,7 @@ function normalizeScene(raw: unknown): CategorizedScene {
       .trim()
       .toUpperCase()
       .replace(/[^A-Z]/g, "");
+    const cue = (asString(choice.cue) ?? "").trim();
 
     return {
       id: choiceId,
@@ -306,6 +323,7 @@ function normalizeScene(raw: unknown): CategorizedScene {
       text: (asString(choice.text) ?? asString(choice.say) ?? "").trim(),
       nextSceneId: rawNext.length > 0 ? rawNext : INTRO_SCENE_ID,
       ...(word.length > 0 ? { word } : {}),
+      ...(cue.length > 0 ? { cue } : {}),
     };
   });
 
@@ -315,31 +333,32 @@ function normalizeScene(raw: unknown): CategorizedScene {
 const CHOICE_COUNT = CHOICE_IDS.length;
 
 /**
- * Last-resort recovery for the Phase 3 spelling words: when a scene fails
- * validation ONLY because of its "word" fields (missing word, bad length,
- * letters the game cannot sign, or two words starting with the same letter),
- * the scene is still usable in single-letter mode. Returns a copy of the scene
- * with every choice's `word` removed, but only when
- *   (a) the error list is non-empty and EVERY error message mentions "word", and
- *   (b) the word-less scene then passes validateScene.
- * Returns null otherwise (mixed errors, no errors at all, or a scene that is
- * still invalid once the words are gone), meaning the attempt really failed.
+ * Last-resort recovery when a scene fails validation ONLY because of its
+ * optional learning aids: the spelling words and the letter cues. The scene is
+ * still playable without them, so this returns a copy with whichever of the two
+ * the errors complain about removed from every choice. Returns null when there
+ * is nothing to recover (no errors, or errors about anything else) or when the
+ * stripped scene is still invalid.
  */
-export function dropWordsIfOnlyWordErrors(scene: StoryScene, errors: string[]): StoryScene | null {
+export function dropBrokenAids(scene: StoryScene, errors: string[]): StoryScene | null {
+  const aboutWord = (error: string) => /\bwords?\b/.test(error);
+  const aboutCue = (error: string) => /\bcue\b/.test(error);
   if (errors.length === 0) return null;
-  if (!errors.every((error) => error.toLowerCase().includes("word"))) return null;
+  if (!errors.every((error) => aboutWord(error) || aboutCue(error))) return null;
 
-  const choices = Array.isArray(scene.choices) ? scene.choices : [];
-  const wordless: StoryScene = {
+  const dropWords = errors.some(aboutWord);
+  const dropCues = errors.some(aboutCue);
+  const stripped: StoryScene = {
     ...scene,
-    choices: choices.map((choice) => {
+    choices: scene.choices.map((choice) => {
       const copy: StoryChoice = { ...choice };
-      delete copy.word;
+      if (dropWords) delete copy.word;
+      if (dropCues) delete copy.cue;
       return copy;
     }),
   };
 
-  return validateScene(wordless).ok ? wordless : null;
+  return validateScene(stripped).ok ? stripped : null;
 }
 
 async function callFireworks(
@@ -432,15 +451,12 @@ export async function generateStoryScene(
     const scene = normalizeScene(candidate);
     const result = validateScene(scene);
     if (!result.ok) {
-      // Spelling words are the only recoverable failure: on the last attempt,
-      // fall back to the same scene without words (single-letter mode still works).
+      // Words and cues are the only recoverable failures: on the last attempt,
+      // fall back to the same scene without them.
       if (isFinalAttempt) {
-        const wordless = dropWordsIfOnlyWordErrors(scene, result.errors);
-        if (wordless) {
-          const wordlessDiversity = checkIntentDiversity(wordless.choices, categories);
-          if (wordlessDiversity.ok) {
-            return { ok: true, scene: wordless };
-          }
+        const stripped = dropBrokenAids(scene, result.errors);
+        if (stripped && checkIntentDiversity(scene.choices, categories).ok) {
+          return { ok: true, scene: stripped };
         }
       }
       lastFailure = { status: 422, errors: result.errors };
@@ -450,6 +466,12 @@ export async function generateStoryScene(
     const diversity = checkIntentDiversity(scene.choices, categories);
     if (!diversity.ok) {
       lastFailure = { status: 422, errors: diversity.errors };
+      continue;
+    }
+
+    // validateScene allows a scene with no cues at all; ask again while we can.
+    if (!isFinalAttempt && !scene.choices.some((choice) => choice.cue)) {
+      lastFailure = { status: 422, errors: ['every choice is missing a "cue"'] };
       continue;
     }
 
