@@ -50,6 +50,19 @@ const XP_PER_CHOICE = 15;
 const STORY_HOLD_MS = 1500;
 /** Each new scene starts with time to read: signs are hidden and signing is off. */
 const READ_SECONDS = 5;
+/** Below this width the gesture box is a bar pinned above the story; above it, a floating box. */
+const NARROW_WIDTH = 760;
+/** Width of the floating gesture box, and the gap between it and the story. */
+const BOX_WIDTH = 360;
+const BOX_GAP = 20;
+/** Camera widths (the frame is 4:3). The floating one shrinks on short windows, never below the minimum. */
+const CAMERA_WIDE = 332;
+const CAMERA_WIDE_MIN = 220;
+const CAMERA_NARROW = 150;
+/** Height of the floating box that is not camera: padding, border, status and tips. */
+const BOX_CHROME_HEIGHT = 200;
+/** Kept clear at the bottom right for the Feedback button. */
+const FEEDBACK_CLEARANCE = 76;
 
 type GenerateResponse = { scene: StoryScene };
 
@@ -107,7 +120,8 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
   const { introSceneId } = genre;
   const endingIds = genreEndingIds(genreId);
   const { width } = useWindowDimensions();
-  const narrow = width < 760;
+  const narrow = width < NARROW_WIDTH;
+  const [rootHeight, setRootHeight] = useState(0);
 
   const { debug, spell: spellParam } = useLocalSearchParams<{ debug?: string; spell?: string }>();
   const showDebug = debug === '1';
@@ -163,6 +177,16 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
       confirmRef.current(letter, grade);
     },
   });
+
+  // The floating box must fit between the top of the screen and the Feedback button.
+  const roomForCamera = rootHeight - BOX_GAP - FEEDBACK_CLEARANCE - BOX_CHROME_HEIGHT;
+  const cameraSize = narrow
+    ? CAMERA_NARROW
+    : rootHeight === 0
+      ? CAMERA_WIDE
+      : Math.round(Math.min(CAMERA_WIDE, Math.max(CAMERA_WIDE_MIN, (roomForCamera * 4) / 3)));
+  // Lines the floating box up with the right edge of the centred story column.
+  const boxRight = Math.max(BOX_GAP, (width - 1040) / 2);
 
   // --- existing data behaviour: load the scene for the current sceneId ---
   useEffect(() => {
@@ -381,14 +405,14 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
   };
 
   /**
-   * The one status message used by both the dark overlay (wide) and the light
-   * camera bar (narrow), so the wording never drifts between layouts.
+   * The one status message, shown beside the camera (narrow) or under it
+   * (wide), so the wording never drifts between layouts.
    */
-  const renderStatus = (onLight: boolean) => {
-    const textStyle = onLight ? styles.barStatusText : styles.cameraStatusText;
-    const hintStyle = onLight ? styles.barStatusHint : styles.cameraStatusHint;
-    const trackStyle = onLight ? styles.barHoldTrack : styles.cameraHoldTrack;
-    const coachStyle = onLight ? styles.coachTextLight : styles.coachTextDark;
+  const renderStatus = () => {
+    const textStyle = [styles.barStatusText, !narrow && styles.statusCentered];
+    const hintStyle = [styles.barStatusHint, !narrow && styles.statusCentered];
+    const trackStyle = styles.barHoldTrack;
+    const coachStyle = [styles.coachTextLight, !narrow && styles.statusCentered];
     const spellingLine =
       spellMode && spell && spell.typed.length > 0 ? (
         <Text style={textStyle}>Spelling: {spell.typed}…</Text>
@@ -431,7 +455,12 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
               'Good, hold it there…'
             }`}
           </Text>
-          <View style={trackStyle}>
+          <View
+            style={trackStyle}
+            accessibilityRole="progressbar"
+            accessibilityLabel={`Holding ${activeLetter}`}
+            accessibilityValue={{ min: 0, max: 100, now: Math.round(holdProgress * 100) }}
+          >
             <View
               style={[styles.cameraHoldFill, { width: holdWidth, backgroundColor: accent }]}
             />
@@ -466,75 +495,66 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
     );
   };
 
-  const cameraPanel = (
-    <View style={styles.cameraDock}>
-      <HandCamera
-        onHand={input.onHand}
-        size={332}
-        highlight={cameraHighlight}
-        debug={showDebug}
-        idle={reading || continuing !== null}
-      >
-        <View style={styles.cameraStatus}>{renderStatus(false)}</View>
-      </HandCamera>
-      {showDebug ? (
-        <DebugOverlay
-          scores={input.scores}
-          hold={input.hold}
-          waitingForRelease={input.waitingForRelease}
-        />
-      ) : null}
-      <Text style={styles.placementTip}>
-        Keep your whole hand in the frame, palm toward the camera, about an arm's length away.
-      </Text>
-      <Text style={styles.noCameraHint}>
-        No camera? Hold a letter key (like A) to simulate a sign.
-      </Text>
-    </View>
-  );
-
   return (
-    <View style={styles.root}>
-      {narrow ? (
-        <View style={styles.cameraBar}>
-          <HandCamera
-            onHand={input.onHand}
-            size={150}
-            highlight={cameraHighlight}
-            debug={showDebug}
-            idle={reading || continuing !== null}
-          />
-          <View style={styles.cameraBarBody}>{renderStatus(true)}</View>
-        </View>
-      ) : null}
+    <View style={styles.root} onLayout={(e) => setRootHeight(e.nativeEvent.layout.height)}>
+      {/*
+        One gesture box for every width, always at this place in the tree, so the
+        camera never restarts: a bar pinned above the story when narrow, a box
+        floating beside it when wide. Neither scrolls with the story.
+      */}
+      <View
+        role="region"
+        aria-label="Your camera and sign status"
+        style={narrow ? styles.cameraBar : [styles.cameraFloat, { right: boxRight }]}
+      >
+        <HandCamera
+          onHand={input.onHand}
+          size={cameraSize}
+          highlight={cameraHighlight}
+          debug={showDebug}
+          idle={reading || continuing !== null}
+        />
+        <View style={narrow ? styles.cameraBarBody : styles.cameraFloatBody}>{renderStatus()}</View>
+        {!narrow && showDebug ? (
+          <DebugOverlay scores={input.scores} hold={input.hold} waitingForRelease={input.waitingForRelease} />
+        ) : null}
+        {narrow ? null : (
+          <>
+            <Text style={styles.placementTip}>
+              Keep your whole hand in the frame, palm toward the camera, about an arm's length away.
+            </Text>
+            <Text style={styles.noCameraHint}>No camera? Hold a letter key (like A) to simulate a sign.</Text>
+          </>
+        )}
+      </View>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Text style={styles.title}>🗺️ Sign Quest</Text>
-        <View style={styles.genreBar}>
-          <Text style={styles.genreName}>
-            {genre.emoji} {genre.title} · 🏁{' '}
-            {endingIds.filter((id) => progress.endings.includes(id)).length}/{endingIds.length}{' '}
-            endings
-          </Text>
-          <Pressable accessibilityRole="button" onPress={onChangeStory} style={styles.changeStory}>
-            <Text style={styles.changeStoryText}>Change story</Text>
-          </Pressable>
-          {step > 1 || isGenerated ? (
-            <Pressable accessibilityRole="button" onPress={backToStart} style={styles.changeStory}>
-              <Text style={styles.changeStoryText}>Back to the start</Text>
+        <View style={[styles.column, !narrow && styles.columnWide]}>
+          <Text style={styles.title}>🗺️ Sign Quest</Text>
+          <View style={styles.genreBar}>
+            <Text style={styles.genreName}>
+              {genre.emoji} {genre.title} · 🏁{' '}
+              {endingIds.filter((id) => progress.endings.includes(id)).length}/{endingIds.length}{' '}
+              endings
+            </Text>
+            <Pressable accessibilityRole="button" onPress={onChangeStory} style={styles.changeStory}>
+              <Text style={styles.changeStoryText}>Change story</Text>
             </Pressable>
-          ) : null}
-        </View>
-        <Text style={styles.subtitle}>
-          {spellMode
-            ? 'Fingerspell a word to choose what happens next.'
-            : 'Make a handshape and hold it to choose what happens next.'}
-        </Text>
-        <Text style={styles.phaseLegend}>
-          Pictures fade away once you've practiced a sign — then it's from memory!
-        </Text>
+            {step > 1 || isGenerated ? (
+              <Pressable accessibilityRole="button" onPress={backToStart} style={styles.changeStory}>
+                <Text style={styles.changeStoryText}>Back to the start</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          <Text style={styles.subtitle}>
+            {spellMode
+              ? 'Fingerspell a word to choose what happens next.'
+              : 'Make a handshape and hold it to choose what happens next.'}
+          </Text>
+          <Text style={styles.phaseLegend}>
+            Pictures fade away once you've practiced a sign — then it's from memory!
+          </Text>
 
-        <View style={[styles.layout, narrow && styles.layoutNarrow]}>
           <View style={styles.main}>
             {loading ? (
               <View style={styles.loadingBox}>
@@ -795,8 +815,6 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
               </Text>
             ) : null}
           </View>
-
-          {narrow ? null : cameraPanel}
         </View>
       </ScrollView>
 
@@ -816,6 +834,9 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bg },
   scroll: { padding: 20, paddingBottom: 48, alignItems: 'center' },
+  column: { width: '100%', maxWidth: 1040, alignItems: 'center' },
+  // Leaves the right-hand side free for the floating gesture box.
+  columnWide: { paddingRight: BOX_WIDTH + BOX_GAP },
   title: { fontSize: 30, fontWeight: '900', color: COLORS.ink, marginTop: 8 },
   subtitle: {
     fontSize: 15,
@@ -858,6 +879,27 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
   },
   cameraBarBody: { flex: 1, gap: 6 },
+  cameraFloat: {
+    position: 'absolute',
+    top: BOX_GAP,
+    zIndex: 5,
+    width: BOX_WIDTH,
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.card,
+    borderRadius: 20,
+    borderWidth: 3,
+    borderColor: COLORS.border,
+    padding: 14,
+    shadowColor: COLORS.ink,
+    shadowOpacity: 0.16,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
+  },
+  // A fixed minimum height, so the box does not jump as the message changes.
+  cameraFloatBody: { alignSelf: 'stretch', minHeight: 48, justifyContent: 'center', gap: 6 },
+  statusCentered: { textAlign: 'center' },
   barStatusText: {
     color: COLORS.ink,
     fontSize: 14,
@@ -874,15 +916,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.track,
     overflow: 'hidden',
   },
-  layout: {
-    width: '100%',
-    maxWidth: 1040,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 20,
-  },
-  layoutNarrow: { flexDirection: 'column', alignItems: 'stretch' },
-  main: { flex: 1, gap: 14 },
+  main: { alignSelf: 'stretch', gap: 14 },
   loadingBox: { paddingVertical: 48, alignItems: 'center' },
   promptCard: {
     backgroundColor: COLORS.card,
@@ -1042,49 +1076,6 @@ const styles = StyleSheet.create({
   generateButtonDisabled: { opacity: 0.6 },
   generateButtonText: { color: '#FFFFFF', fontSize: 17, fontWeight: '900' },
   error: { color: COLORS.coral, fontWeight: '800', textAlign: 'center' },
-  cameraDock: {
-    width: 360,
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: COLORS.card,
-    borderRadius: 20,
-    borderWidth: 3,
-    borderColor: COLORS.border,
-    padding: 14,
-    shadowColor: COLORS.ink,
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
-  },
-  cameraStatus: {
-    alignSelf: 'stretch',
-    margin: 10,
-    marginTop: 'auto',
-    borderRadius: 14,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    backgroundColor: 'rgba(43,45,66,0.78)',
-    gap: 6,
-  },
-  cameraStatusText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '900',
-    textAlign: 'center',
-  },
-  cameraStatusHint: {
-    color: '#FFE8A3',
-    fontSize: 12,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  cameraHoldTrack: {
-    height: 8,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.3)',
-    overflow: 'hidden',
-  },
   cameraHoldFill: {
     height: 8,
     borderRadius: 999,
@@ -1093,12 +1084,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
     color: '#FF6B6B',
-  },
-  coachTextDark: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FFE8A3',
-    textAlign: 'center',
   },
   placementTip: {
     fontSize: 12,
