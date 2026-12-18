@@ -126,7 +126,7 @@ function toRaw(g: ContextGrade, exactOnly: boolean): LetterScore {
       // (so its "looks like" hint shows), low enough that hold hysteresis can
       // never carry an in-progress hold through to a confirm.
       score: RELEASE_THRESHOLD - 0.01,
-      hints: [`That looks like ${g.lookalike}. Keep adjusting!`, ...g.hints.slice(1)],
+      hints: [`That looks like ${g.lookalike}. Don't angle your palm away from the camera.`, ...g.hints.slice(1)],
     };
   }
   return { letter: g.letter, score: g.score, hints: g.hints };
