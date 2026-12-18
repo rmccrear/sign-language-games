@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { validateScene, type StoryScene } from "@sign-language-games/shared";
-import { dropBrokenAids } from "./fireworks";
+import {
+  DEFAULT_STORY_LETTERS,
+  dropBrokenAids,
+  parseStorySoFar,
+  systemPrompt,
+} from "./fireworks";
 
 /** A structurally valid scene whose four words are valid and start with F, L, G, B. */
 function baseScene(): StoryScene {
@@ -126,5 +131,48 @@ describe("dropBrokenAids", () => {
     const dropped = dropBrokenAids(scene, validation.ok ? [] : validation.errors);
     expect(dropped?.choices.every((choice) => !("cue" in choice))).toBe(true);
     expect(dropped?.choices.every((choice) => !!choice.word)).toBe(true);
+  });
+});
+
+describe("parseStorySoFar letters", () => {
+  test("keeps valid letters deduplicated in SIGN_LETTERS order", () => {
+    const soFar = parseStorySoFar({
+      seen: [],
+      letters: ["Q", "E", "A", "E", "U", "B", "C", "D", "X", "Z", 5, null],
+    });
+    expect(soFar.letters).toEqual(["A", "B", "C", "D", "E", "U", "X", "Q"]);
+  });
+
+  test("drops invalid entries and omits letters when fewer than 8 valid remain", () => {
+    const tooFew = parseStorySoFar({
+      seen: [],
+      letters: ["A", "B", "C", "D", "O", "L", "I", "Z", "!", 7],
+    });
+    expect("letters" in tooFew).toBe(false);
+  });
+
+  test("omits letters when the value is not an array", () => {
+    const soFar = parseStorySoFar({ seen: [], letters: "A B C D O L I Y" });
+    expect("letters" in soFar).toBe(false);
+  });
+
+  test("omits letters when missing", () => {
+    const soFar = parseStorySoFar({ seen: [] });
+    expect(soFar).toEqual({ seen: [] });
+    expect("letters" in soFar).toBe(false);
+  });
+});
+
+describe("systemPrompt letters", () => {
+  test("lists the request's letters", () => {
+    const letters = ["A", "B", "C", "D", "O", "L", "I", "U", "H", "W"] as const;
+    const prompt = systemPrompt("everyday", letters);
+    expect(prompt).toContain("A B C D O L I U H W");
+    expect(prompt).not.toContain("A B C D O L I Y F G T S E");
+  });
+
+  test("defaults to the 13 letters older web builds know", () => {
+    const prompt = systemPrompt("everyday");
+    expect(prompt).toContain(DEFAULT_STORY_LETTERS.join(" "));
   });
 });

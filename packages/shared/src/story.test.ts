@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { GENRES, genreScenes, isGenreId } from './genres';
+import { SIGN_LETTERS } from './hand';
 import {
   CHOICE_IDS,
   INTRO_SCENE_ID,
@@ -216,6 +217,21 @@ describe('spelling words', () => {
     const result = validateScene(makeScene(choices));
     expect(result.ok).toBe(false);
     expect(errorsOf(result).join(' ')).toContain('uses letters the game cannot recognize yet');
+  });
+
+  test('rejects a word using a letter outside the allowed letters', () => {
+    const choices = [
+      makeChoice('A', { intent: 'express a need', word: 'FOOD' }),
+      makeChoice('B', { intent: 'ask direction', word: 'LOST' }),
+      makeChoice('C', { intent: 'transport', word: 'CAB' }),
+      makeChoice('D', { intent: 'exit politely', word: 'BYE' }),
+    ];
+    const scene = makeScene(choices);
+    const withoutY = SIGN_LETTERS.filter((letter) => letter !== 'Y');
+    const result = validateScene(scene, withoutY);
+    expect(result.ok).toBe(false);
+    expect(errorsOf(result).join(' ')).toContain('uses letters the game cannot recognize yet');
+    expect(validateScene(scene)).toEqual({ ok: true });
   });
 
   test('rejects words that start with the same letter', () => {

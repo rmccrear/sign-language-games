@@ -1,5 +1,5 @@
 import { genreScenes, getGenre, type GenreId } from './genres';
-import { SIGN_LETTERS } from './hand';
+import { SIGN_LETTERS, type SignLetter } from './hand';
 
 export type StoryChoiceId = 'A' | 'B' | 'C' | 'D';
 
@@ -194,6 +194,8 @@ export interface StorySoFar {
   previous?: { prompt: string; choice: string };
   /** Options already offered, oldest first. */
   seen: { text: string; word?: string }[];
+  /** Letters the player has unlocked; spelling words use only these. */
+  letters?: readonly SignLetter[];
 }
 
 /** How many of the latest options are remembered: six scenes' worth. */
@@ -243,11 +245,14 @@ function isChoiceId(value: string): value is StoryChoiceId {
  * Validates a scene: exactly four choices, ids exactly A/B/C/D, distinct
  * non-empty intents (case-insensitive) and non-empty choice text. When any
  * choice carries a spelling word, all four must, each word must be 2-6
- * SIGN_LETTERS letters, and first letters must be distinct. When any choice
- * carries a cue, all four must, each starting with its choice's letter and
- * appearing in its text.
+ * letters from `letters` (default: SIGN_LETTERS), and first letters must be
+ * distinct. When any choice carries a cue, all four must, each starting with
+ * its choice's letter and appearing in its text.
  */
-export function validateScene(scene: StoryScene): SceneValidation {
+export function validateScene(
+  scene: StoryScene,
+  letters: readonly SignLetter[] = SIGN_LETTERS,
+): SceneValidation {
   const errors: string[] = [];
   const sceneLabel = scene && typeof scene.id === 'string' && scene.id.length > 0 ? scene.id : 'unknown';
   const choices: readonly StoryChoice[] = Array.isArray(scene?.choices) ? scene.choices : [];
@@ -322,7 +327,7 @@ export function validateScene(scene: StoryScene): SceneValidation {
         const unknownLetters: string[] = [];
         for (const letter of word) {
           if (
-            !(SIGN_LETTERS as readonly string[]).includes(letter) &&
+            !(letters as readonly string[]).includes(letter) &&
             !unknownLetters.includes(letter)
           ) {
             unknownLetters.push(letter);

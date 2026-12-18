@@ -1,12 +1,14 @@
 import {
   CHOICE_IDS,
   INTRO_SCENE_ID,
+  LETTER_PACKS,
   MAX_SEEN_OPTIONS,
   SIGN_LETTERS,
   findRepeats,
   getGenre,
   validateScene,
   type GenreId,
+  type SignLetter,
   type StoryChoice,
   type StoryChoiceId,
   type StoryScene,
@@ -27,12 +29,41 @@ type CategorizedScene = { id: string; prompt: string; choices: CategorizedChoice
 
 const MAX_ATTEMPTS = 3;
 
-const SIGN_LETTERS_TEXT = SIGN_LETTERS.join(" ");
+/**
+ * Web builds from before packs 4-7 send no letters and know only these 13.
+ */
+export const DEFAULT_STORY_LETTERS: readonly SignLetter[] = LETTER_PACKS.slice(0, 3).flat();
 
-const CONVERSATION_WORDS =
-  `FOOD for "I'm hungry", LOST for asking directions, CAB for transport, BYE for leaving, SODA for ordering a drink`;
-const ADVENTURE_WORDS =
-  "FEED for sharing your lunch with a dragon, FEET for following footprints, SEAL for shutting a hatch, FLEE for running away, TOOL for grabbing a spanner";
+type SampleWord = { word: string; use: string };
+
+const CONVERSATION_WORDS: readonly SampleWord[] = [
+  { word: "FOOD", use: `for "I'm hungry"` },
+  { word: "LOST", use: "for asking directions" },
+  { word: "CAB", use: "for transport" },
+  { word: "BYE", use: "for leaving" },
+  { word: "SODA", use: "for ordering a drink" },
+];
+const ADVENTURE_WORDS: readonly SampleWord[] = [
+  { word: "FEED", use: "for sharing your lunch with a dragon" },
+  { word: "FEET", use: "for following footprints" },
+  { word: "SEAL", use: "for shutting a hatch" },
+  { word: "FLEE", use: "for running away" },
+  { word: "TOOL", use: "for grabbing a spanner" },
+];
+
+/** The sample words that can be spelled with the allowed letters, formatted for the prompt. */
+function sampleWords(samples: readonly SampleWord[], letters: readonly SignLetter[]): string {
+  const allowed = new Set<string>(letters);
+  return samples
+    .filter(({ word }) => [...word].every((letter) => allowed.has(letter)))
+    .map(({ word, use }) => `${word} ${use}`)
+    .join(", ");
+}
+
+/** True when two letter lists are identical, order included. */
+function sameLetters(a: readonly SignLetter[], b: readonly SignLetter[]): boolean {
+  return a.length === b.length && a.every((letter, index) => letter === b[index]);
+}
 
 const ADVENTURE_RULES = `- Write for all ages in simple, everyday English. Nothing gory, cruel or truly frightening, and no weapons or killing.
 - The prompt must set up one clear, surprising moment and end by asking the learner what they do.
@@ -125,12 +156,22 @@ const ADVENTURE_EXAMPLE = `{
   ]
 }`;
 
-export function systemPrompt(genre: GenreId): string {
+export function systemPrompt(
+  genre: GenreId,
+  letters: readonly SignLetter[] = DEFAULT_STORY_LETTERS,
+): string {
   const brief = GENRE_BRIEFS[genre];
   const adventure = genre !== "everyday";
   const categoryNames = Object.keys(brief.categories);
   const categoryList = categoryNames.join(", ");
   const categoryEnum = categoryNames.map((name) => `"${name}"`).join(", ");
+  const lettersText = letters.join(" ");
+  const exampleNote = sameLetters(letters, DEFAULT_STORY_LETTERS)
+    ? ""
+    : "The example's words may use letters outside this list; yours must not.\n\n";
+  const wordExamples = adventure
+    ? sampleWords(ADVENTURE_WORDS, letters)
+    : sampleWords(CONVERSATION_WORDS, letters);
 
   return `You generate stories for a sign-language learning game.
 Respond with ONE JSON object and nothing else (no markdown, no code fences, no commentary).
@@ -183,7 +224,7 @@ JSON Schema:
           },
           "word": {
             "type": "string",
-            "description": "one UPPER-CASE English word, 2-6 letters, that the learner fingerspells to pick this choice; it must use ONLY these letters: ${SIGN_LETTERS_TEXT}"
+            "description": "one UPPER-CASE English word, 2-6 letters, that the learner fingerspells to pick this choice; it must use ONLY these letters: ${lettersText}"
           }
         }
       }
@@ -204,32 +245,44 @@ Rules:
 - Pick each cue first, then write a natural sentence around it. Use a vivid noun or verb of 3 or more letters (Ask, Apple, Boat, Bell, Cave, Climb, Dig, Door), never a filler word such as "and", "but", "could" or "do".
 - A "cue" may use any letters of the alphabet. It is separate from "word", and the two may differ.
 - Every choice must include "nextSceneId"; if unsure, use "intro".
-- Every choice must have a "word": one UPPER-CASE English word, 2-6 letters long, using ONLY these letters: ${SIGN_LETTERS_TEXT}.
-- Each "word" must relate to that choice's meaning (examples from the game: ${adventure ? ADVENTURE_WORDS : CONVERSATION_WORDS}).
+- Every choice must have a "word": one UPPER-CASE English word, 2-6 letters long, using ONLY these letters: ${lettersText}.
+- Each "word" must relate to that choice's meaning (examples from the game: ${wordExamples}).
 - The four words must start with four DIFFERENT letters, so the first sign already decides which choice is being spelled.
-- Before answering, check every letter of every word against the allowed letter list: ${SIGN_LETTERS_TEXT}. A word containing any other letter is invalid.
+- Before answering, check every letter of every word against the allowed letter list: ${lettersText}. A word containing any other letter is invalid.
 ${adventure ? ADVENTURE_RULES : "- Only use vocabulary appropriate for a learner who knows the provided signs."}
 
 Intent categories (pick four different ones, one per choice):
 ${categoryGuide(brief.categories)}
 
-Example response (complete, valid StoryScene${adventure ? "; copy its shape, not its story" : ""}):
+${exampleNote}Example response (complete, valid StoryScene${adventure ? "; copy its shape, not its story" : ""}):
 ${adventure ? ADVENTURE_EXAMPLE : CONVERSATION_EXAMPLE}`;
 }
 
 const clip = (value: unknown, max: number): string =>
   typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "";
 
+function normalizeLetters(raw: unknown): SignLetter[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const given = new Set(raw.filter((value): value is string => typeof value === "string"));
+  const letters = SIGN_LETTERS.filter((letter) => given.has(letter));
+  return letters.length >= 8 ? letters : undefined;
+}
+
 /** Reads the client's story so far, capping its size and ignoring anything malformed. */
 export function parseStorySoFar(body: unknown): StorySoFar {
-  const { previous, seen } = isRecord(body) ? body : {};
+  const { previous, seen, letters } = isRecord(body) ? body : {};
   const prompt = isRecord(previous) ? clip(previous.prompt, 600) : "";
   const choice = isRecord(previous) ? clip(previous.choice, 200) : "";
   const options = (Array.isArray(seen) ? seen.slice(-MAX_SEEN_OPTIONS) : [])
     .filter(isRecord)
     .map((option) => ({ text: clip(option.text, 200), word: clip(option.word, 6) }))
     .filter((option) => option.text.length > 0);
-  return { ...(prompt && choice ? { previous: { prompt, choice } } : {}), seen: options };
+  const allowedLetters = normalizeLetters(letters);
+  return {
+    ...(prompt && choice ? { previous: { prompt, choice } } : {}),
+    seen: options,
+    ...(allowedLetters ? { letters: allowedLetters } : {}),
+  };
 }
 
 export function userPrompt(genre: GenreId, soFar: StorySoFar = { seen: [] }): string {
@@ -262,7 +315,12 @@ export function userPrompt(genre: GenreId, soFar: StorySoFar = { seen: [] }): st
   ].join("\n");
 }
 
-function correctionPrompt(errors: string[], categories: CategorySet): string {
+function correctionPrompt(
+  errors: string[],
+  categories: CategorySet,
+  letters: readonly SignLetter[] = DEFAULT_STORY_LETTERS,
+): string {
+  const lettersText = letters.join(" ");
   return [
     "Your previous JSON did not satisfy the required StoryScene rules (schema and intent diversity).",
     "Validation errors:",
@@ -271,7 +329,7 @@ function correctionPrompt(errors: string[], categories: CategorySet): string {
     "id, prompt, and choices[] where each choice has id (A|B|C|D), intent, category, text, cue, nextSceneId, word.",
     `Every choice needs a "category" from: ${Object.keys(categories).join(", ")}.`,
     "All four categories MUST be different, and each choice's text must clearly perform its category's action.",
-    `Every choice also needs a "word": one UPPER-CASE English word, 2-6 letters, using ONLY these letters: ${SIGN_LETTERS_TEXT}.`,
+    `Every choice also needs a "word": one UPPER-CASE English word, 2-6 letters, using ONLY these letters: ${lettersText}.`,
     `Every choice also needs a "cue": a word of 3 or more letters that starts with the choice's own id letter and appears in its text.`,
     "The four words must start with four DIFFERENT letters and relate to their choice's meaning.",
     "No markdown, no code fences, no extra keys.",
@@ -372,7 +430,11 @@ const CHOICE_COUNT = CHOICE_IDS.length;
  * is nothing to recover (no errors, or errors about anything else) or when the
  * stripped scene is still invalid.
  */
-export function dropBrokenAids(scene: StoryScene, errors: string[]): StoryScene | null {
+export function dropBrokenAids(
+  scene: StoryScene,
+  errors: string[],
+  letters: readonly SignLetter[] = SIGN_LETTERS,
+): StoryScene | null {
   const aboutWord = (error: string) => /\bwords?\b/.test(error);
   const aboutCue = (error: string) => /\bcue\b/.test(error);
   if (errors.length === 0) return null;
@@ -390,7 +452,7 @@ export function dropBrokenAids(scene: StoryScene, errors: string[]): StoryScene 
     }),
   };
 
-  return validateScene(stripped).ok ? stripped : null;
+  return validateScene(stripped, letters).ok ? stripped : null;
 }
 
 async function callFireworks(
@@ -449,8 +511,9 @@ export async function generateStoryScene(
   soFar: StorySoFar = { seen: [] },
 ): Promise<SceneResult> {
   const { categories } = GENRE_BRIEFS[genre];
+  const allowedLetters = soFar.letters ?? DEFAULT_STORY_LETTERS;
   const baseMessages: ChatMessage[] = [
-    { role: "system", content: systemPrompt(genre) },
+    { role: "system", content: systemPrompt(genre, allowedLetters) },
     { role: "user", content: userPrompt(genre, soFar) },
   ];
 
@@ -461,7 +524,7 @@ export async function generateStoryScene(
     const messages: ChatMessage[] =
       attempt === 0
         ? baseMessages
-        : [...baseMessages, { role: "user", content: correctionPrompt(lastFailure?.errors ?? [], categories) }];
+        : [...baseMessages, { role: "user", content: correctionPrompt(lastFailure?.errors ?? [], categories, allowedLetters) }];
 
     const call = await callFireworks(env, messages);
     if (!call.ok) {
@@ -483,12 +546,12 @@ export async function generateStoryScene(
 
     const scene = normalizeScene(candidate);
     const repeats = findRepeats(scene, soFar.seen);
-    const result = validateScene(scene);
+    const result = validateScene(scene, allowedLetters);
     if (!result.ok) {
       // Words and cues are the only recoverable failures: on the last attempt,
       // fall back to the same scene without them.
       if (isFinalAttempt) {
-        const stripped = dropBrokenAids(scene, result.errors);
+        const stripped = dropBrokenAids(scene, result.errors, allowedLetters);
         if (stripped && repeats.options.length === 0 && checkIntentDiversity(scene.choices, categories).ok) {
           return { ok: true, scene: stripped };
         }

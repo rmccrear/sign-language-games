@@ -12,6 +12,7 @@ import {
   spellStart,
   spellStep,
   splitCue,
+  unlockedLetters,
   type ContextGrade,
   type GenreId,
   type SignLetter,
@@ -263,7 +264,11 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
       setGenerating(true);
       setError(null);
       try {
-        const soFar: StorySoFar = { previous: previous ?? undefined, seen: seenRef.current };
+        const soFar: StorySoFar = {
+          previous: previous ?? undefined,
+          seen: seenRef.current,
+          ...(isPackUnlocked(progress, 1) ? { letters: unlockedLetters(progress) } : {}),
+        };
         const data = await postJSON<GenerateResponse>('/story/generate', { genre: genreId, ...soFar });
         if (request !== requestRef.current) return;
         setScene(data.scene);
@@ -280,7 +285,7 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
         if (request === requestRef.current) setGenerating(false);
       }
     },
-    [genreId, input],
+    [genreId, input, progress],
   );
 
   const choose = useCallback(
