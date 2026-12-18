@@ -279,6 +279,13 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
     setPhase('done');
   }, [attempt, card, clockRunning, dispatch, i, peeked, secondsLeft]);
 
+  // "Close!" is a nudge: let the hold cue show again for the next try.
+  useEffect(() => {
+    if (!closeNote) return;
+    const id = setTimeout(() => setCloseNote(false), 1500);
+    return () => clearTimeout(id);
+  }, [closeNote]);
+
   // Clear the auto-advance timer on unmount.
   useEffect(() => clearAutoTimer, [clearAutoTimer]);
 
@@ -388,7 +395,7 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
             </Text>
           </View>
         </View>
-        <Text style={styles.retryTitle}>Not yet. One more try?</Text>
+        <Text style={styles.retryTitle}>Not yet.</Text>
         {peeked ? peekBlock : null}
         <View style={styles.actionRow}>
           <Pressable
@@ -397,7 +404,7 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
             onPress={handleTryAgain}
             style={[styles.button, styles.grow, { backgroundColor: '#2EC4B6' }]}
           >
-            <Text style={styles.buttonText}>Try again</Text>
+            <Text style={styles.buttonText}>One more try</Text>
           </Pressable>
           {peekButton}
         </View>
