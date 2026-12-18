@@ -1,146 +1,178 @@
 # Sign Language Games
 
-A gamified ASL (American Sign Language) learning app. Learners watch a sign,
-practice it in front of their webcam, and then **use it to play**: their signs
-are the controller that drives stories, quests, and mini-games.
+**Learn ASL fingerspelling by playing. Your hands are the controller.**
 
-Built for the Fireworks **Ultra-Fast Buildathon**. It grows out of the
-`sign-lang-learners` prototype (Expo + MediaPipe + branching story) and uses the
-deploy pattern from `Lingua-Lens-Explorer` (Cloudflare Worker API + Neon +
-static web build).
+▶️ **Play it: <https://sign-language-games-web.fooyinfighter.workers.dev>**
+(best with a webcam; no account)
 
----
+Most beginner tools stop at flashcards: you see a letter and recognize it, but
+rarely have to make it yourself. Here, your webcam reads your handshape and
+every correct sign *does* something. It scores a round, or picks what happens
+next in a story.
 
-## The core idea: your hands are the controller
+**Who it's for:** hearing beginners who have seen the ASL alphabet chart but
+freeze when they have to sign from memory.
 
-Most sign-language apps stop at flashcards. Here, every sign you learn becomes
-a **move you can make in a game**. You don't press button A, you *sign* A. A
-correct sign moves the story forward, and a sloppy one makes the game ask you
-to try again.
+Built for the Fireworks **Ultra-fast Buildathon** (Dec 14–20, 2026).
 
-The learning loop follows **PPP** pedagogy, and each stage is a game mode:
+## Try it in two minutes
 
-| Stage | Game mode | What the player does |
+1. Open the link, allow the camera, and keep your whole hand in frame.
+2. **Hold It!** → sign **A** (a fist with the thumb at the side) and hold it
+   for a second.
+3. Try a wrong or sloppy shape. The game gives a hint instead of a point.
+4. **Sign Quest** → pick a genre, read the scene, then sign **A, B, C or D** to
+   choose. Later scenes are written live by a Fireworks model.
+
+**No camera?** Hold a letter key (such as A) to simulate that sign.
+
+To see the later spelling mode without unlocking it, add `?spell=1` to the
+[story link](https://sign-language-games-web.fooyinfighter.workers.dev/story?spell=1).
+
+## What works today
+
+| Mode | What the player does |
+| --- | --- |
+| 📘 **Sign Cards** | See a picture of the handshape and a tip for making it. |
+| 🎯 **Hold It!** | Make the sign on webcam and hold it for 1 second. Each attempt lasts 10 seconds, with a hint and a retry if it doesn't match. |
+| 📖 **Sign Quest** | Choose what happens in a story by signing. Five genres: Fantasy, Space, Mystery, Spooky and Everyday. |
+
+- **13 letters in three packs:** A B C D → O L I Y F G → T S E.
+- **Picture → memory → spelling.** Each letter starts with its picture shown.
+  After enough correct signs, the picture goes away and you sign from memory.
+  A pack unlocks when you can sign the whole previous pack from memory. Once
+  A–D are learned, Sign Quest has you fingerspell a word to choose.
+- **Progress:** XP, levels, daily streaks, a Sign Deck with mastery per letter,
+  and collectible story endings. It's saved in your browser.
+- **Contribute signs:** volunteers can record hand landmarks (points, not
+  video) to help improve recognition.
+
+**Not built yet:** the other 13 letters (including J and Z, which need motion),
+word signs, lesson videos from fluent signers, accounts, and syncing progress
+between devices.
+
+## How signs are recognized
+
+MediaPipe Hand Landmarker finds 21 points on the hand, in the browser. Small,
+readable rules then score each letter from those points, such as "is the index
+finger up?" or "does the thumb touch the middle fingertip?". Because the rules
+are explainable, a miss can turn into a useful hint.
+
+- **Grade only what's asked.** The game checks the target letter or the current
+  choices, not the whole alphabet.
+- **Look-alikes are hints, not answers.** A, S, T and E are all fists and look
+  very similar on a webcam, so the game coaches the difference.
+- **Video stays on your device.** Frames are never uploaded. Hand landmarks are
+  sent only if you choose to record them on the Contribute screen.
+
+### Accuracy on real hands
+
+Measured Dec 18 on the Mendeley ASL Image Dataset (CC BY 4.0), across all 13
+letters. "Top guess" means the right letter scored highest of the 13.
+"Accepted" means the right letter scored high enough for the game to take it.
+
+| Image set | Hands | Top guess correct | Accepted | A wrong letter also accepted |
+| --- | --- | --- | --- | --- |
+| Training (used to tune the rules) | 10,667 | 97.5% | 97.6% | 4.0% |
+| Test | 372 | **93.8%** | 92.7% | 9.1% |
+| Controlled evaluation (harder) | 6,875 | **58.9%** | 52.9% | 26.2% |
+
+The controlled set includes hands filmed side-on with the wrist out of frame,
+which skews every measurement taken from the wrist. These are single images. The
+game also requires a steady hold, which filters out brief mistakes.
+
+To reproduce this, follow [docs/calibration.md](docs/calibration.md), then run
+`bun scripts/eval-classifier.ts` on the landmark files. Dataset details are in
+[data/README.md](data/README.md).
+
+### Known limits
+
+- Side-on hands, or a wrist out of frame, are often misread.
+- Some untaught letters can pass as taught ones: M and N as S, Q as D, X as E.
+- Relaxed, half-closed hands can sometimes pass as C, S or E.
+- We have not yet measured how much players learn.
+- This is a starting point for fingerspelling, not a replacement for Deaf-led
+  instruction. ASL is a full language, and fingerspelling is one small part.
+
+## How it uses Fireworks Nexus
+
+**Model setting:** `auto` (Nexus Auto) for both uses below.
+
+1. **In the game.** Sign Quest asks Nexus Auto to write new story scenes. The
+   Worker checks each scene before a player sees it: four choices with
+   different intents. Invalid scenes are rejected, and spelling words are used
+   only if every letter is one the game teaches. In four live requests on
+   Dec 18, scenes took 9–22 seconds. Each story's opening scenes are bundled,
+   so they start without waiting and don't depend on the model.
+2. **Building it.** Claude Code sent scoped coding tasks to Nexus Auto with
+   [`scripts/fw-task.ts`](scripts/fw-task.ts), which runs a spec → generate →
+   typecheck and test → feedback loop. Nexus routed them to DeepSeek and GLM
+   models.
+
+[docs/fireworks-eval.md](docs/fireworks-eval.md) records those tasks one by
+one, including the ones that failed and who fixed them.
+
+## Tech stack
+
+| Piece | Tech |
+| --- | --- |
+| Web app | Expo 58 + Expo Router (React Native Web), TypeScript |
+| Hand tracking | MediaPipe Tasks Vision 1.4, in the browser |
+| API | Hono on a Cloudflare Worker, rate-limited per IP |
+| Storage | Browser storage for progress; Cloudflare D1 for contributed signs and feedback |
+| AI stories | Fireworks (OpenAI-compatible API), called only from the Worker |
+| Tooling | Bun workspaces and `bun test` |
+
+```txt
+apps/web          Expo app: screens, camera, hand tracking
+apps/api          Hono Worker: story generation, samples, feedback
+packages/shared   letter rules, stories, progress logic, and most tests
+scripts           Fireworks tooling and classifier evaluation
+docs              calibration, deploy, and the Fireworks log
+```
+
+## Run it locally
+
+You need [Bun](https://bun.sh), Node 22+, and a Fireworks API key if
+you want AI-written scenes.
+
+```bash
+git clone https://github.com/rmccrear/sign-language-games.git
+cd sign-language-games
+bun install
+bun test
+bun run typecheck
+```
+
+Start the web app on <http://localhost:24680>. The first run downloads the
+MediaPipe hand model.
+
+```bash
+bun run dev:web
+```
+
+For AI-written scenes, put your key in `apps/api/.dev.vars` (gitignored):
+
+```bash
+cp apps/api/.dev.vars.example apps/api/.dev.vars   # then set FIREWORKS_API_KEY
+```
+
+Then start the API on <http://localhost:18090> in a second terminal:
+
+```bash
+bun run dev:api
+```
+
+| Setting | Where | Value |
 | --- | --- | --- |
-| **Present** | 🎬 *Sign Cards* | Watch a short video of the sign, read a tip, and flip the card to "learned". |
-| **Practice** | 🎯 *Hold It!* | Make the sign on webcam. MediaPipe tracks the hand in the browser, and holding the correct handshape for about a second scores a hit. |
-| **Produce** | 📖 *Sign Quest* | A branching story where every choice is a sign. Signing **A/B/C/D** (later whole words) picks what your character says or does. |
+| `FIREWORKS_API_KEY` | `apps/api/.dev.vars` locally, Worker secret when deployed | your key |
+| `FIREWORKS_MODEL` | `apps/api/wrangler.jsonc` | `auto` |
+| `FIREWORKS_BASE_URL` | `apps/api/wrangler.jsonc` | `https://api.fireworks.ai/inference/v1` |
+| `EXPO_PUBLIC_API_URL` | web build | defaults to `http://localhost:18090` |
 
-## Game modes
-
-### 1. Sign Quest (flagship)
-An interactive story where you are the main character. Each scene shows a
-situation and four choices, and each choice is a **different intent** (ask for
-help, express a need, give directions, leave politely), never four ways of
-saying the same thing. You sign the choice to make it.
-
-- Scenes start with letters `A`–`D`, then unlock word signs (`HELLO`,
-  `HUNGRY`, `BUS`, `NORTH` …).
-- **Genres:** the player picks Fantasy, Space, Mystery, Spooky or Everyday.
-  Each has its own bundled story (an opening and four endings to collect).
-- **AI story generation (Fireworks):** an LLM drafts new scenes in the chosen
-  genre. The setting, goal and tone live in `apps/api/src/genre-briefs.ts`. The
-  four choices must have distinct intents.
-- **New options every scene:** after an ending, the story continues with a
-  generated scene that follows on from the last choice and moves the plot
-  forward. The client sends the last turn and the options already shown, and
-  the API rejects a scene that repeats one.
-- **Letter cues:** each choice's sentence highlights a word starting with its
-  own letter ("B for Boo"), so the sign has something to stick to.
-- Endings are collectible, so players go back to the start to find every branch.
-
-### 2. Hold It! (practice arcade)
-Short, timed rounds: a letter appears and you sign it before the timer runs
-out. A stable sign earns full points. Fast streaks build a combo multiplier.
-
-### 3. Spell Sprint
-Fingerspell short words letter by letter (`C-A-B`, `B-A-D`). This trains the
-transitions between handshapes, not only single static poses.
-
-### 4. Daily Sign
-One new sign per day plus a 60-second review of older ones (spaced
-repetition), which keeps the streak going.
-
-## Progression & rewards
-
-- **XP** for every lesson watched, sign held, and story choice made.
-- **Streaks** for daily play, with a streak freeze earned from perfect rounds.
-- **Sign Deck:** a collection of every sign you have learned, with mastery
-  levels (Seen → Practiced → Fluent) based on recent accuracy.
-- **Unlocks:** new story chapters open as your deck grows, so the reward for
-  learning is more game to play.
-- **Badges:** first story ending, 10-day streak, alphabet complete, and so on.
-
-## Design rules
-
-- **Signs are verbs, not quiz answers.** Every sign the player makes should
-  *do* something in the game.
-- **Choices are intent-distinct.** Story options must differ in meaning, not
-  just wording.
-- **Grade only what's asked.** The recognizer checks only the target sign or
-  the current scene's four choices, never the whole alphabet at once. This
-  keeps it fast and forgiving.
-- **Grade in context.** A webcam reliably tells handshape *families* apart
-  (fist, flat, round …), but not the small differences inside one (A / S / T
-  / E). When the game knows which letter should come next, a hand in the
-  right family counts as **close**: it is accepted and coached ("Close! That
-  looked like A. Tuck your thumb between …"). Only **exact** signs build
-  mastery. Readers of fingerspelling use context the same way. While a word
-  is being spelled, the candidate words narrow what is expected next, like
-  autocomplete.
-- **Grading stays on the device.** Webcam frames never leave the browser.
-  MediaPipe Hand Landmarker plus explainable rule-based classifiers, with
-  k-NN on landmarks as a later upgrade.
-- **Respect Deaf culture.** Lesson videos come from fluent signers, and the
-  app is clear that it is a starting point, not a replacement for Deaf-led
-  instruction.
-
-## MVP scope (hackathon)
-
-1. Sign Cards for `A`–`D` (video + tip).
-2. Hold It! with webcam grading for `A`–`D` (web only).
-3. One Sign Quest chapter with branching, driven entirely by signs.
-4. AI-generated bonus scene via Fireworks, validated to four intent-distinct
-   choices that use only known signs.
-5. XP + streak + Sign Deck, saved per user.
-
-Stretch: word signs, Spell Sprint, leaderboard, crowdsourced sign videos.
-
-## Planned stack & deploy
-
-Modeled on `Lingua-Lens-Explorer`:
-
-| Piece | Tech | Deploy |
-| --- | --- | --- |
-| Tooling | **Bun** workspaces: package manager, script runner, `bun test` | `bun install --frozen-lockfile` in CI and builds |
-| Client | Expo + Expo Router (React Native Web) | Static web build on Cloudflare Pages |
-| API | Hono on a Cloudflare Worker | `wrangler deploy` (staging / production envs) |
-| DB | Neon Postgres (`main` = prod, `dev` = local) via Hyperdrive | Neon |
-| Hand tracking | MediaPipe Hand Landmarker (in browser) | ships with client |
-| Lesson video | Cloudinary | Cloudinary |
-| AI story gen | Fireworks AI (OpenAI-compatible API), called from the Worker | Worker secret `FIREWORKS_API_KEY` |
-
-This app owns its deploy setup and doesn't use the shared
-`deploy-manage-infra` repo. See [docs/deploy.md](docs/deploy.md) for
-environments, ports, secrets, and the deploy flow.
-
-Bun is the package manager and script runner, unlike the pnpm used by the
-sibling apps. Code still *runs* elsewhere: the API runs on Cloudflare's
-`workerd` runtime, not Bun, and Expo's Metro bundler runs under Node. Bun is
-the outer tooling (`bun install`, `bun run`, `bunx expo`, `bunx wrangler`,
-`bun test`). Avoid `Bun.*` APIs in Worker or client code.
-
-The API key stays on the server (Worker secret / `.env.local`). It is never
-put in an `EXPO_PUBLIC_*` variable.
-
-## Building with Fireworks (hackathon setup)
-
-See [docs/fireworks-setup.md](docs/fireworks-setup.md) for two separate
-things:
-
-1. **Coding agent:** running Claude Code on Fireworks models through Nexus,
-   using the hackathon's free usage.
-2. **App runtime:** calling Fireworks from the API for story generation.
+The key stays on the server. Never put it in an `EXPO_PUBLIC_*` variable,
+because those are shipped to the browser. To deploy, see
+[docs/deploy.md](docs/deploy.md).
 
 ## Buildathon disclosures
 
@@ -161,48 +193,23 @@ written during the event.
   `Lingua-Lens-Explorer`. No code was copied.
 
 **AI assistance (material).**
-- **Claude Code** (Anthropic) acted as orchestrator. It wrote the docs, the
-  Fireworks tooling in `scripts/`, the task specs, dependency and version
-  fixes, and the reviews.
-- **Fireworks models via Nexus** (`auto` → `deepseek-v4p1-flash-…-ultrafast`,
-  `glm-5p3`) wrote most of the application code: the shared package and tests,
-  the Hono API, the Expo screens, and the fixes. The task-by-task scorecard
-  (what worked and what failed) is in
-  [docs/fireworks-eval.md](docs/fireworks-eval.md).
+- **Claude Code** (Anthropic) planned the work, wrote docs, specs and tooling,
+  calibrated the classifier, reviewed changes, and wrote some application code
+  directly.
+- **Fireworks models via Nexus Auto** (DeepSeek V4.1 Flash and GLM-5.3) wrote
+  much of the first version: the shared package and tests, the API, and the
+  app screens. Later work includes Sign Quest's floating gesture box and the
+  camera retry. [docs/fireworks-eval.md](docs/fireworks-eval.md) has a
+  task-by-task record, and newer commits carry a
+  `Generated-By: Fireworks <model>` line when Fireworks wrote the code.
 
-**How Nexus is used.**
-1. **Building:** coding tasks are delegated to Fireworks through the Nexus API
-   with [`scripts/fw-task.ts`](scripts/fw-task.ts). That's a
-   spec → generate → typecheck/test → feedback loop, with Claude Code
-   orchestrating.
-2. **In the game:** Sign Quest (continuing a story, or "Generate new scene") calls Fireworks (Nexus
-   Auto) from the Worker to write new story scenes in about 2s, validated to
-   four intent-distinct A–D choices.
+**Sign images:** the pictures in `apps/web/assets/signs/` are cropped from the
+author's own ASL fingerspelling chart (used in the prototype). Fireworks vision
+proposed crop boxes, and a pixel pass isolated each drawing.
 
-**Sign images:** `apps/web/assets/signs/A–D.png` are cropped from the author's own
-ASL fingerspelling chart (used in the prototype). Fireworks vision proposed the
-crop boxes; a pixel pass isolated each hand drawing.
+**Data:** the classifier was tuned and measured on the Mendeley ASL Image
+Dataset (CC BY 4.0). No images are redistributed. See
+[data/README.md](data/README.md).
 
 **Third-party code:** open-source dependencies only (Expo, React Native, Hono,
-Wrangler, etc.), under their own licenses.
-
-## Local setup
-
-```bash
-cp .env.example .env.local   # then fill in real values (gitignored)
-bun install
-bun test                       # shared package tests
-bun run dev:web                # Expo web on http://localhost:24680
-```
-
-API (Worker on http://127.0.0.1:18090), using the Fireworks key that
-`nexus login` stored in the macOS Keychain:
-
-```bash
-cd apps/api && FIREWORKS_API_KEY="$(security find-generic-password -s FireworksAI -a fireworks-api-key -w)" \
-  CLOUDFLARE_INCLUDE_PROCESS_ENV=true bunx wrangler dev --port 18090 --ip 127.0.0.1
-```
-
-Layout: `apps/web` (Expo Router), `apps/api` (Hono Worker),
-`packages/shared` (story types, data, validator). Most of the scaffold code was
-written by Fireworks. See [docs/fireworks-eval.md](docs/fireworks-eval.md).
+MediaPipe, Wrangler, etc.), under their own licenses.
