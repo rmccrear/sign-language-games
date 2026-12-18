@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { GENRES, validateScene, type StoryScene } from "@sign-language-games/shared";
 import app from "./index";
-import { generateStoryScene, systemPrompt, userPrompt } from "./fireworks";
+import { generateStoryScene, parseStorySoFar, systemPrompt, userPrompt } from "./fireworks";
 import { GENRE_BRIEFS } from "./genre-briefs";
 import { checkIntentDiversity } from "./intents";
 import type { Bindings } from "./bindings";
@@ -69,6 +69,47 @@ describe("generateStoryScene", () => {
     expect(result.ok).toBe(true);
     expect(sent.length).toBe(3);
     expect(sent[1]).toContain("missing a");
+  });
+});
+
+describe("new options for the next scene", () => {
+  const scene = exampleOf(systemPrompt("space"));
+
+  test("never returns an option the player has already seen", async () => {
+    const sent = stubModel(scene);
+    const result = await generateStoryScene(env, "space", { seen: [{ text: scene.choices[1]!.text }] });
+    expect(result.ok).toBe(false);
+    expect(sent.length).toBe(3);
+    expect(sent[1]).toContain("choice B repeats an option");
+  });
+
+  test("asks again for a reused spelling word, then settles for it", async () => {
+    const sent = stubModel(scene);
+    const seen = [{ text: "Something else entirely.", word: scene.choices[0]!.word }];
+    const result = await generateStoryScene(env, "space", { seen });
+    expect(result.ok).toBe(true);
+    expect(sent.length).toBe(3);
+  });
+
+  test("tells the model what just happened and what was offered", async () => {
+    const sent = stubModel(scene);
+    const res = await post({
+      genre: "space",
+      previous: { prompt: "A robot dog floats in.", choice: "Ask it to sit." },
+      seen: [{ text: "Throw a ball.", word: "BALL" }],
+    });
+    expect(res.status).toBe(200);
+    for (const part of ["A robot dog floats in.", "Ask it to sit.", "Throw a ball."]) {
+      expect(sent[0]).toContain(part);
+    }
+  });
+
+  test("caps the story so far and ignores malformed parts", () => {
+    expect(parseStorySoFar({ previous: "x", seen: [null, 3, { text: 4 }] })).toEqual({ seen: [] });
+    expect(parseStorySoFar(null)).toEqual({ seen: [] });
+    const big = parseStorySoFar({ seen: Array(100).fill({ text: "a".repeat(999) }) });
+    expect(big.seen).toHaveLength(24);
+    expect(big.seen[0]!.text).toHaveLength(200);
   });
 });
 

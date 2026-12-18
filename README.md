@@ -39,11 +39,15 @@ saying the same thing. You sign the choice to make it.
 - **Genres:** the player picks Fantasy, Space, Mystery, Spooky or Everyday.
   Each has its own bundled story (an opening and four endings to collect).
 - **AI story generation (Fireworks):** an LLM drafts new scenes in the chosen
-  genre. The client sends only the genre id; the setting, goal and tone live in
-  `apps/api/src/genre-briefs.ts`. The four choices must have distinct intents.
+  genre. The setting, goal and tone live in `apps/api/src/genre-briefs.ts`. The
+  four choices must have distinct intents.
+- **New options every scene:** after an ending, the story continues with a
+  generated scene that follows on from the last choice and moves the plot
+  forward. The client sends the last turn and the options already shown, and
+  the API rejects a scene that repeats one.
 - **Letter cues:** each choice's sentence highlights a word starting with its
   own letter ("B for Boo"), so the sign has something to stick to.
-- Endings are collectible, so players replay to find every branch.
+- Endings are collectible, so players go back to the start to find every branch.
 
 ### 2. Hold It! (practice arcade)
 Short, timed rounds: a letter appears and you sign it before the timer runs
@@ -171,7 +175,7 @@ written during the event.
    with [`scripts/fw-task.ts`](scripts/fw-task.ts). That's a
    spec → generate → typecheck/test → feedback loop, with Claude Code
    orchestrating.
-2. **In the game:** Sign Quest's "Generate new scene" calls Fireworks (Nexus
+2. **In the game:** Sign Quest (continuing a story, or "Generate new scene") calls Fireworks (Nexus
    Auto) from the Worker to write new story scenes in about 2s, validated to
    four intent-distinct A–D choices.
 

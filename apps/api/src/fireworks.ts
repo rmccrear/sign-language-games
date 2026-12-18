@@ -1,13 +1,16 @@
 import {
   CHOICE_IDS,
   INTRO_SCENE_ID,
+  MAX_SEEN_OPTIONS,
   SIGN_LETTERS,
+  findRepeats,
   getGenre,
   validateScene,
   type GenreId,
   type StoryChoice,
   type StoryChoiceId,
   type StoryScene,
+  type StorySoFar,
 } from "@sign-language-games/shared";
 import type { Bindings } from "./bindings";
 import { GENRE_BRIEFS } from "./genre-briefs";
@@ -145,7 +148,7 @@ JSON Schema:
     },
     "prompt": {
       "type": "string",
-      "description": "one to three sentences describing the situation"
+      "description": "one or two short sentences describing the situation"
     },
     "choices": {
       "type": "array",
@@ -196,6 +199,7 @@ Rules:
 - All four categories MUST be different: no two choices may share a category.
 - The choice "text" must clearly perform that category's action (a "${adventure ? "use-item" : "request-item"}" choice must actually ${adventure ? "use" : "ask for"} an item, not merely mention one).
 - Every choice must have non-empty "text".
+- Keep the story moving. The prompt must bring a new event, discovery, place or character, and every choice must lead to a real change in the plot, not more of the same moment.
 - Every choice must have a "cue": one memorable word that starts with the choice's OWN id letter (choice A: a word starting with A, B with B, C with C, D with D) and appears in that choice's "text", spelled exactly the same. Write it in lower case, and keep normal capitals in "text" ("I would like an apple", never "an Apple"). It teaches the letter, like "B for Boo".
 - Pick each cue first, then write a natural sentence around it. Use a vivid noun or verb of 3 or more letters (Ask, Apple, Boat, Bell, Cave, Climb, Dig, Door), never a filler word such as "and", "but", "could" or "do".
 - A "cue" may use any letters of the alphabet. It is separate from "word", and the two may differ.
@@ -213,7 +217,22 @@ Example response (complete, valid StoryScene${adventure ? "; copy its shape, not
 ${adventure ? ADVENTURE_EXAMPLE : CONVERSATION_EXAMPLE}`;
 }
 
-export function userPrompt(genre: GenreId): string {
+const clip = (value: unknown, max: number): string =>
+  typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "";
+
+/** Reads the client's story so far, capping its size and ignoring anything malformed. */
+export function parseStorySoFar(body: unknown): StorySoFar {
+  const { previous, seen } = isRecord(body) ? body : {};
+  const prompt = isRecord(previous) ? clip(previous.prompt, 600) : "";
+  const choice = isRecord(previous) ? clip(previous.choice, 200) : "";
+  const options = (Array.isArray(seen) ? seen.slice(-MAX_SEEN_OPTIONS) : [])
+    .filter(isRecord)
+    .map((option) => ({ text: clip(option.text, 200), word: clip(option.word, 6) }))
+    .filter((option) => option.text.length > 0);
+  return { ...(prompt && choice ? { previous: { prompt, choice } } : {}), seen: options };
+}
+
+export function userPrompt(genre: GenreId, soFar: StorySoFar = { seen: [] }): string {
   const brief = GENRE_BRIEFS[genre];
   const context =
     genre === "everyday"
@@ -226,6 +245,19 @@ export function userPrompt(genre: GenreId): string {
     `Setting: ${brief.setting}`,
     `Goal: ${brief.goal}`,
     ...context,
+    ...(soFar.previous
+      ? [
+          `The learner just played this scene: ${JSON.stringify(soFar.previous.prompt)}`,
+          `They chose: ${JSON.stringify(soFar.previous.choice)}`,
+          "Continue the story. In a few words, show the result of that choice; then jump straight to the next big plot event, one step closer to the goal. Do not linger in the same moment or ask about the same problem again.",
+        ]
+      : []),
+    ...(soFar.seen.length > 0
+      ? [
+          "These options were already offered. Do not repeat or reword any of them, and do not reuse their words:",
+          ...soFar.seen.map(({ text, word }) => `- ${JSON.stringify(text)}${word ? ` (${word})` : ""}`),
+        ]
+      : []),
     "Generate one StoryScene as JSON with four choices A-D that use four different intent categories.",
   ].join("\n");
 }
@@ -414,11 +446,12 @@ async function callFireworks(
 export async function generateStoryScene(
   env: Bindings,
   genre: GenreId,
+  soFar: StorySoFar = { seen: [] },
 ): Promise<SceneResult> {
   const { categories } = GENRE_BRIEFS[genre];
   const baseMessages: ChatMessage[] = [
     { role: "system", content: systemPrompt(genre) },
-    { role: "user", content: userPrompt(genre) },
+    { role: "user", content: userPrompt(genre, soFar) },
   ];
 
   let lastFailure: { status: 422 | 502; errors: string[] } | undefined;
@@ -449,23 +482,31 @@ export async function generateStoryScene(
     }
 
     const scene = normalizeScene(candidate);
+    const repeats = findRepeats(scene, soFar.seen);
     const result = validateScene(scene);
     if (!result.ok) {
       // Words and cues are the only recoverable failures: on the last attempt,
       // fall back to the same scene without them.
       if (isFinalAttempt) {
         const stripped = dropBrokenAids(scene, result.errors);
-        if (stripped && checkIntentDiversity(scene.choices, categories).ok) {
+        if (stripped && repeats.options.length === 0 && checkIntentDiversity(scene.choices, categories).ok) {
           return { ok: true, scene: stripped };
         }
       }
-      lastFailure = { status: 422, errors: result.errors };
+      lastFailure = { status: 422, errors: [...result.errors, ...repeats.options, ...repeats.spellings] };
       continue;
     }
 
     const diversity = checkIntentDiversity(scene.choices, categories);
     if (!diversity.ok) {
       lastFailure = { status: 422, errors: diversity.errors };
+      continue;
+    }
+
+    // A repeated option is never acceptable. A repeated spelling word is worth
+    // another try, but not worth failing the scene over.
+    if (repeats.options.length > 0 || (!isFinalAttempt && repeats.spellings.length > 0)) {
+      lastFailure = { status: 422, errors: [...repeats.options, ...repeats.spellings] };
       continue;
     }
 

@@ -77,6 +77,19 @@ bun scripts/eval-classifier.ts samples/contrib.eval.jsonl
 It re-scores the landmarks with the *current* classifier, so rerun it after
 tuning thresholds in `classify.ts`.
 
+## Feedback (D1)
+
+The "Feedback" button on every screen posts to `POST /feedback`, which writes the
+message, the screen's path and the time to the `feedback` table in the same D1
+database. It is rate-limited by `FEEDBACK_LIMITER` (5/60s per IP), and no IPs are
+stored. Apply the migrations (command above) before deploying the API.
+
+Read the latest messages:
+
+```bash
+cd apps/api && bunx wrangler d1 execute sign-language-games-samples --remote --command "SELECT created_at, page, message FROM feedback ORDER BY created_at DESC LIMIT 50"
+```
+
 ## Protection
 
 - `/story/generate` is rate-limited per IP to **10 requests per 60s**
@@ -104,4 +117,4 @@ tuning thresholds in `classify.ts`.
 
 - A staging environment (`env.staging` exists in the API config but isn't deployed)
 - CI deploy on push to `main`
-- A database for progress (still in localStorage; D1 holds only signer samples)
+- A database for progress (still in localStorage; D1 holds only signer samples and feedback)

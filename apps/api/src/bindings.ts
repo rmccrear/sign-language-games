@@ -10,7 +10,9 @@ export type Bindings = {
   STORY_LIMITER: RateLimiter;
   /** Signer-capture uploads (POST /samples). */
   SAMPLE_LIMITER: RateLimiter;
-  /** D1: samples table (migrations/0001_samples.sql). */
+  /** In-app feedback form (POST /feedback). */
+  FEEDBACK_LIMITER: RateLimiter;
+  /** D1: samples and feedback tables (migrations/). */
   DB: D1Database;
 };
 

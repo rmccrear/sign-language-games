@@ -3,8 +3,10 @@ import { GENRES, genreScenes, isGenreId } from './genres';
 import {
   CHOICE_IDS,
   INTRO_SCENE_ID,
+  findRepeats,
   genreEndingIds,
   getScene,
+  isSameOption,
   scenes,
   splitCue,
   validateScene,
@@ -264,5 +266,31 @@ describe('cues', () => {
     expect(splitCue('Shout "Boo!" now', 'boo')).toEqual({ before: 'Shout "', match: 'Boo', after: '!" now' });
     expect(splitCue('Look in the category list', 'cat')).toBeNull();
     expect(splitCue('Anything', '.*')).toBeNull();
+  });
+});
+
+describe('new options on each scene change', () => {
+  test('no ending repeats an option or word from its opening', () => {
+    for (const genre of GENRES) {
+      const opening = getScene(genre.introSceneId)?.choices ?? [];
+      for (const id of genreEndingIds(genre.id)) {
+        expect(findRepeats(getScene(id) as StoryScene, opening)).toEqual({ options: [], spellings: [] });
+      }
+    }
+  });
+
+  test('isSameOption sees through small rewording but not a shared topic', () => {
+    expect(isSameOption('Follow the trail of glitter.', 'follow the trail of glitter!')).toBe(true);
+    expect(isSameOption('Follow the glitter trail outside.', 'Quickly follow the trail of glitter outside.')).toBe(true);
+    expect(isSameOption('Feed the dragon an apple.', 'Ride the dragon home.')).toBe(false);
+  });
+
+  test('words may return after two scenes, options may not', () => {
+    const scene = makeScene([makeChoice('A', { text: 'Pat the dog.', word: 'DOG' })]);
+    const later = Array.from({ length: 8 }, (_, i) => ({ text: `other ${i}`, word: 'GO' }));
+    const old = { text: 'Pat the dog.', word: 'DOG' };
+    expect(findRepeats(scene, [old]).spellings).toHaveLength(1);
+    expect(findRepeats(scene, [old, ...later]).spellings).toHaveLength(0);
+    expect(findRepeats(scene, [old, ...later]).options).toHaveLength(1);
   });
 });

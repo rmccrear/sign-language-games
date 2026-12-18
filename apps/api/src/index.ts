@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { GENRES, SAMPLE_LIMITS, isGenreId, validateSampleTake } from "@sign-language-games/shared";
+import { GENRES, SAMPLE_LIMITS, isGenreId, parseFeedback, validateSampleTake } from "@sign-language-games/shared";
 import type { AppEnv, Bindings } from "./bindings";
-import { generateStoryScene } from "./fireworks";
+import { generateStoryScene, parseStorySoFar } from "./fireworks";
 
 const app = new Hono<AppEnv>();
 
@@ -29,6 +29,7 @@ const corsMiddleware = cors({
 });
 
 app.use("/story/*", corsMiddleware);
+app.use("/feedback", corsMiddleware);
 app.use("/samples", corsMiddleware);
 app.use("/samples/*", corsMiddleware);
 
@@ -55,13 +56,53 @@ app.post("/story/generate", async (c) => {
     return c.json({ error: "Invalid request", errors: [`genre must be one of ${known}`] }, 400);
   }
 
-  const result = await generateStoryScene(c.env, genre);
+  const result = await generateStoryScene(c.env, genre, parseStorySoFar(body));
 
   if (!result.ok) {
     return c.json({ error: result.status === 422 ? "Invalid scene" : "Upstream error", errors: result.errors }, result.status);
   }
 
   return c.json({ scene: result.scene });
+});
+
+/** Room for the longest message in multi-byte characters, plus the JSON around it. */
+const FEEDBACK_MAX_BODY_BYTES = 10_000;
+
+app.post("/feedback", async (c) => {
+  const ip = c.req.header("CF-Connecting-IP") ?? "anon";
+  const { success } = await c.env.FEEDBACK_LIMITER.limit({ key: ip });
+  if (!success) {
+    return c.json({ error: "Too many messages, try again in a minute" }, 429);
+  }
+
+  const raw = await c.req.text();
+  if (new TextEncoder().encode(raw).byteLength > FEEDBACK_MAX_BODY_BYTES) {
+    return c.json({ error: "Message too long" }, 413);
+  }
+
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return c.json({ error: "Invalid JSON body" }, 400);
+  }
+
+  const feedback = parseFeedback(body);
+  if (!feedback) return c.json({ error: "Invalid message" }, 400);
+
+  const id = crypto.randomUUID();
+  try {
+    await c.env.DB.prepare(
+      "INSERT INTO feedback (id, created_at, message, page) VALUES (?, ?, ?, ?)",
+    )
+      .bind(id, new Date().toISOString(), feedback.message, feedback.page)
+      .run();
+  } catch (err) {
+    console.error("Failed to save feedback", err);
+    return c.json({ error: "Could not save message" }, 500);
+  }
+
+  return c.json({ id }, 201);
 });
 
 app.post("/samples", async (c) => {

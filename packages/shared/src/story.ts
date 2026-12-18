@@ -106,14 +106,16 @@ const intro: StoryScene = {
   ],
 };
 
+// An ending never repeats one of the opening's texts or words, so each scene
+// change brings new options (story.test.ts checks this for every genre).
 const orderingFood = loopBackScene(
   'ordering-food',
   'The barista nods and points at the pastry case. The cafe is still crowded - what next?',
   [
-    { intent: 'express a need', text: 'Could I also have a soda, please?', word: 'SODA', cue: 'Also' },
-    { intent: 'transport', text: 'Is the bus stop close by?', word: 'CAB', cue: 'Bus' },
-    { intent: 'ask direction', text: 'Could you check if platform two is on the east side?', word: 'EAST', cue: 'Check' },
-    { intent: 'exit politely', text: 'That is everything, thank you. I must dash - goodbye!', word: 'BYE', cue: 'Dash' },
+    { intent: 'take it away', text: 'Add a soda, please. I will take it all on the train.', word: 'SODA', cue: 'Add' },
+    { intent: 'find a seat', text: 'It smells so good! Is there a free bench outside?', word: 'GOOD', cue: 'Bench' },
+    { intent: 'pay', text: 'Here is my card. What does it cost?', word: 'COST', cue: 'Card' },
+    { intent: 'move on', text: 'Deal! Now, which door leads to the trains?', word: 'DEAL', cue: 'Door' },
   ],
 );
 
@@ -121,10 +123,10 @@ const askingDirections = loopBackScene(
   'asking-directions',
   'They point towards the big clock on the wall. A train announcement crackles overhead - what next?',
   [
-    { intent: 'express a need', text: "Actually, I'm hungry - does anyone here sell apple pie?", word: 'FOOD', cue: 'Apple' },
-    { intent: 'transport', text: 'And is the bus stop that way too?', word: 'CAB', cue: 'Bus' },
-    { intent: 'ask direction', text: 'So I cross the hall and then turn left?', word: 'LEFT', cue: 'Cross' },
-    { intent: 'exit politely', text: 'Thank you very much. Have a good day - goodbye!', word: 'BYE', cue: 'Day' },
+    { intent: 'avoid the stairs', text: 'Is there a lift, or do I climb all those stairs?', word: 'LIFT', cue: 'All' },
+    { intent: 'meet someone', text: 'Great, I will meet my friend on this side of the bookshop.', word: 'SIDE', cue: 'Bookshop' },
+    { intent: 'set off', text: 'Thanks! I will cross the hall and head east.', word: 'EAST', cue: 'Cross' },
+    { intent: 'ask for a drawing', text: 'Could you draw a dot on my map before I set off?', word: 'DOT', cue: 'Draw' },
   ],
 );
 
@@ -132,10 +134,10 @@ const takingTheBus = loopBackScene(
   'taking-the-bus',
   'The bus is due in five minutes and the queue is moving. What do you do?',
   [
-    { intent: 'express a need', text: "I'm hungry - can I buy an apple before we leave?", word: 'FOOD', cue: 'Apple' },
-    { intent: 'transport', text: 'Does this bus go to the city?', word: 'CITY', cue: 'Bus' },
-    { intent: 'ask direction', text: 'Can I cross to the other side from here?', word: 'SIDE', cue: 'Cross' },
-    { intent: 'exit politely', text: 'Thanks for the help. I have decided to walk - goodbye!', word: 'BYE', cue: 'Decided' },
+    { intent: 'find a seat', text: 'Are all the seats taken, or may I sit here?', word: 'SIT', cue: 'All' },
+    { intent: 'ask for a hand', text: 'Could you help me get this heavy bag on board?', word: 'BAG', cue: 'Bag' },
+    { intent: 'buy a ticket', text: 'One ticket to the city, please!', word: 'CITY', cue: 'City' },
+    { intent: 'hurry along', text: 'Driver, we are running late - can we leave now?', word: 'LATE', cue: 'Driver' },
   ],
 );
 
@@ -143,10 +145,10 @@ const leavingPolitely = loopBackScene(
   'leaving-politely',
   'You wave and turn back towards the busy platform. Someone bumps into you gently. What next?',
   [
-    { intent: 'express a need', text: 'Sorry! Anyway, do you know where I can find some food?', word: 'FOOD', cue: 'Anyway' },
-    { intent: 'transport', text: 'Which platform do I need for the bus?', word: 'CAB', cue: 'Bus' },
-    { intent: 'ask direction', text: "Excuse me, I'm lost - may I look at your city map?", word: 'LOST', cue: 'City' },
-    { intent: 'exit politely', text: 'Hello again - sorry, I have to dash. Goodbye!', word: 'BYE', cue: 'Dash' },
+    { intent: 'show you care', text: 'Are you all right? You look sad - let me buy you a tea.', word: 'SAD', cue: 'All' },
+    { intent: 'return something', text: 'Wait, you dropped your bag! I will run after you.', word: 'BAG', cue: 'Bag' },
+    { intent: 'give a warning', text: 'Careful, there is ice on the floor! Follow me around it.', word: 'ICE', cue: 'Careful' },
+    { intent: 'get some air', text: 'It is easy to get dizzy in this crowd. Shall we step outside?', word: 'EASY', cue: 'Dizzy' },
   ],
 );
 
@@ -184,6 +186,53 @@ export function splitCue(
   if (!found) return null;
   const end = found.index + cue.length;
   return { before: text.slice(0, found.index), match: text.slice(found.index, end), after: text.slice(end) };
+}
+
+/** What the generator needs to know so the next scene follows on and offers new options. */
+export interface StorySoFar {
+  /** The scene just played and the choice made in it; omitted for an unrelated scene. */
+  previous?: { prompt: string; choice: string };
+  /** Options already offered, oldest first. */
+  seen: { text: string; word?: string }[];
+}
+
+/** How many of the latest options are remembered: six scenes' worth. */
+export const MAX_SEEN_OPTIONS = 24;
+/** Spelling words come from a small pool, so they only stay fresh for two scenes. */
+const RECENT_WORDS = 8;
+
+function contentWords(text: string): Set<string> {
+  return new Set((text.toLowerCase().match(/[a-z]+/g) ?? []).filter((word) => word.length > 3));
+}
+
+/** True when two options say the same thing, give or take a few words. */
+export function isSameOption(a: string, b: string): boolean {
+  const flat = (text: string) => text.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+  if (flat(a) === flat(b)) return true;
+  const wordsA = contentWords(a);
+  const wordsB = contentWords(b);
+  const shared = [...wordsA].filter((word) => wordsB.has(word)).length;
+  // One or two words in common is a shared topic, not a repeat.
+  return shared >= 3 && shared / Math.min(wordsA.size, wordsB.size) >= 0.75;
+}
+
+/** Which of a scene's options and spelling words the player has already been offered. */
+export function findRepeats(
+  scene: StoryScene,
+  seen: StorySoFar['seen'],
+): { options: string[]; spellings: string[] } {
+  const recentWords = new Set(seen.slice(-RECENT_WORDS).map((option) => option.word?.toUpperCase()));
+  const options: string[] = [];
+  const spellings: string[] = [];
+  for (const { id, text, word } of scene.choices) {
+    if (seen.some((option) => isSameOption(option.text, text))) {
+      options.push(`choice ${id} repeats an option from an earlier scene: "${text}"`);
+    }
+    if (word && recentWords.has(word.toUpperCase())) {
+      spellings.push(`choice ${id} word "${word}" was used in a recent scene; pick another`);
+    }
+  }
+  return { options, spellings };
 }
 
 function isChoiceId(value: string): value is StoryChoiceId {

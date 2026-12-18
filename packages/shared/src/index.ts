@@ -14,3 +14,4 @@ export * from './sample-eval';
 export * from './load-progress';
 export * from './context';
 export * from './spell';
+export * from './feedback';

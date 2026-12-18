@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ProgressProvider } from '../src/progress/ProgressProvider';
+import { FeedbackWidget } from '../src/feedback/FeedbackWidget';
 import { preloadHandTracker } from '../src/hand/useHandTracker';
 
 /** Delay before the background model preload, so the home screen paints first. */
@@ -37,6 +38,7 @@ export default function RootLayout() {
           <Stack.Screen name="story/index" options={{ title: 'Sign Quest' }} />
           <Stack.Screen name="contribute" options={{ title: 'Contribute signs' }} />
         </Stack>
+        <FeedbackWidget />
       </ProgressProvider>
     </SafeAreaProvider>
   );
