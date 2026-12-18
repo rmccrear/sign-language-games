@@ -457,9 +457,11 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
           </Text>
           <View
             style={trackStyle}
-            accessibilityRole="progressbar"
-            accessibilityLabel={`Holding ${activeLetter}`}
-            accessibilityValue={{ min: 0, max: 100, now: Math.round(holdProgress * 100) }}
+            role="progressbar"
+            aria-label={`Holding ${activeLetter}`}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(holdProgress * 100)}
           >
             <View
               style={[styles.cameraHoldFill, { width: holdWidth, backgroundColor: accent }]}
