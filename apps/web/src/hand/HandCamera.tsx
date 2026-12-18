@@ -47,6 +47,9 @@ const LOAD_TICK_MS = 500;
 /** How long to keep reporting an empty frame after the hand leaves (longer than the hold's grace period). */
 const LOST_HAND_MS = 600;
 
+/** How long a hand must be tracked before the video goes away, so one false detection does not hide it. */
+const FOUND_HAND_MS = 300;
+
 /** Absolute-fill style (this react-native version lacks absoluteFillObject). */
 const ABSOLUTE_FILL = {
   position: 'absolute',
@@ -57,7 +60,9 @@ const ABSOLUTE_FILL = {
 } as const;
 
 /**
- * Live hand marks from the webcam; the camera picture itself is never shown. Web only; on native we render a friendly card.
+ * Webcam view that helps the player get their hand in frame: it starts as a
+ * mirrored video, then shows only the hand marks once a hand has been found.
+ * Web only; on native we render a friendly card.
  */
 export function HandCamera(props: HandCameraProps) {
   if (Platform.OS !== 'web') {
@@ -108,6 +113,18 @@ function WebHandCamera({
   }, [trackerStatus]);
 
   const trackingReady = trackerStatus === 'ready';
+
+  // Stays true when the hand leaves: players drop their hand between signs, and
+  // the video should not flash back each time.
+  const [handFound, setHandFound] = useState(false);
+  const handVisible = hand !== null;
+  useEffect(() => {
+    if (!handVisible || handFound) return;
+    const id = setTimeout(() => setHandFound(true), FOUND_HAND_MS);
+    return () => clearTimeout(id);
+  }, [handVisible, handFound]);
+  const showVideo = trackingReady && !handFound;
+
   const view = loadView(load, Date.now());
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -235,9 +252,8 @@ function WebHandCamera({
       style={[styles.container, sizeStyle, { borderColor: BORDER_COLORS[highlight] }]}
     >
       {/*
-        Feeds the hand tracker only: kept invisible so players see their hand
-        marks, not themselves. Use opacity, not display: none, which can make
-        browsers stop decoding frames.
+        Keeps feeding the hand tracker after it fades out. Use opacity, not
+        display: none, which can make browsers stop decoding frames.
       */}
       <video
         ref={videoRef}
@@ -245,9 +261,9 @@ function WebHandCamera({
         muted
         playsInline
         aria-hidden
-        style={videoStyle}
+        style={{ ...videoStyle, opacity: showVideo ? 1 : 0 }}
       />
-      {/* Mirrored, so the marks move the way a reflection would */}
+      {/* Mirrored like the video, so the marks line up with it */}
       <canvas
         ref={canvasRef}
         width={VIDEO_WIDTH}
@@ -308,8 +324,9 @@ const videoStyle: CSSProperties = {
   width: '100%',
   height: '100%',
   objectFit: 'cover',
-  opacity: 0,
+  transform: 'scaleX(-1)',
   pointerEvents: 'none',
+  transition: 'opacity 250ms ease',
 };
 
 const canvasStyle: CSSProperties = {
