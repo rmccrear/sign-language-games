@@ -95,7 +95,7 @@ export type UseSignInputResult = {
   /** Smoothed per-letter scores, best first. */
   scores: LetterScore[];
   hold: HoldState;
-  /** Motion letter state to show, or null. */
+  /** J or Z being followed: the only letter asked for, or the one being drawn. Otherwise null. */
   motion: MotionState | null;
   simulated: SignLetter | null;
   /** True while waiting for the hand to be released after a requireRelease reset. */
@@ -240,186 +240,73 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
       const smoother = smootherRef.current;
       if (smoother === null) return;
 
-      const rawTarget = targetRef.current;
-      const motionTarget: MotionLetter | null =
-        modeRef.current === 'target' && rawTarget !== undefined && isMotionLetter(rawTarget)
-          ? rawTarget
-          : null;
-      const motionCandidates: MotionLetter[] =
-        modeRef.current === 'choose'
-          ? candidatesRef.current.filter((l): l is MotionLetter => isMotionLetter(l))
-          : [];
-      const hasMotion = motionTarget !== null || motionCandidates.length > 0;
+      // --- motion letters (J, Z) ---------------------------------------------
+      // They are followed over time by motion.ts and never go through the hold.
+      const asked = modeRef.current === 'choose' ? candidatesRef.current : [targetRef.current];
+      const motionLetters = asked.filter((l): l is MotionLetter => l !== undefined && isMotionLetter(l));
+      const motionTarget = modeRef.current === 'target' ? motionLetters[0] : undefined;
+      let shown: MotionState | null = null;
+      if (!waitingRef.current) {
+        if (hand && attemptStartRef.current === null) attemptStartRef.current = now;
+        const states = new Map(
+          motionLetters.map((letter) => [
+            letter,
+            motionStep(motionStatesRef.current.get(letter) ?? initialMotion(letter), { hand, now }),
+          ]),
+        );
+        motionStatesRef.current = states;
+        const all = [...states.values()];
+        const done = all.find((s) => s.phase === 'done');
+        const drawing = all.find((s) => s.phase === 'drawing');
+        shown = done ?? drawing ?? (asked.length === 1 ? all[0] : undefined) ?? null;
 
-      const stepMotion = (): MotionState | null => {
-        const map = motionStatesRef.current;
-        const asked = new Set<MotionLetter>();
-        if (motionTarget !== null) asked.add(motionTarget);
-        for (const letter of motionCandidates) asked.add(letter);
-        for (const key of Array.from(map.keys())) {
-          if (!asked.has(key)) map.delete(key);
-        }
-        let done: MotionState | null = null;
-        for (const letter of asked) {
-          const prev = map.get(letter) ?? initialMotion(letter);
-          const next = motionStep(prev, { hand, now });
-          map.set(letter, next);
-          if (done === null && next.phase === 'done' && prev.phase !== 'done') {
-            done = next;
-          }
-        }
-        return done;
-      };
-
-      const showMotion = (): MotionState | null => {
-        if (waitingRef.current) return null;
-        const map = motionStatesRef.current;
-        if (modeRef.current === 'target') {
-          const t = targetRef.current;
-          if (t !== undefined && isMotionLetter(t)) return map.get(t) ?? null;
-          return null;
-        }
-        const mc = candidatesRef.current.filter((l): l is MotionLetter => isMotionLetter(l));
-        if (mc.length === 0) return null;
-        for (const letter of mc) {
-          const state = map.get(letter);
-          if (state && state.phase === 'drawing') return state;
-        }
-        if (mc.length === 1) {
-          const only = mc[0];
-          return only !== undefined ? map.get(only) ?? null : null;
-        }
-        return null;
-      };
-
-      const anyDrawing = (): boolean => {
-        const map = motionStatesRef.current;
-        if (motionTarget !== null) return map.get(motionTarget)?.phase === 'drawing';
-        return motionCandidates.some((letter) => map.get(letter)?.phase === 'drawing');
-      };
-
-      const resetMotionStates = () => {
-        const map = motionStatesRef.current;
-        for (const key of Array.from(map.keys())) {
-          map.set(key, initialMotion(key));
-        }
-      };
-
-      const handleDone = (done: MotionState) => {
-        const letter = done.letter;
-        const start = attemptStartRef.current;
-        const totalMs = start !== null ? now - start : 0;
-        const grade: ContextGrade = {
-          letter,
-          tier: 'exact',
-          score: 1,
-          exactScore: 1,
-          familyScore: 1,
-          lookalike: letter,
-          hints: [],
-        };
-
-        setMotion(done);
-        holdRef.current = initialHold();
-        setHold(holdRef.current);
-        smoother.reset();
-        setScores([]);
-        setCurrent(EMPTY_CURRENT);
-        setCurrentGrade(null);
-        attemptStartRef.current = null;
-        lastConfirmedRef.current = null;
-        lastFireAtRef.current = null;
-        lastGradesRef.current = [];
-        resetMotionStates();
-
-        onConfirmRef.current?.(letter, done.strokeMs, totalMs, grade);
-      };
-
-      const handleDrawing = () => {
-        smoother.reset();
-        setScores([]);
-        holdRef.current = initialHold();
-        setHold(holdRef.current);
-        lastConfirmedRef.current = null;
-        lastFireAtRef.current = null;
-        lastGradesRef.current = [];
-        setCurrent(EMPTY_CURRENT);
-        setCurrentGrade(null);
-        setMotion(showMotion());
-      };
-
-      // Target motion while waiting for release: never step, and feed score 0
-      // with no hints so the gate can still clear after RELEASE_MS.
-      if (waitingRef.current && motionTarget !== null) {
-        if (releaseStartRef.current === null) {
-          releaseStartRef.current = now;
-        }
-        const releasedFor =
-          releasedAccumRef.current +
-          (releaseStartRef.current !== null ? now - releaseStartRef.current : 0);
-
-        if (releasedFor < RELEASE_MS) {
-          const raw: LetterScore[] = [{ letter: motionTarget, score: 0, hints: [] }];
-          const grades: ContextGrade[] = [];
-          lastGradesRef.current = grades;
-          const smoothed = smoother.update(raw, now);
-          setScores(smoothed);
-          const top = smoothed[0];
-          setCurrent({ letter: null, score: top ? top.score : 0, hints: top ? top.hints : [] });
+        // A moving hand is not holding a still letter: with J also possible, I
+        // only counts while the hand stays put.
+        if (done || drawing) {
+          smoother.reset();
+          holdRef.current = initialHold();
+          lastConfirmedRef.current = null;
+          lastFireAtRef.current = null;
+          lastGradesRef.current = [];
+          setScores([]);
+          setHold(holdRef.current);
+          setCurrent(EMPTY_CURRENT);
           setCurrentGrade(null);
-          setMotion(null);
-          if (holdRef.current.letter !== null || holdRef.current.progress !== 0) {
-            holdRef.current = initialHold();
-            setHold(holdRef.current);
+          setMotion(shown);
+          if (done) {
+            const start = attemptStartRef.current;
+            attemptStartRef.current = null;
+            motionStatesRef.current = new Map();
+            onConfirmRef.current?.(done.letter, done.strokeMs, start !== null ? now - start : 0, {
+              letter: done.letter,
+              tier: 'exact',
+              score: 1,
+              exactScore: 1,
+              familyScore: 1,
+              lookalike: done.letter,
+              hints: [],
+            });
           }
           return;
         }
-
-        clearReleaseTimer();
-        waitingRef.current = false;
-        setWaitingForRelease(false);
-        releasedAccumRef.current = 0;
-        releaseStartRef.current = null;
-        holdRef.current = initialHold();
-        lastConfirmedRef.current = null;
-        lastFireAtRef.current = null;
-        attemptStartRef.current = null;
       }
-
-      let motionStepped = false;
-      if (!waitingRef.current) {
-        if (hand && attemptStartRef.current === null) {
-          attemptStartRef.current = now;
-        }
-        if (hasMotion) {
-          const done = stepMotion();
-          motionStepped = true;
-          if (done !== null) {
-            handleDone(done);
-            return;
-          }
-          if (anyDrawing()) {
-            handleDrawing();
-            return;
-          }
-        }
-      }
+      setMotion(shown);
 
       // Raw per-frame scores (null hand -> smoother decays instead). Scores come
       // from context grading so look-alike letters are graded against what the
       // game expects.
       let raw: LetterScore[] | null = null;
       let grades: ContextGrade[] = [];
-      if (motionTarget !== null) {
-        const state = motionStatesRef.current.get(motionTarget) ?? initialMotion(motionTarget);
+      if (hand && motionTarget !== undefined) {
+        // Just enough for the screen to know a hand is there: kept under
+        // RELEASE_THRESHOLD, so holding still can never confirm J or Z.
         raw = [
           {
             letter: motionTarget,
-            score: Math.min(state.shape, RELEASE_THRESHOLD - 0.01),
-            hints: state.hint ? [state.hint] : [],
+            score: Math.min(shown?.shape ?? 0, RELEASE_THRESHOLD - 0.01),
+            hints: shown?.hint ? [shown.hint] : [],
           },
         ];
-        grades = [];
       } else if (hand) {
         if (modeRef.current === 'choose') {
           const stillCandidates = candidatesRef.current.filter((l) => !isMotionLetter(l));
@@ -485,8 +372,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
             setHold(holdRef.current);
           }
           setCurrent({ letter: matchedLetter, score: topScore, hints: topHints });
-          setCurrentGrade(motionTarget !== null ? null : findGrade(topLetter, grades));
-          setMotion(null);
+          setCurrentGrade(findGrade(topLetter, grades));
           return;
         }
 
@@ -502,22 +388,6 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
         attemptStartRef.current = null;
       }
 
-      if (hasMotion && !motionStepped) {
-        if (hand && attemptStartRef.current === null) {
-          attemptStartRef.current = now;
-        }
-        const done = stepMotion();
-        motionStepped = true;
-        if (done !== null) {
-          handleDone(done);
-          return;
-        }
-        if (anyDrawing()) {
-          handleDrawing();
-          return;
-        }
-      }
-
       // attemptStart = first non-null hand frame after enable/reset/confirm.
       if (hand && attemptStartRef.current === null) {
         attemptStartRef.current = now;
@@ -529,7 +399,6 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
       const next = holdStep(prev, { letter: topLetter, score: topScore, now }, { holdMs: holdMsRef.current });
       holdRef.current = next;
       setHold(next);
-      setMotion(showMotion());
       setCurrent({
         letter:
           topLetter !== null && topScore >= MATCH_THRESHOLD
