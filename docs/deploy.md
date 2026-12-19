@@ -8,10 +8,11 @@ This app owns its deploy setup. It does **not** use the shared
 | Piece | URL | Config |
 | --- | --- | --- |
 | Web (Expo web, SPA) | https://sign-language-games-web.fooyinfighter.workers.dev | `apps/web/wrangler.jsonc` (Workers static assets) |
+| Web, for sign.robertm.cc | https://sign-language-games.pages.dev | Cloudflare Pages project `sign-language-games` (direct upload) |
 | API (Hono Worker) | https://sign-language-games-api.fooyinfighter.workers.dev | `apps/api/wrangler.jsonc` |
 
 Cloudflare Pages is now part of Workers: `wrangler pages project create`
-hands off to Workers. So the web app ships as a Worker with
+hands off to Workers (unless run with `--force`). So the main web app ships as a Worker with
 `assets.directory = ./dist` and `not_found_handling = single-page-application`.
 Expo web `output` is `"single"`. With `"static"`, the SPA fallback served the
 home page's HTML for deep links, which caused a React #418 hydration error.
@@ -26,7 +27,28 @@ cd apps/api && bunx wrangler deploy --env=""
 cd apps/web && rm -rf dist && \
   EXPO_PUBLIC_API_URL=https://sign-language-games-api.fooyinfighter.workers.dev bunx expo export --platform web && \
   bunx wrangler deploy
+
+# Same build to Pages, which serves sign.robertm.cc
+cd apps/web && bunx wrangler pages deploy dist --project-name sign-language-games --branch main
 ```
+
+Deploy the web build to **both** places, or the two addresses drift apart.
+
+### sign.robertm.cc
+
+The DNS for `robertm.cc` is on AWS Route 53. A Worker's custom domain needs its
+zone on Cloudflare, but a classic Pages project accepts a subdomain through an
+external CNAME, so this address has its own Pages project. It was created once
+with `wrangler pages project create sign-language-games --production-branch main --force`.
+
+One-time setup, in this order (a CNAME added first gives a 522 error):
+
+1. Cloudflare dashboard → Workers & Pages → `sign-language-games` → Custom
+   domains → Set up a custom domain → `sign.robertm.cc`.
+2. Route 53 → `robertm.cc` zone → record `sign`, type `CNAME`, value
+   `sign-language-games.pages.dev`.
+
+Its origin must also be in `ALLOWED_ORIGINS` in `apps/api/wrangler.jsonc`.
 
 One-time secret. This pipes the key from the Keychain and never displays it:
 
@@ -103,7 +125,7 @@ cd apps/api && bunx wrangler d1 execute sign-language-games-samples --remote --c
   - Treat the real ceiling as **roughly 3× the configured limit**. For a
     hard cap (for example a daily per-IP budget), use a Durable Object
     counter.
-- CORS allows only `ALLOWED_ORIGINS` (localhost, the live web origin) and
+- CORS allows only `ALLOWED_ORIGINS` (localhost, the live web origins) and
   `*.sign-language-games.pages.dev`.
 
 ## Local
