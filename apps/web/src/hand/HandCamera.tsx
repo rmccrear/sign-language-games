@@ -290,7 +290,7 @@ function WebHandCamera({
     transition: 'width 300ms ease',
   } as unknown as ViewStyle;
 
-  // Sign Quest on phones can render the camera only 150px wide, so tighten spacing.
+  // Sign Stories on phones can render the camera only 150px wide, so tighten spacing.
   const compact = size != null && size < 200;
 
   // The outer box is exactly the 4:3 frame: fixed width when `size` is given,

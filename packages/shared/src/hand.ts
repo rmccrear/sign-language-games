@@ -97,7 +97,7 @@ export type LetterScore = {
 export type ExtractFeatures = (hand: HandLandmarks) => HandFeatures;
 /** Score one target letter (used by Practice: only grade what's asked). */
 export type ScoreLetter = (hand: HandLandmarks, letter: SignLetter) => LetterScore;
-/** Score a set of candidates and return them best-first (used by Sign Quest). */
+/** Score a set of candidates and return them best-first (used by Sign Stories). */
 export type RankLetters = (hand: HandLandmarks, candidates?: readonly SignLetter[]) => LetterScore[];
 
 /** Score at/above which a frame counts as a match. */

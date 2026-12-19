@@ -99,7 +99,7 @@ function isSignLetter(value: string): value is SignLetter {
   return (SIGN_LETTERS as readonly string[]).includes(value);
 }
 
-/** Sign Quest: pick a genre (the last one is remembered), then play its story. */
+/** Sign Stories: pick a genre (the last one is remembered), then play its story. */
 export default function Story() {
   const { progress } = useProgress();
   const [genreId, setGenreId] = useState<GenreId | null>(loadGenre);
@@ -552,7 +552,7 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={[styles.column, !narrow && styles.columnWide]}>
-          <Text style={styles.title}>🗺️ Sign Quest</Text>
+          <Text style={styles.title}>🗺️ Sign Stories</Text>
           <View style={styles.genreBar}>
             <Text style={styles.genreName}>
               {genre.emoji} {genre.title} · 🏁{' '}

@@ -79,7 +79,7 @@ day, and you get an email.
 
 ## 2. App runtime: Fireworks API from our backend
 
-Used for **AI story generation** in Sign Quest. Fireworks is OpenAI-compatible,
+Used for **AI story generation** in Sign Stories. Fireworks is OpenAI-compatible,
 so the regular `openai` SDK works:
 
 ```ts

@@ -31,7 +31,7 @@ audit credits to Claude or couldn't place, which fits the result.
 - Fireworks' replies weren't saved, so this rests on timing and text matching.
 - Line count measures typing, not design. Claude wrote the specs and the shared
   type contracts, and reviewed the output.
-- About 60% of the added lines in Sign Quest's floating gesture box were copied
+- About 60% of the added lines in Sign Stories' floating gesture box were copied
   from Claude's spec. They are not in the "about 75%".
 - Some kept code came from tasks logged as failed: about 4.5% of today's
   non-test lines and 18% of test lines.

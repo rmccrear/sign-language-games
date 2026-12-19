@@ -226,7 +226,7 @@ export default function Home() {
           <Pressable style={StyleSheet.flatten([styles.card, styles.modeCard])} accessibilityRole="link">
             <Text style={styles.modeEmoji}>🗺️</Text>
             <View style={styles.modeText}>
-              <Text style={styles.modeTitle}>Sign Quest</Text>
+              <Text style={styles.modeTitle}>Sign Stories</Text>
               <Text style={styles.modeDesc}>Sign to choose your path</Text>
             </View>
             <Text style={styles.modeArrow}>→</Text>
