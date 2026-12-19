@@ -16,7 +16,7 @@
  *   4. recorded: real "Not a sign" takes from the contribute screen (optional;
  *      bun scripts/analyze-samples.ts takes.jsonl --not-sign-out not-sign.jsonl).
  */
-import { makeHand, scoreLetter, SIGN_LETTERS, MATCH_THRESHOLD } from '../packages/shared/src/index.ts';
+import { makeHand, scoreLetter, STILL_LETTERS, MATCH_THRESHOLD } from '../packages/shared/src/index.ts';
 
 type P = { x: number; y: number; z: number };
 type Sample = { letter: string; h: P[] };
@@ -49,14 +49,14 @@ function align(h: P[]): P[] {
 const blend = (a: P[], b: P[], t: number) =>
   a.map((p, i) => ({ x: p.x + (b[i]!.x - p.x) * t, y: p.y + (b[i]!.y - p.y) * t, z: p.z + (b[i]!.z - p.z) * t }));
 
-const real = (await Promise.all(files.map(load))).flat().filter((s) => (SIGN_LETTERS as readonly string[]).includes(s.letter));
+const real = (await Promise.all(files.map(load))).flat().filter((s) => (STILL_LETTERS as readonly string[]).includes(s.letter));
 const byLetter = new Map<string, P[][]>();
 for (const s of real) (byLetter.get(s.letter) ?? byLetter.set(s.letter, []).get(s.letter)!).push(align(s.h));
 const pick = <T,>(xs: T[]) => xs[Math.floor(rnd() * xs.length)]!;
 
 const inBetween: { h: P[]; ends: string[] }[] = [];
 for (let k = 0; k < 6000; k++) {
-  const a = pick([...SIGN_LETTERS]), b = pick(SIGN_LETTERS.filter((l) => l !== a));
+  const a = pick([...STILL_LETTERS]), b = pick(STILL_LETTERS.filter((l) => l !== a));
   if (!byLetter.has(a) || !byLetter.has(b)) continue;
   inBetween.push({ h: blend(pick(byLetter.get(a)!), pick(byLetter.get(b)!), pick([0.35, 0.5, 0.65])), ends: [a, b] });
 }
@@ -79,7 +79,7 @@ const pct = (n: number, d: number) => (d ? ((100 * n) / d).toFixed(1) + '%' : '-
 console.log(`negatives: in-between ${inBetween.length}, relaxed ${relaxed.length}, unrecognized ${others.length}, recorded ${recorded.length}\n`);
 console.log('letter  in-between(other)  in-between(near end)  relaxed  unrecognized  recorded');
 const tot = { far: 0, near: 0, rel: 0, oth: 0 };
-for (const L of SIGN_LETTERS) {
+for (const L of STILL_LETTERS) {
   const far = inBetween.filter((n) => !n.ends.includes(L) && pass(n.h, L)).length;
   const nearPool = inBetween.filter((n) => n.ends.includes(L));
   const near = nearPool.filter((n) => pass(n.h, L)).length;
@@ -88,5 +88,5 @@ for (const L of SIGN_LETTERS) {
   const rec = recorded.filter((h) => pass(h, L)).length;
   console.log(`  ${L}     ${pct(far, inBetween.length - nearPool.length)}            ${pct(near, nearPool.length)}         ${pct(rel, relaxed.length)}  ${pct(oth, others.length)}     ${pct(rec, recorded.length)}`);
 }
-const any = (hs: P[][]) => hs.filter((h) => SIGN_LETTERS.some((L) => pass(h, L))).length;
+const any = (hs: P[][]) => hs.filter((h) => STILL_LETTERS.some((L) => pass(h, L))).length;
 console.log(`\nany letter confirms: in-between ${pct(any(inBetween.map((n) => n.h)), inBetween.length)}, relaxed ${pct(any(relaxed), relaxed.length)}, unrecognized ${pct(any(others), others.length)}, recorded ${pct(any(recorded), recorded.length)}`);

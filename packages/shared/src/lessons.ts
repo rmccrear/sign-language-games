@@ -182,6 +182,20 @@ export const LESSONS: readonly Lesson[] = [
     mistake: 'Pointing to the side (that is G).',
     emoji: '👇',
   },
+  {
+    letter: 'J',
+    description: 'The I handshape, drawing a J in the air with the pinky.',
+    tip: 'Make an I and hold it still for a moment. Then draw a J with your pinky: down, then hook to the side. Stop at the end.',
+    mistake: 'Holding still the whole time (that is I).',
+    emoji: '🪝',
+  },
+  {
+    letter: 'Z',
+    description: 'Index finger pointing, drawing a Z in the air.',
+    tip: 'Point your index finger up and hold it still for a moment. Then draw a Z: across, down at a slant, and across again. Stop at the end.',
+    mistake: 'Drawing too small or too fast for the camera to follow.',
+    emoji: '⚡',
+  },
 ];
 
 export function getLesson(letter: string): Lesson | undefined {

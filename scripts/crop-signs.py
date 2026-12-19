@@ -15,6 +15,8 @@ Packs 4-7 (second box masks the printed label on P and Q):
   P:690:540:915:670:840:620:900:690 Q:40:750:195:892:150:825:200:895
   R:230:700:322:890 U:780:705:864:892 V:40:900:133:1105 W:198:905:304:1105
   X:370:932:494:1107
+Pack 8: a + after the letter keeps every drawing in the box, so the motion arrow stays:
+  J+:574:330:732:464:574:428:579:464 Z+:728:900:863:1098:728:1025:750:1098
 """
 import struct, zlib, sys
 from collections import deque
@@ -45,7 +47,7 @@ def write(p,w,h,rows):
     open(p,'wb').write(b'\x89PNG\r\n\x1a\n'+ch(b'IHDR',struct.pack('>IIBBBBB',w,h,8,4,0,0,0))+ch(b'IDAT',zlib.compress(raw,9))+ch(b'IEND',b''))
 W,H,R=read(sys.argv[1]); out=sys.argv[2]
 for spec in sys.argv[3:]:
-    parts=spec.split(":"); L=parts[0]; x0,y0,x1,y1=map(int,parts[1:5]); ex=list(map(int,parts[5:9])) if len(parts)>5 else None
+    parts=spec.split(":"); L=parts[0].rstrip("+"); whole=parts[0].endswith("+"); x0,y0,x1,y1=map(int,parts[1:5]); ex=list(map(int,parts[5:9])) if len(parts)>5 else None
     ink=lambda x,y: R[y][2*x+1]>20 and not (ex and ex[0]<=x<ex[2] and ex[1]<=y<ex[3])
     seen=set(); comps=[]
     for y in range(y0,y1):
@@ -59,6 +61,7 @@ for spec in sys.argv[3:]:
                         seen.add((nx,ny)); q.append((nx,ny))
             comps.append(px)
     comps.sort(key=len,reverse=True); main=comps[0]
+    if whole: main=[p for c in comps if len(c)>30 for p in c]
     bx0=min(p[0] for p in main); bx1=max(p[0] for p in main)+1; by0=min(p[1] for p in main); by1=max(p[1] for p in main)+1
     keep=set()
     for c in comps:

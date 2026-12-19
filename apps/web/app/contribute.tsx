@@ -11,6 +11,7 @@ import {
   ALL_LETTERS,
   SAMPLE_LIMITS,
   SIGN_LETTERS,
+  isMotionLetter,
   type AnyLetter,
   type DominantHand,
   type SampleLabel,
@@ -219,7 +220,8 @@ export default function ContributeScreen() {
             <Text style={styles.title}>Help improve Sign Language Games!</Text>
             <Text style={styles.paragraph}>
               We are teaching the app to recognize fingerspelling from real signers. You
-              record a few letters on your webcam (about 2 seconds each).
+              record a few letters on your webcam (about 2 seconds each,
+              or 4 for J and Z).
             </Text>
 
             <Text style={styles.subheading}>What we save</Text>
@@ -421,6 +423,11 @@ export default function ContributeScreen() {
             </View>
 
             <Text style={styles.liveLine}>{liveText}</Text>
+            {isMotionLetter(letter) ? (
+              <Text style={styles.caption}>
+                {letter} moves: hold the start shape still, draw the letter once, then stop.
+              </Text>
+            ) : null}
             <Text style={styles.caption}>
               No camera? Hold A, B, C or D on your keyboard to simulate a hand (for
               testing).
@@ -429,7 +436,7 @@ export default function ContributeScreen() {
             <Pressable
               onPress={() => {
                 setStatus(null);
-                recorder.start();
+                recorder.start(isMotionLetter(letter) ? SAMPLE_LIMITS.motionTakeMs : undefined);
               }}
               disabled={busy}
               accessibilityRole="button"

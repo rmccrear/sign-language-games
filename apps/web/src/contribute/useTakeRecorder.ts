@@ -40,7 +40,8 @@ export type UseTakeRecorderResult = {
   simulated: boolean;
   /** Pass to <HandCamera onHand={...} />. */
   onHand: (hand: HandLandmarks | null, handedness: 'Left' | 'Right' | null) => void;
-  start: () => void;
+  /** `takeMs`: recording length, default SAMPLE_LIMITS.takeMs. */
+  start: (takeMs?: number) => void;
   discard: () => void;
   /** Builds the take from the recorded frames, or null if fewer than SAMPLE_LIMITS.minFrames. */
   buildTake: (meta: {
@@ -100,7 +101,7 @@ export function useTakeRecorder(): UseTakeRecorderResult {
     }
   }, []);
 
-  const start = useCallback(() => {
+  const start = useCallback((takeMs: number = SAMPLE_LIMITS.takeMs) => {
     if (phaseRef.current !== 'idle' && phaseRef.current !== 'review') return;
 
     clearTimers();
@@ -123,7 +124,7 @@ export function useTakeRecorder(): UseTakeRecorderResult {
         setCountdown(Math.max(0, Math.ceil(remaining / 1000)));
       } else if (phaseRef.current === 'recording') {
         const elapsed = now - recordStartRef.current;
-        setProgress(Math.min(1, elapsed / SAMPLE_LIMITS.takeMs));
+        setProgress(Math.min(1, elapsed / takeMs));
       }
     }, TICK_MS);
 
@@ -143,7 +144,7 @@ export function useTakeRecorder(): UseTakeRecorderResult {
           clearInterval(intervalRef.current);
           intervalRef.current = null;
         }
-      }, SAMPLE_LIMITS.takeMs);
+      }, takeMs);
     }, SAMPLE_LIMITS.countdownMs);
   }, [clearTimers, setPhaseBoth]);
 

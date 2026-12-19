@@ -400,6 +400,27 @@ const POSES: Record<FixturePose, PoseSpec> = {
     },
     thumb: [-45, -40, -35],
   },
+  /** J: the I handshape (the movement is in motion-fixtures.ts). */
+  J: {
+    fingers: {
+      index: { base: -4, flex: [95, 95, 95] },
+      middle: { base: 0, flex: [95, 95, 95] },
+      ring: { base: 5, flex: [95, 95, 95] },
+      pinky: { base: 10, flex: [2, 2, 2] },
+    },
+    thumb: [5, 70, 55],
+  },
+  /** Z: index up, the other fingers in a fist with the thumb across them. */
+  Z: {
+    fingers: {
+      index: { base: -4, flex: [2, 3, 2] },
+      middle: { base: 0, flex: [95, 95, 95] },
+      ring: { base: 5, flex: [95, 95, 95] },
+      pinky: { base: 12, flex: [95, 95, 95] },
+    },
+    thumb: [0, 45, 25],
+    thumbZ: [-0.2, -0.2, -0.2],
+  },
   /** fist: all fingers curled with the thumb wrapped across the fingers. */
   fist: {
     fingers: {

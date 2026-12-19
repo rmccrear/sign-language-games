@@ -26,7 +26,7 @@ export const LM = {
   PINKY_MCP: 17, PINKY_PIP: 18, PINKY_DIP: 19, PINKY_TIP: 20,
 } as const;
 
-/** Letters the recognizer supports: every still handshape. J and Z need motion and are not here yet. */
+/** Letters the recognizer supports. J and Z are drawn in the air (motion.ts); the rest are still handshapes (classify.ts). */
 export type SignLetter =
   | 'A' | 'B' | 'C' | 'D'
   | 'O' | 'L' | 'I' | 'Y' | 'F' | 'G'
@@ -34,7 +34,8 @@ export type SignLetter =
   | 'U' | 'H' | 'W'
   | 'R' | 'V' | 'N'
   | 'K' | 'P' | 'M'
-  | 'X' | 'Q';
+  | 'X' | 'Q'
+  | 'J' | 'Z';
 
 /**
  * Letters are learned in packs. Each pack goes picture -> from memory ->
@@ -44,7 +45,7 @@ export type SignLetter =
  * fist-family letters that look very close to A on a webcam: they rely on
  * context grading (context.ts), where the expected letter decides.
  * Packs 4-7 add the other still letters; the order and the reasons are in
- * docs/learning-strategy.md. Only append packs: reordering would change what
+ * docs/learning-strategy.md. Pack 8 (J, Z) is the two motion letters. Only append packs: reordering would change what
  * existing players have unlocked.
  */
 export const LETTER_PACKS: readonly (readonly SignLetter[])[] = [
@@ -55,8 +56,17 @@ export const LETTER_PACKS: readonly (readonly SignLetter[])[] = [
   ['R', 'V', 'N'],
   ['K', 'P', 'M'],
   ['X', 'Q'],
+  ['J', 'Z'],
 ];
 export const SIGN_LETTERS: readonly SignLetter[] = LETTER_PACKS.flat();
+
+/** Letters that are a movement, recognized over time by motion.ts. */
+export type MotionLetter = 'J' | 'Z';
+export const MOTION_LETTERS: readonly MotionLetter[] = ['J', 'Z'];
+export const isMotionLetter = (letter: string): letter is MotionLetter =>
+  (MOTION_LETTERS as readonly string[]).includes(letter);
+/** Letters a single frame can show: everything classify.ts has rules for. */
+export const STILL_LETTERS: readonly SignLetter[] = SIGN_LETTERS.filter((l) => !isMotionLetter(l));
 
 export type FingerName = 'thumb' | 'index' | 'middle' | 'ring' | 'pinky';
 

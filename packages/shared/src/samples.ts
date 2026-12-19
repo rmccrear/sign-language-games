@@ -79,6 +79,8 @@ export const SAMPLE_LIMITS = {
   decimals: 5,
   /** Target recording length for one take, ms. */
   takeMs: 2000,
+  /** J and Z: long enough for a slow stroke with a still start and end. */
+  motionTakeMs: 4000,
   /** Countdown before recording, ms. */
   countdownMs: 3000,
 } as const;
@@ -109,7 +111,7 @@ export type TakeEval = {
   label: SampleLabel;
   /** Majority prediction over the take's frames (ties -> the letter with the higher mean score; all-'none' -> 'none'). */
   predicted: Prediction;
-  /** Fraction of frames whose prediction equals the take's letter (0 for letters outside SIGN_LETTERS). */
+  /** Fraction of frames whose prediction equals the take's letter (0 for letters outside SIGN_LETTERS; all or nothing once a J or Z stroke is seen). */
   frameHitRate: number;
   /** Mean of the best per-frame score. */
   meanTopScore: number;
