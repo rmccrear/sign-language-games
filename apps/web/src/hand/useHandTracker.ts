@@ -211,7 +211,12 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
 }
 
 /** Inference runs every animation frame, but React state only updates ~30x/s. */
-const MIN_STATE_INTERVAL_MS = 1000 / 30;
+/**
+ * At most about 30 updates a second. The 8 ms of slack matters: with a limit of
+ * exactly 1000 / 30, a 30 fps camera frame that arrives slightly early is
+ * skipped, which drops the rate to about 19 and hides fast strokes (J, Z).
+ */
+const MIN_STATE_INTERVAL_MS = 1000 / 30 - 8;
 const FPS_WINDOW_MS = 500;
 
 /* ------------------------------------------------------------------ *

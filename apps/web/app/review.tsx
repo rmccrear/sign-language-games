@@ -13,12 +13,14 @@ import {
   buildReviewQueue,
   getLesson,
   holdCue,
+  isMotionLetter,
   reviewSummary,
   type ContextGrade,
   type SignLetter,
 } from '@sign-language-games/shared';
 import { DebugOverlay } from '../src/hand/DebugOverlay';
 import { HandCamera } from '../src/hand/HandCamera';
+import { motionCue, motionPercent, motionTrail } from '../src/hand/motionCue';
 import { useSignInput } from '../src/hand/useSignInput';
 import { todayLocal, useProgress } from '../src/progress/ProgressProvider';
 import XpToast from '../src/progress/XpToast';
@@ -26,6 +28,8 @@ import { SIGN_IMAGES, fitSign } from '../src/lib/signImages';
 
 /** Seconds to sign a card from memory, counted from when the hand first appears. */
 const ATTEMPT_SECONDS = 10;
+/** Motion letters (J, Z) take longer to draw than a still sign takes to hold. */
+const MOTION_ATTEMPT_SECONDS = 20;
 /** How long the finished card waits before moving on by itself after an exact sign. */
 const AUTO_ADVANCE_MS = 1800;
 
@@ -205,12 +209,16 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
   const score = input.current.score;
   const hints = input.current.hints;
   const holdProgress = Math.max(0, Math.min(1, input.hold.progress));
+  const motion = input.motion;
 
-  const handSeen = score > 0 || hints.length > 0 || holdProgress > 0;
+  const handSeen =
+    score > 0 || hints.length > 0 || holdProgress > 0 || (motion?.shape ?? 0) > 0;
+  const attemptSeconds =
+    letter !== null && isMotionLetter(letter) ? MOTION_ATTEMPT_SECONDS : ATTEMPT_SECONDS;
   const clockRunning = attemptStart !== null && phase === 'signing';
   const secondsLeft = clockRunning
-    ? Math.max(0, ATTEMPT_SECONDS - (nowMs - (attemptStart ?? nowMs)) / 1000)
-    : ATTEMPT_SECONDS;
+    ? Math.max(0, attemptSeconds - (nowMs - (attemptStart ?? nowMs)) / 1000)
+    : attemptSeconds;
 
   // Moving to another card: fresh attempt, clock and hints. The hand that just
   // finished the previous card may still be held, so wait for it to drop.
@@ -306,7 +314,9 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
 
   // Coaching never gives the answer away on attempt 1 without a peek.
   let status: string;
-  if (closeNote) {
+  if (motion !== null) {
+    status = motionCue(motion, showAllHints);
+  } else if (closeNote) {
     status = 'Close! Hold it once more.';
   } else if (holdCueText !== null) {
     status = holdCueText;
@@ -322,9 +332,31 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
     status = 'Show your hand';
   }
 
-  const pct = Math.round(holdProgress * 100);
-  const highlight = matched ? 'good' : score > 0 ? 'bad' : 'none';
-  const barColor = matched ? '#2EC4B6' : score > 0 ? '#FF6B6B' : '#FFD166';
+  const motionGood =
+    motion !== null &&
+    (motion.phase === 'ready' || motion.phase === 'drawing' || motion.phase === 'done');
+  const pct =
+    motion !== null ? motionPercent(motion) : Math.round(holdProgress * 100);
+  const highlight =
+    motion !== null
+      ? motionGood
+        ? 'good'
+        : 'none'
+      : matched
+        ? 'good'
+        : score > 0
+          ? 'bad'
+          : 'none';
+  const barColor =
+    motion !== null
+      ? motionGood
+        ? '#2EC4B6'
+        : '#FFD166'
+      : matched
+        ? '#2EC4B6'
+        : score > 0
+          ? '#FF6B6B'
+          : '#FFD166';
 
   const peekBlock = (
     <View style={styles.peekInfo}>
@@ -426,7 +458,12 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
 
   const cameraCard = (
     <View style={styles.cameraCard}>
-      <HandCamera onHand={input.onHand} highlight={highlight} debug={showDebug}>
+      <HandCamera
+        onHand={input.onHand}
+        highlight={highlight}
+        trail={motionTrail(motion)}
+        debug={showDebug}
+      >
         {phase === 'signing' ? (
           <View style={styles.overlay}>
             <View style={styles.holdTrack}>
@@ -458,7 +495,7 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
   ) : null;
 
   const hintsCard =
-    phase === 'signing' && !matched && visibleHints.length > 0 ? (
+    phase === 'signing' && !matched && motion === null && visibleHints.length > 0 ? (
       <View style={styles.hintsCard}>
         <Text style={styles.hintsTitle}>Hints</Text>
         {visibleHints.map((hint, idx) => (

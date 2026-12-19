@@ -19,8 +19,9 @@ import type {
   TakesToEvalLines,
 } from './samples';
 import { rankLetters } from './classify';
-import { MATCH_THRESHOLD, SIGN_LETTERS } from './hand';
-import type { SignLetter } from './hand';
+import { MATCH_THRESHOLD, MOTION_LETTERS, SIGN_LETTERS } from './hand';
+import { initialMotion, motionStep } from './motion';
+import type { MotionLetter, SignLetter } from './hand';
 
 type ConfusionRow = Record<Prediction, number>;
 
@@ -42,6 +43,18 @@ function emptyRow(): ConfusionRow {
 function meanOf(stats: Map<SignLetter, { sum: number; n: number }>, letter: SignLetter): number {
   const s = stats.get(letter);
   return s && s.n > 0 ? s.sum / s.n : 0;
+}
+
+/** The motion letter drawn in a take, if any (the take's own letter wins). */
+function motionLetterOf(take: SampleTake): MotionLetter | null {
+  const drawn = MOTION_LETTERS.filter((letter) => {
+    let state = initialMotion(letter);
+    for (const frame of take.frames) {
+      state = motionStep(state, { hand: frame.landmarks, now: frame.t });
+    }
+    return state.phase === 'done';
+  });
+  return drawn.find((letter) => letter === take.letter) ?? drawn[0] ?? null;
 }
 
 export const evaluateTakes: EvaluateTakes = (takes) => {
@@ -95,10 +108,15 @@ export const evaluateTakes: EvaluateTakes = (takes) => {
       }
     }
 
+    // A completed J or Z stroke beats the still shape it was drawn with.
+    const drawn = motionLetterOf(take);
+    if (drawn !== null) predicted = drawn;
+
     const total = take.frames.length;
     const supported = supportedLetters.includes(take.letter);
-    const frameHitRate =
-      total > 0 && supported
+    const frameHitRate = drawn !== null
+      ? Number(drawn === take.letter)
+      : total > 0 && supported
         ? framePreds.filter((p) => p === take.letter).length / total
         : 0;
     const meanTopScore =

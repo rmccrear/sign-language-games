@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { MATCH_THRESHOLD, SIGN_LETTERS, type SignLetter } from './hand';
+import { MATCH_THRESHOLD, MOTION_LETTERS, STILL_LETTERS, type SignLetter } from './hand';
 import { rankLetters, scoreLetter } from './classify';
 import { makeHand, type MakeHandOptions } from './hand-fixtures';
 import { LETTER_FAMILY } from './context';
 
-const LETTERS: readonly SignLetter[] = SIGN_LETTERS;
+const LETTERS: readonly SignLetter[] = STILL_LETTERS;
 const FIST_FAMILY: readonly SignLetter[] = ['A', 'S', 'T', 'E', 'M', 'N'];
 /** Letters where the direction the hand points is part of the sign. */
 const POINTING: readonly SignLetter[] = ['U', 'H', 'V', 'K', 'P', 'Q', 'G', 'D'];
@@ -43,10 +43,10 @@ describe('classify letters', () => {
 
   test('no false positives between letters', () => {
     const options: MakeHandOptions[] = [{}, { mirror: true }];
-    for (const pose of SIGN_LETTERS) {
+    for (const pose of STILL_LETTERS) {
       for (const opts of options) {
         const hand = makeHand(pose, opts);
-        for (const other of SIGN_LETTERS) {
+        for (const other of STILL_LETTERS) {
           if (other === pose) continue;
           if (LETTER_FAMILY[pose] === LETTER_FAMILY[other]) continue;
           expect(scoreLetter(hand, other).score).toBeLessThan(MATCH_THRESHOLD);
@@ -108,13 +108,19 @@ describe('classify letters', () => {
       expect(ranked[i - 1]!.score).toBeGreaterThanOrEqual(ranked[i]!.score);
     }
 
-    expect(rankLetters(hand).map((r) => r.letter).sort()).toEqual([...SIGN_LETTERS].sort());
+    expect(rankLetters(hand).map((r) => r.letter).sort()).toEqual([...STILL_LETTERS].sort());
+  });
+
+  test('one frame never counts as a motion letter', () => {
+    for (const letter of MOTION_LETTERS) {
+      expect(scoreLetter(makeHand(letter), letter).score).toBe(0);
+    }
   });
 
   test('low-confidence scores include hints', () => {
     for (const pose of ['open', 'fist'] as const) {
       const hand = makeHand(pose);
-      for (const letter of SIGN_LETTERS) {
+      for (const letter of STILL_LETTERS) {
         const result = scoreLetter(hand, letter);
         if (result.score < MATCH_THRESHOLD) {
           expect(result.hints.length).toBeGreaterThan(0);

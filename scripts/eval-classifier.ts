@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import {
   LM,
   MATCH_THRESHOLD,
-  SIGN_LETTERS,
+  STILL_LETTERS,
   rankLetters,
   scoreLetter,
   type HandLandmarks,
@@ -185,7 +185,7 @@ if (filePaths.length === 0) {
 }
 
 function isSignLetter(value: unknown): value is SignLetter {
-  return typeof value === 'string' && (SIGN_LETTERS as readonly string[]).includes(value);
+  return typeof value === 'string' && (STILL_LETTERS as readonly string[]).includes(value);
 }
 
 function loadFile(path: string): Sample[] {
@@ -315,7 +315,7 @@ for (const [file, stats] of perFile) {
 }
 
 // --- Section 2: confusion matrix ---------------------------------------------
-const letters = [...SIGN_LETTERS];
+const letters = [...STILL_LETTERS];
 const confusion = new Map<string, Map<string, number>>();
 for (const trueL of letters) {
   confusion.set(
