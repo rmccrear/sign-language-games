@@ -1,5 +1,6 @@
 export * from './story';
 export * from './genres';
+export * from './spelling-story';
 export * from './hand';
 export * from './hold';
 export * from './smooth';
@@ -17,4 +18,5 @@ export * from './sample-eval';
 export * from './load-progress';
 export * from './context';
 export * from './spell';
+export * from './mistake';
 export * from './feedback';

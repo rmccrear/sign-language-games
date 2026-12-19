@@ -9,16 +9,16 @@ export const spellingPart1: readonly StoryScene[] = [
       {
         id: 'A',
         intent: 'put box in bag',
-        text: 'Add the little box to your bag and head for the sea.',
+        text: 'Load the little box into your bag and head for the sea.',
         nextSceneId: 'spell-2a',
-        word: 'ADD',
+        word: 'LOAD',
       },
       {
         id: 'B',
         intent: 'look for owner',
-        text: 'Say this is a bad idea and look for the owner first.',
+        text: 'Do a good deed and look for the owner first.',
         nextSceneId: 'spell-2b',
-        word: 'BAD',
+        word: 'GOOD',
       },
       {
         id: 'C',
@@ -39,7 +39,7 @@ export const spellingPart1: readonly StoryScene[] = [
   {
     id: 'spell-2a',
     prompt:
-      'You add the little box to your bag and start down the road to the sea. The happy dog walks beside you. What do you do?',
+      'You load the little box into your bag and start down the road to the sea. The happy dog walks beside you. What do you do?',
     choices: [
       {
         id: 'A',
@@ -74,7 +74,7 @@ export const spellingPart1: readonly StoryScene[] = [
   {
     id: 'spell-2b',
     prompt:
-      'You say this is a bad idea and go look for the owner first. The dog trots after you into town. What do you do?',
+      'You set off to find the owner first. The dog trots after you into town. What do you do?',
     choices: [
       {
         id: 'A',

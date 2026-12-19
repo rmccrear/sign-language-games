@@ -4,7 +4,7 @@ export const spellingPart3: readonly StoryScene[] = [
   {
     id: 'spell-5',
     prompt:
-      'The lighthouse door swings open. A kind old keeper smiles and says the key to the box is hidden on an island across the bay. She points to a little boat. What do you do?',
+      'The kind old keeper smiles at your box. Its key, she says, is hidden on an island across the bay. She points to a little boat. What do you do?',
     choices: [
       {
         id: 'A',
@@ -86,7 +86,7 @@ export const spellingPart3: readonly StoryScene[] = [
       {
         id: 'B',
         intent: 'rest and dry off',
-        text: 'Sit on the deck and catch your breath.',
+        text: 'Flop onto the deck and catch your breath.',
         nextSceneId: 'spell-7',
         word: 'DECK',
       },
