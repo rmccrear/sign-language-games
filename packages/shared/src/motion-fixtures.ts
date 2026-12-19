@@ -18,12 +18,15 @@ const J_PATH: MotionPath = [
     return { x: 0.4 - 0.4 * Math.cos(a), y: 1.1 + 0.4 * Math.sin(a) };
   }),
 ];
-/** Across, down at a slant, across. */
+/**
+ * Across, down at a slant, across. The first stroke goes to the signer's right,
+ * which is left in the camera image (the on-screen preview is mirrored).
+ */
 const Z_PATH: MotionPath = [
   { x: 0, y: 0 },
-  { x: 1.2, y: 0 },
+  { x: -1.2, y: 0 },
   { x: 0, y: 1.2 },
-  { x: 1.2, y: 1.2 },
+  { x: -1.2, y: 1.2 },
 ];
 export const MOTION_PATHS: Record<MotionLetter, MotionPath> = { J: J_PATH, Z: Z_PATH };
 

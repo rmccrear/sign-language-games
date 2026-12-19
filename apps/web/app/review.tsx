@@ -16,12 +16,11 @@ import {
   isMotionLetter,
   reviewSummary,
   type ContextGrade,
-  type MotionState,
   type SignLetter,
 } from '@sign-language-games/shared';
 import { DebugOverlay } from '../src/hand/DebugOverlay';
 import { HandCamera } from '../src/hand/HandCamera';
-import { motionCue, motionTrail } from '../src/hand/motionCue';
+import { motionCue, motionPercent, motionTrail } from '../src/hand/motionCue';
 import { useSignInput } from '../src/hand/useSignInput';
 import { todayLocal, useProgress } from '../src/progress/ProgressProvider';
 import XpToast from '../src/progress/XpToast';
@@ -33,15 +32,6 @@ const ATTEMPT_SECONDS = 10;
 const MOTION_ATTEMPT_SECONDS = 20;
 /** How long the finished card waits before moving on by itself after an exact sign. */
 const AUTO_ADVANCE_MS = 1800;
-
-/** Bar fill per motion phase (percent), instead of hold progress. */
-const MOTION_PHASE_PERCENT: Record<MotionState['phase'], number> = {
-  idle: 0,
-  arming: 15,
-  ready: 35,
-  drawing: 70,
-  done: 100,
-};
 
 type Queue = ReturnType<typeof buildReviewQueue>;
 type Card = Queue['cards'][number];
@@ -346,7 +336,7 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
     motion !== null &&
     (motion.phase === 'ready' || motion.phase === 'drawing' || motion.phase === 'done');
   const pct =
-    motion !== null ? MOTION_PHASE_PERCENT[motion.phase] : Math.round(holdProgress * 100);
+    motion !== null ? motionPercent(motion) : Math.round(holdProgress * 100);
   const highlight =
     motion !== null
       ? motionGood

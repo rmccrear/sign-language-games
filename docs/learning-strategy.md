@@ -8,7 +8,7 @@ review of everything learned earlier.
 ## 1. The decision in brief
 
 - The 11 new still letters arrive as four small packs: **U H W → R V N → K P M → X Q**.
-  J and Z (motion) are reserved as pack 8.
+  J and Z (motion) were reserved as pack 8, and were added the same day.
 - Every letter gets a **Leitner box** and a **due date** (calendar days). A letter
   becomes due the moment it is "practiced", so the first From Memory round
   follows the guided hits straight away, then returns after 1, 3, 7, 14 and 30 days.
@@ -30,14 +30,14 @@ letter's nearest look-alike is either its pack partner or already learned.
 | 5 | R V N | R is U crossed, V is U spread: both build on a letter one pack old. N is the first new fist, met against long-known S and T. | RAIN SUN RUN VAN HAND NEST BIRD HORSE RIVER TRAIN SNOW WIND |
 | 6 | K P M | K is V plus the thumb; P is K pointing down. M is "N plus a finger", one pack after N rather than beside it. | MAP MILK PARK KING KEY CAMP SHIP PIG MOUSE HOME KITE SHARK |
 | 7 | X Q | Rare letters last. X is met against D, Q against G (both from packs 1–2). | BOX FOX SIX MIX WAX EXIT NEXT TAXI QUIET QUICK SQUID QUILT |
-| 8 (later) | J Z | Motion letters; need a motion recognizer. | JAM JAR JET JUMP JUICE ZEBRA ZERO MAZE |
+| 8 | J Z | Motion letters, followed by `motion.ts`. | JAM JAR JET JUMP JUICE ZEBRA ZERO MAZE |
 
 Every word was checked by script against the cumulative letters: only letters
 known so far, at least one letter from that pack, no doubled letters.
 
 Look-alike families (for "close" grading and review ordering):
-fist `A S T E M N` · two-finger `U V R K H P` · point `D L G Q X` · round `C O` ·
-pinky `I Y` · flat `B` · pinch `F` · three `W`.
+fist `A S T E M N` · two-finger `U V R K H P` · point `D L G Q X Z` · round `C O` ·
+pinky `I Y J` · flat `B` · pinch `F` · three `W`.
 
 N was moved out of pack 4 after critique: the fists are the recognizer's weakest
 set, and a hard letter in the first new pack risks stopping returning players at
@@ -137,7 +137,7 @@ promotes normally.
   rarely accepts would be a dead end.
 - A side-by-side contrast drill for look-alike sets; hiding the picture in
   Hold It! for letters at box 2 or higher.
-- J/Z, longer words, word chains, a round-completion bonus, per-letter miss
+- Longer words, word chains, a round-completion bonus, per-letter miss
   counts to find weak recognizer rules, and tuning intervals from real data.
 
 ## 6. How this was made, and its limits
