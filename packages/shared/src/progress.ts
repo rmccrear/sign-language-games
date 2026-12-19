@@ -57,7 +57,7 @@ export type ProgressEvent =
    * also sends 'sign-confirmed' with source 'review'.
    */
   | { type: 'review-graded'; letter: SignLetter; outcome: ReviewOutcome }
-  /** A whole word fingerspelled in Sign Quest. `closeCount` letters were only close. */
+  /** A whole word fingerspelled in Sign Stories. `closeCount` letters were only close. */
   | { type: 'word-spelled'; word: string; closeCount: number }
   | { type: 'story-choice'; sceneId: string; letter: SignLetter }
   | { type: 'ending-reached'; sceneId: string };

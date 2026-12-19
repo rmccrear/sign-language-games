@@ -25,7 +25,7 @@ export type GenrePickerProps = {
 export function GenrePicker({ endings, onPick }: GenrePickerProps) {
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.scroll}>
-      <Text style={styles.title}>🗺️ Sign Quest</Text>
+      <Text style={styles.title}>🗺️ Sign Stories</Text>
       <Text style={styles.subtitle}>What kind of story do you want to play?</Text>
       <View style={styles.grid}>
         {GENRES.map((genre) => {

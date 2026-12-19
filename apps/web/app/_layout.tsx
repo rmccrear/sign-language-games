@@ -36,7 +36,7 @@ export default function RootLayout() {
           <Stack.Screen name="learn/[letter]" options={{ title: 'Sign Cards' }} />
           <Stack.Screen name="practice/[letter]" options={{ title: 'Hold It!' }} />
           <Stack.Screen name="review" options={{ title: 'From Memory' }} />
-          <Stack.Screen name="story/index" options={{ title: 'Sign Quest' }} />
+          <Stack.Screen name="story/index" options={{ title: 'Sign Stories' }} />
           <Stack.Screen name="contribute" options={{ title: 'Contribute signs' }} />
         </Stack>
         <FeedbackWidget />

@@ -1,7 +1,7 @@
 # Learning strategy: all 24 still letters, with spaced review
 
 Decided Dec 18, 2026. It keeps the existing loop for every pack (picture →
-from memory → spell words in Sign Quest) and adds the missing piece: a short,
+from memory → spell words in Sign Stories) and adds the missing piece: a short,
 scheduled **From Memory** round that is both stage 2 of each pack and the
 review of everything learned earlier.
 
@@ -75,7 +75,7 @@ card. It is ignored unless the letter is due, so a letter moves at most once a d
 | `missed` | No exact hit (close, wrong or timeout), no Peek | `box` unchanged; `due = today + 1` |
 
 - A **close** hit is `missed` for scheduling. It still earns its XP as today.
-- **Sign Quest:** an exact `sign-confirmed` with `source: 'spell'` on a due letter
+- **Sign Stories:** an exact `sign-confirmed` with `source: 'spell'` on a due letter
   is treated as `clean`. Spelling misses never touch the schedule.
 - **Hold It!** (picture shown) never touches the schedule, apart from Entry.
 - Exact hits in a review still send `sign-confirmed` (source `'review'`), so XP,
@@ -107,9 +107,9 @@ promotes normally.
   (`box >= 2`), so the three stages are visible. Migrated letters count as both.
 - **Flow per pack:** Sign Cards → Hold It! with picture, 3 exact hits per letter
   → those letters are due at once, so From Memory lights up with them first, plus
-  older look-alikes → Sign Quest words using every unlocked letter → next pack.
+  older look-alikes → Sign Stories words using every unlocked letter → next pack.
 - **End of a round:** if more is due, "More ready. Another round?" Otherwise
-  links to the next pack and to Sign Quest.
+  links to the next pack and to Sign Stories.
 - **Gating:** none. A due review never blocks a pack, and the unlock rule stays
   "previous pack practiced". Reasons: there are no notifications, a noisy
   recognizer could trap a player, and old saves must keep their packs.
@@ -123,11 +123,11 @@ promotes normally.
 
 **Now (this PR):**
 1. The 11 letters: types, `LETTER_PACKS` 4–7, families as listed, rules, lessons, pictures.
-2. `box`/`due`, migration, Entry, `review-graded`, the Sign Quest rule,
+2. `box`/`due`, migration, Entry, `review-graded`, the Sign Stories rule,
    `isDue`, `buildReviewQueue`, with bun tests in `packages/shared`.
 3. A `/review` screen built from Hold It!: picture hidden, Peek, 2 attempts per card.
 4. The home card and the two pack-row counts.
-5. Sign Quest spelling words limited to the player's *unlocked* letters.
+5. Sign Stories spelling words limited to the player's *unlocked* letters.
    `validateScene` currently accepts any `SIGN_LETTERS` letter, which becomes
    wrong once 24 letters exist but a player has unlocked 13.
 

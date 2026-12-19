@@ -613,11 +613,11 @@ export default function ReviewScreen() {
             )}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Play Sign Quest"
+              accessibilityLabel="Play Sign Stories"
               onPress={() => router.push('/story')}
               style={[styles.button, { backgroundColor: '#FFD166' }]}
             >
-              <Text style={[styles.buttonText, styles.darkText]}>Sign Quest</Text>
+              <Text style={[styles.buttonText, styles.darkText]}>Sign Stories</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"

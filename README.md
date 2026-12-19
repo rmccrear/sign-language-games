@@ -21,7 +21,7 @@ Built for the Fireworks **Ultra-fast Buildathon** (Dec 14–20, 2026).
 2. **Hold It!** → sign **A** (a fist with the thumb at the side) and hold it
    for a second.
 3. Try a wrong or sloppy shape. The game gives a hint instead of a point.
-4. **Sign Quest** → pick a genre, read the scene, then sign **A, B, C or D** to
+4. **Sign Stories** → pick a genre, read the scene, then sign **A, B, C or D** to
    choose. Later scenes are written live by a Fireworks model.
 
 **No camera?** Hold a letter key (such as A) to simulate that sign.
@@ -36,13 +36,13 @@ To see the later spelling mode without unlocking it, add `?spell=1` to the
 | 📘 **Sign Cards** | See a picture of the handshape and a tip for making it. |
 | 🎯 **Hold It!** | Make the sign on webcam and hold it for 1 second, or draw it for J and Z. Each attempt lasts 10 seconds (20 for J and Z), with a hint and a retry if it doesn't match. |
 | 🧠 **From Memory** | Sign letters you've learned with the picture hidden. They come back after 1, 3, 7, 14 and 30 days. |
-| 📖 **Sign Quest** | Choose what happens in a story by signing. Five genres: Fantasy, Space, Mystery, Spooky and Everyday. |
+| 📖 **Sign Stories** | Choose what happens in a story by signing. Five genres: Fantasy, Space, Mystery, Spooky and Everyday. |
 
 - **All 26 letters in eight packs:** A B C D → O L I Y F G → T S E → U H W →
   R V N → K P M → X Q → J Z. J and Z are drawn in the air.
 - **Picture → memory → spelling.** Three exact signs of a letter with its
   picture shown put it into From Memory. Three of every letter in a pack unlock
-  the next pack. Once A–D are learned, Sign Quest has you fingerspell a word to
+  the next pack. Once A–D are learned, Sign Stories has you fingerspell a word to
   choose, using only letters you have unlocked.
 - **Spaced review.** A letter signed from memory waits longer before it returns.
   Peeking brings it back tomorrow, and look-alikes are reviewed together.
@@ -116,7 +116,7 @@ To reproduce this, follow [docs/calibration.md](docs/calibration.md), then run
 
 **Model setting:** `auto` (Nexus Auto) for both uses below.
 
-1. **In the game.** Sign Quest asks Nexus Auto to write new story scenes. The
+1. **In the game.** Sign Stories asks Nexus Auto to write new story scenes. The
    Worker checks each scene before a player sees it: four choices with
    different intents. Invalid scenes are rejected, and spelling words are used
    only if the player has unlocked every letter. In four live requests on
@@ -214,7 +214,7 @@ written during the event.
 - **Fireworks models via Nexus Auto** (mostly DeepSeek V4.1 Flash and GLM-5.3)
   wrote most of the application code: about three quarters of the non-test
   lines as of Dec 18 (commit `c3ff58a`), nearly all of them on Dec 15. That
-  includes most of the hand tracking, Hold It!, the original Sign Quest,
+  includes most of the hand tracking, Hold It!, the original Sign Stories,
   progress, spelling mode, the API and the Contribute screen. The figure is an
   estimate; [docs/fireworks-share.md](docs/fireworks-share.md) explains it.
 - **Claude Code** (Anthropic) planned the work, wrote the specs, docs and

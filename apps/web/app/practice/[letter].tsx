@@ -405,7 +405,7 @@ export default function HoldItPractice() {
               style={[styles.button, { backgroundColor: '#FFD166' }]}
               onPress={() => router.push('/story')}
             >
-              <Text style={[styles.buttonText, { color: '#2B2D42' }]}>Try Sign Quest</Text>
+              <Text style={[styles.buttonText, { color: '#2B2D42' }]}>Try Sign Stories</Text>
             </Pressable>
           </View>
         </View>
