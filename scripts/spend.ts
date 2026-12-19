@@ -34,11 +34,12 @@ async function lines(p: string) {
 
 const usage = await lines(".fw/usage.jsonl");
 for (const u of usage) recs.push({ at: u.at, model: u.model, in: u.in, out: u.out, secs: u.secs, src: "fw" });
-const firstUsage = usage[0]?.at ?? "9999";
-// fw-task rounds from before usage.jsonl existed (avoid double counting)
+// Add only the fw-task rounds that usage.jsonl doesn't have. Match on token
+// counts, not time: a task is stamped when it starts and a call when it ends,
+// so the first task in each worktree looks older than its own calls.
+const logged = new Set(usage.map((u) => `${u.in}:${u.out}`));
 for (const t of await lines(".fw/log.jsonl")) {
-  if (t.at >= firstUsage) continue;
-  for (const r of t.rounds) recs.push({ at: t.at, model: r.model ?? "?", in: r.in || 0, out: r.out || 0, secs: r.secs || 0, src: "task" });
+  for (const r of t.rounds) if (!logged.has(`${r.in}:${r.out}`)) recs.push({ at: t.at, model: r.model ?? "?", in: r.in || 0, out: r.out || 0, secs: r.secs || 0, src: "task" });
 }
 
 const sum = (rs: Rec[]) => rs.reduce((a, r) => ({ n: a.n + 1, in: a.in + r.in, out: a.out + r.out, secs: a.secs + r.secs }), { n: 0, in: 0, out: 0, secs: 0 });
