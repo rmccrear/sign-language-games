@@ -37,6 +37,7 @@ import {
 
 import { DebugOverlay } from '../../src/hand/DebugOverlay';
 import { HandCamera } from '../../src/hand/HandCamera';
+import { motionCue, motionTrail } from '../../src/hand/motionCue';
 import { useSignInput } from '../../src/hand/useSignInput';
 import { postJSON } from '../../src/lib/api';
 import { SIGN_ASPECT, SIGN_IMAGES, fitSign } from '../../src/lib/signImages';
@@ -450,6 +451,16 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
       );
     }
 
+    if (input.motion) {
+      return (
+        <>
+          {spellingLine}
+          <Text style={textStyle}>{motionCue(input.motion)}</Text>
+          {coachLine}
+        </>
+      );
+    }
+
     if (activeLetter) {
       // In spell mode the active letter can be any SignLetter; accents stay
       // narrowed to choice ids, everything else uses a neutral blue.
@@ -523,6 +534,7 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
           highlight={cameraHighlight}
           debug={showDebug}
           idle={reading || continuing !== null}
+          trail={motionTrail(input.motion)}
         />
         <View style={narrow ? styles.cameraBarBody : styles.cameraFloatBody}>{renderStatus()}</View>
         {!narrow && showDebug ? (
