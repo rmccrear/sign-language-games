@@ -20,6 +20,8 @@ export type HandCameraProps = {
   debug?: boolean;
   /** No hand is expected right now (the player is reading), so do not treat one as missing. */
   idle?: boolean;
+  /** Motion trail to draw (raw landmark coordinates). */
+  trail?: readonly { x: number; y: number }[];
   children?: ReactNode;
 };
 
@@ -95,6 +97,7 @@ function WebHandCamera({
   size,
   debug = false,
   idle = false,
+  trail,
   children,
 }: HandCameraProps) {
   const {
@@ -211,6 +214,22 @@ function WebHandCamera({
     ctx.clearRect(0, 0, w, h);
 
     if (trackerStatus !== 'ready') return;
+
+    // Motion trail: drawn even when the hand is briefly missing, so an
+    // in-progress J/Z stroke stays visible between dropped frames.
+    if (trail && trail.length >= 2) {
+      ctx.strokeStyle = '#FFD166';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(trail[0].x * w, trail[0].y * h);
+      for (let i = 1; i < trail.length; i += 1) {
+        ctx.lineTo(trail[i].x * w, trail[i].y * h);
+      }
+      ctx.stroke();
+    }
+
     if (!hand || hand.length < 21) return;
 
     const color = SKELETON_COLORS[highlight];
@@ -237,7 +256,7 @@ function WebHandCamera({
       ctx.arc(p.x * w, p.y * h, i === 0 ? 13 : 10, 0, Math.PI * 2);
       ctx.fill();
     }
-  }, [hand, connections, highlight, trackerStatus]);
+  }, [hand, connections, highlight, trackerStatus, trail]);
 
   const statusText = (() => {
     if (cameraStatus === 'requesting') return 'Starting camera…';

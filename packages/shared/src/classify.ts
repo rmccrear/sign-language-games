@@ -1,7 +1,7 @@
 import {
   LM,
   MATCH_THRESHOLD,
-  SIGN_LETTERS,
+  STILL_LETTERS,
   type ExtractFeatures,
   type FingerName,
   type FingerState,
@@ -821,6 +821,11 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
       ]);
     }
 
+    // One frame cannot show a movement. motion.ts recognizes these two.
+    case 'J':
+    case 'Z':
+      return { letter, score: 0, hints: [] };
+
     default: {
       const unreachable: never = letter;
       throw new Error(`Unsupported letter: ${String(unreachable)}`);
@@ -828,8 +833,8 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
   }
 };
 
-export const rankLetters: RankLetters = (hand, candidates = SIGN_LETTERS) => {
-  const list = candidates ?? SIGN_LETTERS;
+export const rankLetters: RankLetters = (hand, candidates = STILL_LETTERS) => {
+  const list = candidates ?? STILL_LETTERS;
   return list
     .map((letter) => scoreLetter(hand, letter))
     .sort((a, b) => b.score - a.score);

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { makeHand } from './hand-fixtures';
+import { makeMotionHand } from './motion-fixtures';
 import type { FixturePose } from './hand-fixtures';
 import { LM, SIGN_LETTERS } from './hand';
 import type { SignLetter } from './hand';
@@ -104,17 +105,35 @@ describe('evaluateTakes', () => {
     const row = report.confusion['Z'];
     expect(row).toBeDefined();
     expect(Object.values(row ?? {}).reduce((a, b) => a + b, 0)).toBe(1);
-    // 'Z' is outside SIGN_LETTERS, so no frame can hit it.
+    // A hand that never draws the letter cannot be a Z.
     expect(report.takes[0]?.frameHitRate).toBe(0);
-    // A 'good' take of an unsupported letter that the classifier accepts as a
-    // supported letter counts as a false accept (see EvalReport.falseAccepts).
-    const predicted = report.takes[0]?.predicted ?? 'none';
-    expect(predicted as string).not.toBe('Z');
-    if (predicted === 'none') {
-      expect(report.falseAccepts).toEqual([]);
-    } else {
-      expect(report.falseAccepts).toEqual([{ letter: 'Z', label: 'good', predicted }]);
-    }
+    // Z is a supported letter, so a misread good take is an error in its
+    // confusion row, not a false accept.
+    expect(report.takes[0]?.predicted).not.toBe('Z');
+    expect(report.falseAccepts).toEqual([]);
+  });
+
+  test('J and Z takes are judged by their movement', () => {
+    const motionTake = (letter: 'J' | 'Z', label: SampleLabel, opts = {}): SampleTake => ({
+      ...makeTake(letter, label, 'none'),
+      frames: Array.from({ length: 100 }, (_, i) => ({
+        t: i * 33,
+        handedness: 'Right' as const,
+        landmarks: makeMotionHand(letter, i * 33, opts),
+        scores: [],
+      })),
+    });
+    const still = { path: [{ x: 0, y: 0 }] };
+    const report = evaluateTakes([
+      motionTake('J', 'good'),
+      motionTake('Z', 'good'),
+      motionTake('J', 'good', still),
+      motionTake('Z', 'mistake'),
+    ]);
+    expect(report.takes.map((t) => t.predicted)).toEqual(['J', 'Z', 'I', 'Z']);
+    expect(report.takes.map((t) => t.frameHitRate)).toEqual([1, 1, 0, 1]);
+    expect(report.perLetter['J']).toEqual({ takes: 2, correct: 1, accuracy: 0.5 });
+    expect(report.falseAccepts).toEqual([{ letter: 'Z', label: 'mistake', predicted: 'Z' }]);
   });
 
   test("a good 'Z' take the classifier rejects (splayed hands) yields no false accept", () => {

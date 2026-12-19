@@ -220,3 +220,41 @@ more, since all its letters are now taught): 41% of synthetic relaxed hands
 match at least one of the 24 letters, mostly C (15%) and S (10%). X is the
 loosest new letter: it accepts 12% of hands halfway between two other letters.
 The game only checks the letter it asked for, and needs a steady hold.
+
+## J and Z: movement instead of a pose, Dec 18
+
+J and Z can't be scored from one frame, or from a start and an end pose: J is an
+I at both ends and Z a pointing finger at both ends. `motion.ts` follows one
+fingertip (pinky for J, index for Z) through three steps:
+
+| Step | J | Z |
+| --- | --- | --- |
+| Hold the start shape still | 300 ms | 300 ms |
+| Draw | 300-2000 ms | 500-3000 ms |
+| Stop | 200 ms | 200 ms |
+| Hand lost, still tolerated | 250 ms | 250 ms |
+
+Distances are in hand sizes (wrist to middle knuckle), corrected for the 4:3
+picture and frozen before the stroke, because turning the hand makes it look
+smaller. Either mirror image counts, so left hands work. With J possible, a
+moving I does not count as I.
+
+**Every number is a guess.** There are no recordings of real J or Z movements, so
+all of this ran on simulated hands:
+
+| Simulated movement | Accepted |
+| --- | --- |
+| 2,000 random clean strokes each (12-30 fps, any size, tilt up to 22 degrees, jitter) | J 98.8%, Z 99.9% |
+| Random seven-part scribbles with the right handshape | J 10.6%, Z 2.0% |
+| J drawn partly by turning the wrist, 300 each of five mixes | 0%, 62%, 74%, 0%, 8% |
+
+The last row is the main risk. We don't know how closely those mixes match how
+people sign J, so the rule was not loosened to fit them.
+
+**To tune it:** on the Contribute screen, record J and Z (4 seconds each: still,
+draw, stop), from several people and both hands, plus still I's and random
+pointing as "Not a sign". Then run the export and `analyze-samples` commands
+above, which replay each take through the detector.
+
+The tracker also used to skip camera frames that arrived slightly early. In a
+simulation, a 30 fps camera was delivering about 19 fps.

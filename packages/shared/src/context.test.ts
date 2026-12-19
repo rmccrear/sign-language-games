@@ -6,7 +6,7 @@ import {
   type ContextGrade,
 } from './context';
 import { makeHand } from './hand-fixtures';
-import { SIGN_LETTERS, type SignLetter } from './hand';
+import { SIGN_LETTERS, STILL_LETTERS, type SignLetter } from './hand';
 
 function first(grades: readonly ContextGrade[]): ContextGrade {
   const grade = grades[0];
@@ -26,7 +26,7 @@ describe('LETTER_FAMILY', () => {
 
 describe('gradeInContext', () => {
   test('grades each letter exact on its own fixture', () => {
-    for (const letter of SIGN_LETTERS) {
+    for (const letter of STILL_LETTERS) {
       const plain = gradeInContext(makeHand(letter), letter);
       expect(plain.tier).toBe('exact');
       const mirrored = gradeInContext(makeHand(letter, { mirror: true }), letter);

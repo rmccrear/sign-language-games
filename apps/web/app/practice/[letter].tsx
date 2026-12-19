@@ -12,6 +12,7 @@ import {
 import {
   getLesson,
   holdCue,
+  isMotionLetter,
   LESSONS,
   reviewSummary,
   unlockedLetters,
@@ -20,6 +21,7 @@ import {
 } from '@sign-language-games/shared';
 import { DebugOverlay } from '../../src/hand/DebugOverlay';
 import { HandCamera } from '../../src/hand/HandCamera';
+import { motionCue, motionPercent, motionTrail } from '../../src/hand/motionCue';
 import { useSignInput } from '../../src/hand/useSignInput';
 import { todayLocal, useProgress } from '../../src/progress/ProgressProvider';
 import XpToast from '../../src/progress/XpToast';
@@ -27,6 +29,8 @@ import { SIGN_IMAGES, fitSign } from '../../src/lib/signImages';
 
 /** Seconds to finish the letter, counted from when the hand first appears. */
 const ATTEMPT_SECONDS = 10;
+/** Motion letters (J, Z) are drawn over time, so they get longer. */
+const MOTION_ATTEMPT_SECONDS = 20;
 
 export default function HoldItPractice() {
   const { width } = useWindowDimensions();
@@ -36,6 +40,7 @@ export default function HoldItPractice() {
   const showDebug = debug === '1';
   const upper = (letter ?? 'A').toUpperCase();
   const lesson = getLesson(upper) ?? getLesson('A') ?? LESSONS[0]!;
+  const motionLetter = isMotionLetter(lesson.letter);
 
   const { dispatch, progress } = useProgress();
   const dueCount = reviewSummary(progress, todayLocal()).dueCount;
@@ -144,13 +149,16 @@ export default function HoldItPractice() {
     router.replace(`/practice/${nextLetter ?? lesson.letter}`);
   }, [lesson.letter, progress]);
 
+  const motion = input.motion;
   const matched = Boolean(input.current.letter);
   const score = input.current.score;
   const hints = input.current.hints ?? [];
   const holdProgress = Math.max(0, Math.min(1, input.hold.progress));
-  const pct = Math.round(holdProgress * 100);
+  const pct =
+    motion !== null ? motionPercent(motion) : Math.round(holdProgress * 100);
 
-  const handSeen = score > 0 || hints.length > 0 || holdProgress > 0;
+  const handSeen =
+    score > 0 || hints.length > 0 || holdProgress > 0 || (motion?.shape ?? 0) > 0;
   const clockRunning = attemptStart !== null && !showSuccess && !timedOut;
 
   // Start the clock on the first frame with a hand (not while waiting for
@@ -169,9 +177,10 @@ export default function HoldItPractice() {
     return () => clearInterval(id);
   }, [clockRunning]);
 
+  const attemptSeconds = motionLetter ? MOTION_ATTEMPT_SECONDS : ATTEMPT_SECONDS;
   const secondsLeft = clockRunning
-    ? Math.max(0, ATTEMPT_SECONDS - (nowMs - (attemptStart ?? nowMs)) / 1000)
-    : ATTEMPT_SECONDS;
+    ? Math.max(0, attemptSeconds - (nowMs - (attemptStart ?? nowMs)) / 1000)
+    : attemptSeconds;
 
   const latestHintsRef = useRef<string[]>([]);
   latestHintsRef.current = hints;
@@ -189,12 +198,35 @@ export default function HoldItPractice() {
     setStreak(0);
   }, [clockRunning, secondsLeft, lesson.letter]);
 
-  const highlight = matched ? 'good' : score > 0 ? 'bad' : 'none';
-  const barColor = matched ? '#2EC4B6' : score > 0 ? '#FF6B6B' : '#FFD166';
+  const motionGood =
+    motion !== null &&
+    (motion.phase === 'ready' || motion.phase === 'drawing' || motion.phase === 'done');
+  const highlight =
+    motion !== null
+      ? motionGood
+        ? 'good'
+        : 'none'
+      : matched
+        ? 'good'
+        : score > 0
+          ? 'bad'
+          : 'none';
+  const barColor =
+    motion !== null
+      ? motionGood
+        ? '#2EC4B6'
+        : '#FFD166'
+      : matched
+        ? '#2EC4B6'
+        : score > 0
+          ? '#FF6B6B'
+          : '#FFD166';
 
   const holdCueText = holdCue(holdProgress, input.currentGrade?.tier);
   let status = 'Show your hand';
-  if (holdCueText !== null) {
+  if (motion !== null) {
+    status = motionCue(motion);
+  } else if (holdCueText !== null) {
     status = holdCueText;
   } else if (holdProgress >= 1) {
     status = 'Got it! ✓';
@@ -244,7 +276,12 @@ export default function HoldItPractice() {
 
   const cameraCard = (
     <View style={styles.cameraCard}>
-      <HandCamera onHand={input.onHand} highlight={highlight} debug={showDebug}>
+      <HandCamera
+        onHand={input.onHand}
+        highlight={highlight}
+        trail={motionTrail(motion)}
+        debug={showDebug}
+      >
         <View style={styles.overlay}>
           <View style={styles.holdTrack}>
             <View
@@ -273,8 +310,9 @@ export default function HoldItPractice() {
     />
   ) : null;
 
+  // The motion status text already carries the hint, so no hints card then.
   const hintsCard =
-    !matched && hints.length > 0 ? (
+    motion === null && !matched && hints.length > 0 ? (
       <View style={styles.hintsCard}>
         <Text style={styles.hintsTitle}>Hints</Text>
         {hints.map((hint, i) => (
@@ -287,15 +325,19 @@ export default function HoldItPractice() {
 
   const keyboardHint = (
     <Text style={styles.keyboardHint}>
-      {`No camera? Hold the letter's key (like ${lesson.letter}) to simulate a sign.`}
+      {motionLetter
+        ? `No camera? Hold the ${lesson.letter} key until it finishes drawing.`
+        : `No camera? Hold the letter's key (like ${lesson.letter}) to simulate a sign.`}
     </Text>
   );
 
-  const successTitle = lastExact
-    ? `✅ Perfect ${lesson.letter}! held ${(lastHoldMs / 1000).toFixed(1)}s`
-    : lastLookalike !== null && lastLookalike !== lesson.letter
-      ? `👍 Close! That looked like ${lastLookalike}`
-      : '👍 Close!';
+  const successTitle = motionLetter
+    ? `✅ Perfect ${lesson.letter}! drawn in ${(lastHoldMs / 1000).toFixed(1)}s`
+    : lastExact
+      ? `✅ Perfect ${lesson.letter}! held ${(lastHoldMs / 1000).toFixed(1)}s`
+      : lastLookalike !== null && lastLookalike !== lesson.letter
+        ? `👍 Close! That looked like ${lastLookalike}`
+        : '👍 Close!';
 
   return (
     <View style={styles.screen}>

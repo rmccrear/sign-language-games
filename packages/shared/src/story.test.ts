@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { GENRES, genreScenes, isGenreId } from './genres';
-import { SIGN_LETTERS } from './hand';
+import { SIGN_LETTERS, STILL_LETTERS } from './hand';
 import {
   CHOICE_IDS,
   INTRO_SCENE_ID,
@@ -214,7 +214,7 @@ describe('spelling words', () => {
       makeChoice('C', { intent: 'transport', word: 'CAB' }),
       makeChoice('D', { intent: 'exit politely', word: 'BUZZ' }),
     ];
-    const result = validateScene(makeScene(choices));
+    const result = validateScene(makeScene(choices), STILL_LETTERS);
     expect(result.ok).toBe(false);
     expect(errorsOf(result).join(' ')).toContain('uses letters the game cannot recognize yet');
   });

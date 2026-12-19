@@ -410,3 +410,22 @@ hints and hold cue stay.
 - **Fixed by hand after review:** an empty "examples" list in the story prompt
   for players with only packs 1-2, a "Close!" note that hid the hold cue, and two
   buttons on one screen both called "Try again".
+
+## Session: J and Z (Dec 18)
+
+- **Strategy (Claude Fable + Fireworks):** one Fable answer and three from
+  DeepSeek agreed on following the path rather than capturing two poses. Two
+  DeepSeek answers measured the fingertip from the wrist, which would erase most
+  of a Z, so Claude used the position in the picture.
+
+| Task | Model | Rounds | Result |
+| --- | --- | --- | --- |
+| Motion detector (`motion.ts`) against 95 acceptance tests | deepseek-ultrafast | 4 | failed: each round spent all 40,000 tokens on reasoning and returned no code. Claude wrote it. |
+| Sign input wiring and cue text | deepseek-ultrafast | 1 (45 s) | passed; Claude cut three copies of the release gate down to one |
+| Fingertip trail on the camera | glm-5p3 | 1 (20 s) | passed |
+| Hold It! screen | glm-5p3 | 1 (30 s) | passed |
+| From Memory screen | deepseek-ultrafast | 1 (9 s) | passed; one duplicated table removed by hand |
+| Sign Quest screen | deepseek-ultrafast | 1 (11 s) | passed |
+
+- **Takeaway:** a long spec with many interacting rules used up the reasoning
+  budget. Small wiring tasks, one or two files each, passed first time.

@@ -13,7 +13,8 @@ import type { SignLetter } from '@sign-language-games/shared';
  * Natural sizes (px): A 117x150, B 92x194, C 161x167, D 97x205,
  * O 120x160, L 150x187, I 104x152, Y 172x139, F 99x188, G 176x77,
  * T 92x126, S 102x132, E 93x149,
- * U 78x177, H 193x96, W 98x190, R 83x182, V 86x192, N 134x108, K 84x188, P 217x118, M 122x116, X 116x164, Q 147x131.
+ * U 78x177, H 193x96, W 98x190, R 83x182, V 86x192, N 134x108, K 84x188, P 217x118, M 122x116, X 116x164, Q 147x131,
+ * J 153x129, Z 128x191 (with their motion arrows).
  */
 export const SIGN_IMAGES: Record<SignLetter, ImageSourcePropType> = {
   A: require('../../assets/signs/A.png'),
@@ -40,6 +41,8 @@ export const SIGN_IMAGES: Record<SignLetter, ImageSourcePropType> = {
   M: require('../../assets/signs/M.png'),
   X: require('../../assets/signs/X.png'),
   Q: require('../../assets/signs/Q.png'),
+  J: require('../../assets/signs/J.png'),
+  Z: require('../../assets/signs/Z.png'),
 };
 
 /** width / height of each image, for sizing without layout jumps. */
@@ -68,6 +71,8 @@ export const SIGN_ASPECT: Record<SignLetter, number> = {
   M: 122 / 116,
   X: 116 / 164,
   Q: 147 / 131,
+  J: 153 / 129,
+  Z: 128 / 191,
 };
 
 /**

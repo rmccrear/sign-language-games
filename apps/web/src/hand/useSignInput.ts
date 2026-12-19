@@ -8,12 +8,18 @@ import {
   gradeInContext,
   holdStep,
   initialHold,
+  initialMotion,
+  isMotionLetter,
   makeHand,
+  makeMotionHand,
+  motionStep,
   rankInContext,
   type ContextGrade,
   type HandLandmarks,
   type HoldState,
   type LetterScore,
+  type MotionLetter,
+  type MotionState,
   type ScoreSmoother,
   type SignLetter,
 } from '@sign-language-games/shared';
@@ -89,6 +95,8 @@ export type UseSignInputResult = {
   /** Smoothed per-letter scores, best first. */
   scores: LetterScore[];
   hold: HoldState;
+  /** J or Z being followed: the only letter asked for, or the one being drawn. Otherwise null. */
+  motion: MotionState | null;
   simulated: SignLetter | null;
   /** True while waiting for the hand to be released after a requireRelease reset. */
   waitingForRelease: boolean;
@@ -165,6 +173,8 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
   const attemptStartRef = useRef<number | null>(null);
   /** Context grades for the most recent frame ([] when there is no hand). */
   const lastGradesRef = useRef<ContextGrade[]>([]);
+  /** One MotionState per motion letter currently asked for. */
+  const motionStatesRef = useRef<Map<MotionLetter, MotionState>>(new Map());
 
   // --- release gate state (used after reset({ requireRelease: true })) -----
   const waitingRef = useRef(false);
@@ -188,6 +198,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
   const [current, setCurrent] = useState<UseSignInputCurrent>(EMPTY_CURRENT);
   const [currentGrade, setCurrentGrade] = useState<ContextGrade | null>(null);
   const [scores, setScores] = useState<LetterScore[]>([]);
+  const [motion, setMotion] = useState<MotionState | null>(null);
   const [simulated, setSimulated] = useState<SignLetter | null>(null);
   const [waitingForRelease, setWaitingForRelease] = useState(false);
 
@@ -229,14 +240,77 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
       const smoother = smootherRef.current;
       if (smoother === null) return;
 
+      // --- motion letters (J, Z) ---------------------------------------------
+      // They are followed over time by motion.ts and never go through the hold.
+      const asked = modeRef.current === 'choose' ? candidatesRef.current : [targetRef.current];
+      const motionLetters = asked.filter((l): l is MotionLetter => l !== undefined && isMotionLetter(l));
+      const motionTarget = modeRef.current === 'target' ? motionLetters[0] : undefined;
+      let shown: MotionState | null = null;
+      if (!waitingRef.current) {
+        if (hand && attemptStartRef.current === null) attemptStartRef.current = now;
+        const states = new Map(
+          motionLetters.map((letter) => [
+            letter,
+            motionStep(motionStatesRef.current.get(letter) ?? initialMotion(letter), { hand, now }),
+          ]),
+        );
+        motionStatesRef.current = states;
+        const all = [...states.values()];
+        const done = all.find((s) => s.phase === 'done');
+        const drawing = all.find((s) => s.phase === 'drawing');
+        shown = done ?? drawing ?? (asked.length === 1 ? all[0] : undefined) ?? null;
+
+        // A moving hand is not holding a still letter: with J also possible, I
+        // only counts while the hand stays put.
+        if (done || drawing) {
+          smoother.reset();
+          holdRef.current = initialHold();
+          lastConfirmedRef.current = null;
+          lastFireAtRef.current = null;
+          lastGradesRef.current = [];
+          setScores([]);
+          setHold(holdRef.current);
+          setCurrent(EMPTY_CURRENT);
+          setCurrentGrade(null);
+          setMotion(shown);
+          if (done) {
+            const start = attemptStartRef.current;
+            attemptStartRef.current = null;
+            motionStatesRef.current = new Map();
+            onConfirmRef.current?.(done.letter, done.strokeMs, start !== null ? now - start : 0, {
+              letter: done.letter,
+              tier: 'exact',
+              score: 1,
+              exactScore: 1,
+              familyScore: 1,
+              lookalike: done.letter,
+              hints: [],
+            });
+          }
+          return;
+        }
+      }
+      setMotion(shown);
+
       // Raw per-frame scores (null hand -> smoother decays instead). Scores come
       // from context grading so look-alike letters are graded against what the
       // game expects.
       let raw: LetterScore[] | null = null;
       let grades: ContextGrade[] = [];
-      if (hand) {
+      if (hand && motionTarget !== undefined) {
+        // Just enough for the screen to know a hand is there: kept under
+        // RELEASE_THRESHOLD, so holding still can never confirm J or Z.
+        raw = [
+          {
+            letter: motionTarget,
+            score: Math.min(shown?.shape ?? 0, RELEASE_THRESHOLD - 0.01),
+            hints: shown?.hint ? [shown.hint] : [],
+          },
+        ];
+      } else if (hand) {
         if (modeRef.current === 'choose') {
-          const gs = rankInContext(hand, candidatesRef.current);
+          const stillCandidates = candidatesRef.current.filter((l) => !isMotionLetter(l));
+          const gs = rankInContext(hand, stillCandidates);
           grades = gs;
           raw = gs.map((g) => toRaw(g, exactOnlyRef.current));
         } else {
@@ -399,6 +473,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
       releasedAccumRef.current = 0;
       releaseStartRef.current = null;
       lastGradesRef.current = [];
+      motionStatesRef.current.clear();
 
       smootherRef.current?.reset();
       setScores([]);
@@ -414,6 +489,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
       setHold(holdRef.current);
       setCurrent(EMPTY_CURRENT);
       setCurrentGrade(null);
+      setMotion(null);
     },
     [armReleaseTimer, clearReleaseTimer],
   );
@@ -429,6 +505,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
 
     let interval: ReturnType<typeof setInterval> | null = null;
     let frame = 0;
+    let startTime = 0;
     // Null-frame replay after key up, so the hold machine sees the hand gone
     // for long enough to reset — just like a real camera keeps sending frames.
     let nullInterval: ReturnType<typeof setInterval> | null = null;
@@ -455,10 +532,19 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
       simulatedRef.current = letter;
       setSimulated(letter);
       frame = 0;
-      onHandRef.current(makeHand(letter, { jitter: 0.003, seed: frame++ }), null);
-      interval = setInterval(() => {
-        onHandRef.current(makeHand(letter, { jitter: 0.003, seed: frame++ }), null);
-      }, 33);
+      startTime = performance.now();
+      const send = () => {
+        if (isMotionLetter(letter)) {
+          onHandRef.current(
+            makeMotionHand(letter, performance.now() - startTime, { jitter: 0.003, seed: frame++ }),
+            null,
+          );
+        } else {
+          onHandRef.current(makeHand(letter, { jitter: 0.003, seed: frame++ }), null);
+        }
+      };
+      send();
+      interval = setInterval(send, 33);
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
@@ -499,6 +585,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
     currentGrade,
     scores,
     hold,
+    motion,
     simulated,
     waitingForRelease,
     reset,

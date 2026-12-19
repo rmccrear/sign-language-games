@@ -34,12 +34,12 @@ To see the later spelling mode without unlocking it, add `?spell=1` to the
 | Mode | What the player does |
 | --- | --- |
 | 📘 **Sign Cards** | See a picture of the handshape and a tip for making it. |
-| 🎯 **Hold It!** | Make the sign on webcam and hold it for 1 second. Each attempt lasts 10 seconds, with a hint and a retry if it doesn't match. |
+| 🎯 **Hold It!** | Make the sign on webcam and hold it for 1 second, or draw it for J and Z. Each attempt lasts 10 seconds (20 for J and Z), with a hint and a retry if it doesn't match. |
 | 🧠 **From Memory** | Sign letters you've learned with the picture hidden. They come back after 1, 3, 7, 14 and 30 days. |
 | 📖 **Sign Quest** | Choose what happens in a story by signing. Five genres: Fantasy, Space, Mystery, Spooky and Everyday. |
 
-- **24 letters in seven packs:** A B C D → O L I Y F G → T S E → U H W →
-  R V N → K P M → X Q. That is every ASL letter except J and Z, which move.
+- **All 26 letters in eight packs:** A B C D → O L I Y F G → T S E → U H W →
+  R V N → K P M → X Q → J Z. J and Z are drawn in the air.
 - **Picture → memory → spelling.** Three exact signs of a letter with its
   picture shown put it into From Memory. Three of every letter in a pack unlock
   the next pack. Once A–D are learned, Sign Quest has you fingerspell a word to
@@ -53,7 +53,7 @@ To see the later spelling mode without unlocking it, add `?spell=1` to the
 - **Contribute signs:** volunteers can record hand landmarks (points, not
   video) to help improve recognition.
 
-**Not built yet:** J and Z (they need motion), word signs, lesson videos from fluent signers, accounts, and syncing progress
+**Not built yet:** word signs, lesson videos from fluent signers, accounts, and syncing progress
 between devices.
 
 ## How signs are recognized
@@ -63,6 +63,9 @@ readable rules then score each letter from those points, such as "is the index
 finger up?" or "does the thumb touch the middle fingertip?". Because the rules
 are explainable, a miss can turn into a useful hint.
 
+- **J and Z are followed over time.** Hold the start shape for 0.3 seconds, draw
+  the letter, then stop. The game scores the path of one fingertip, so holding
+  an I still never counts as J.
 - **Grade only what's asked.** The game checks the target letter or the current
   choices, not the whole alphabet.
 - **Look-alikes are hints, not answers.** A, S, T, E, M and N are all fists and
@@ -96,6 +99,9 @@ To reproduce this, follow [docs/calibration.md](docs/calibration.md), then run
 
 ### Known limits
 
+- J and Z are new and have only been tested on simulated hands. There is no
+  accuracy figure for them, and a J made mostly by turning the wrist is often
+  missed.
 - Side-on hands, or a wrist out of frame, are often misread.
 - Some letters rarely earn an "exact" on the harder images: D 0%, V 6% (only 36
   hands), G 15%, F 21%, K 33%, R 40%. A player could get stuck on one, because

@@ -138,15 +138,15 @@ describe("parseStorySoFar letters", () => {
   test("keeps valid letters deduplicated in SIGN_LETTERS order", () => {
     const soFar = parseStorySoFar({
       seen: [],
-      letters: ["Q", "E", "A", "E", "U", "B", "C", "D", "X", "Z", 5, null],
+      letters: ["Q", "E", "A", "E", "U", "B", "C", "D", "X", "Z", "?", 5, null],
     });
-    expect(soFar.letters).toEqual(["A", "B", "C", "D", "E", "U", "X", "Q"]);
+    expect(soFar.letters).toEqual(["A", "B", "C", "D", "E", "U", "X", "Q", "Z"]);
   });
 
   test("drops invalid entries and omits letters when fewer than 8 valid remain", () => {
     const tooFew = parseStorySoFar({
       seen: [],
-      letters: ["A", "B", "C", "D", "O", "L", "I", "Z", "!", 7],
+      letters: ["A", "B", "C", "D", "O", "L", "I", "z", "!", 7],
     });
     expect("letters" in tooFew).toBe(false);
   });

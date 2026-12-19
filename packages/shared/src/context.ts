@@ -24,9 +24,9 @@ export type HandFamily = 'fist' | 'round' | 'point' | 'pinky' | 'flat' | 'pinch'
 export const LETTER_FAMILY: Record<SignLetter, HandFamily> = {
   A: 'fist', S: 'fist', T: 'fist', E: 'fist', M: 'fist', N: 'fist',
   C: 'round', O: 'round',
-  D: 'point', L: 'point', G: 'point', Q: 'point', X: 'point',
+  D: 'point', L: 'point', G: 'point', Q: 'point', X: 'point', Z: 'point',
   U: 'two-finger', V: 'two-finger', R: 'two-finger', K: 'two-finger', H: 'two-finger', P: 'two-finger',
-  I: 'pinky', Y: 'pinky',
+  I: 'pinky', Y: 'pinky', J: 'pinky',
   B: 'flat',
   F: 'pinch',
   W: 'three',
