@@ -10,13 +10,14 @@
  * projected the movement onto the fixture-to-fixture direction and blocked
  * 12% of correct next signs (TH, SH and WH were blocked over 90% of the time)
  * because real hands do not move the way the fixtures do. Measuring the plain
- * 2D movement in palm sizes instead blocks 0.6% of correct next signs.
+ * 2D movement in palm sizes instead blocks well under 1% of correct next signs.
  *
  * Hands passed in must already be in true proportions (camera.ts trueShape):
  * the classifier's thresholds were tuned on square pictures, and the palm-size
  * normalisation below assumes x and y share one scale.
  */
 import { scoreLetter } from './classify';
+import { LETTER_FAMILY } from './context';
 import {
   LM,
   MATCH_THRESHOLD,
@@ -97,6 +98,10 @@ export function stillHolding(
 ): boolean {
   if (next === accepted.letter) return false;
   if (isMotionLetter(next) || isMotionLetter(accepted.letter)) return false;
+  // Look-alikes (U and R, S and E) can be a tiny movement apart, so waiting for
+  // a bigger one would get the player stuck. They need no help here: grading
+  // already accepts a letter only if it beats its own family, the old one too.
+  if (LETTER_FAMILY[next] === LETTER_FAMILY[accepted.letter]) return false;
   // Plain movement first: it is the cheap, rotation-aware measure that the
   // real-hand data was tuned on. The score check is the safety net for a hand
   // that drifted in place without travelling a whole 0.15 hand size.

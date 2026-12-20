@@ -11,7 +11,7 @@ import { makeHand } from './hand-fixtures';
  */
 function fromFrame(hand: HandLandmarks, width: number, height: number): Landmark[] {
   const aspect = width / height;
-  if (aspect < CAMERA_ASPECT_SAFE()) {
+  if (aspect < CAMERA_ASPECT) {
     // Tall video: full width is shown, only y is offset and scaled.
     const visible = width / CAMERA_ASPECT;
     const hiddenTop = (height - visible) / 2;
@@ -33,11 +33,6 @@ function fromFrame(hand: HandLandmarks, width: number, height: number): Landmark
     }));
   }
   return hand.map((p) => ({ x: p.x, y: p.y, z: p.z }));
-}
-
-/** Local alias so the aspect test reads the same way as in camera.ts. */
-function CAMERA_ASPECT_SAFE(): number {
-  return CAMERA_ASPECT;
 }
 
 describe('trueShape and asCameraSees', () => {

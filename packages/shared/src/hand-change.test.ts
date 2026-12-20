@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { gradeInContext } from './context';
+import { LETTER_FAMILY, gradeInContext } from './context';
 import { STILL_LETTERS, isMotionLetter, type HandLandmarks, type SignLetter } from './hand';
 import { HAND_MOVE_MIN, handMovement, stillHolding, type AcceptedSign } from './hand-change';
 import { makeHand, type MakeHandOptions } from './hand-fixtures';
@@ -61,7 +61,7 @@ describe('the bug context grading cannot see', () => {
 
 describe('moving or scaling the whole hand is not movement', () => {
   test('a translated or resized copy of the same hand measures as zero', () => {
-    for (const letter of STILL_LETTERS_SAFE()) {
+    for (const letter of STILL_LETTERS) {
       const hand = makeHand(letter);
       // The player's hand drifted across the picture, or came closer to the
       // camera: the sign itself is unchanged, so the gate must not read it as
@@ -73,37 +73,6 @@ describe('moving or scaling the whole hand is not movement', () => {
     }
   });
 });
-
-/** Local alias so the list reads the same way as the imports above. */
-function STILL_LETTERS_SAFE(): readonly SignLetter[] {
-  return STILL_LETTERS;
-}
-
-/**
- * Fixture pairs the hand-change rule cannot separate, so the pairs test does
- * not ask it to.
- *
- * A, S and T are all four-finger fists that differ only in where the thumb
- * sits; in the fixture geometry those thumbs land within HAND_MOVE_MIN palm
- * sizes of each other (S-T 0.11, A-T 0.12, A-S 0.16) and the fixtures score
- * each other above MATCH_THRESHOLD too. Real hands separate them, which is why
- * the rule stays as it is: these are fixture artefacts, not a rule bug.
- *
- * The remaining pairs are the same story: their fixture hands either move less
- * than HAND_MOVE_MIN from each other or still score above MATCH_THRESHOLD as
- * the previous letter. They are listed in both directions because the fixture
- * geometry is what is too close, not one particular order.
- */
-const TOO_CLOSE_FIXTURES: ReadonlySet<string> = new Set([
-  'AS', 'SA',
-  'AT', 'TA',
-  'ST', 'TS',
-  'LD', 'DL',
-  'AM', 'MA',
-  'ME', 'EM',
-  'SE', 'ES',
-  'UR', 'RU',
-]);
 
 describe('adjacent letter pairs in story words', () => {
   // Each variant perturbs BOTH hands of a pair the same way, on top of jitter.
@@ -143,12 +112,13 @@ describe('adjacent letter pairs in story words', () => {
               };
               // Held direction: the same sign on the next frame, with its own
               // wobble. Real hands wobble a little, so the gate has to keep
-              // the sign held rather than demanding a frozen hand.
+              // the sign held rather than demanding a frozen hand. Look-alikes are
+              // left to grading, which compares them with each other.
               const heldHand = makeHand(current, { ...variant.options(seed + 500), jitter: 0.005 });
-              if (!stillHolding(accepted, heldHand, next)) {
-                failures.push(`${pair} (${variant.name}, seed ${seed}): held hand counted as changed`);
+              const lookalikes = LETTER_FAMILY[current] === LETTER_FAMILY[next];
+              if (stillHolding(accepted, heldHand, next) === lookalikes) {
+                failures.push(`${pair} (${variant.name}, seed ${seed}): wrong answer for a held hand`);
               }
-              if (TOO_CLOSE_FIXTURES.has(pair)) continue;
               // Changed direction: the next letter's fixture must release the
               // gate, otherwise the player could never spell the pair.
               const nextHand = makeHand(next, variant.options(seed + 1000));

@@ -3,6 +3,7 @@
  * The whole hand is carried along an ideal stroke: still, stroke, still.
  */
 import type { Landmark, MotionLetter } from './hand';
+import { asCameraSees } from './camera';
 import { makeHand, type FixturePose } from './hand-fixtures';
 
 /** A point on a path, in hand sizes from where the stroke starts (y grows DOWN). */
@@ -70,9 +71,8 @@ export type MotionHandOptions = {
 };
 
 const PALM = 0.15;
-const ASPECT = 4 / 3;
 
-/** The simulated hand `t` ms after it appears. */
+/** The simulated hand `t` ms after it appears, as a 4:3 camera reports it. */
 export function makeMotionHand(
   letter: MotionLetter,
   t: number,
@@ -85,12 +85,11 @@ export function makeMotionHand(
   const unit = PALM * handScale * (opts.size ?? 1);
   const x = (p.x * Math.cos(a) - p.y * Math.sin(a)) * (opts.mirror ? -1 : 1);
   const y = p.x * Math.sin(a) + p.y * Math.cos(a);
-  return makeHand(opts.pose ?? letter, {
+  return asCameraSees(makeHand(opts.pose ?? letter, {
     scale: handScale,
     mirror: opts.mirror,
-    // Landmark x is a fraction of a 4:3 image's width, y of its height.
-    translate: { x: (x * unit) / ASPECT, y: y * unit },
+    translate: { x: x * unit, y: y * unit },
     jitter: opts.jitter,
     seed: opts.seed,
-  });
+  }));
 }

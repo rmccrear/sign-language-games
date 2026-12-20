@@ -18,6 +18,7 @@ import type {
   TakeEval,
   TakesToEvalLines,
 } from './samples';
+import { trueShape } from './camera';
 import { rankLetters } from './classify';
 import { MATCH_THRESHOLD, MOTION_LETTERS, SIGN_LETTERS } from './hand';
 import { initialMotion, motionStep } from './motion';
@@ -75,7 +76,7 @@ export const evaluateTakes: EvaluateTakes = (takes) => {
 
     for (const frame of take.frames) {
       // Re-score with the current classifier; the stored frame.scores are stale.
-      const ranked = rankLetters(frame.landmarks);
+      const ranked = rankLetters(trueShape(frame.landmarks));
       for (const s of ranked) {
         const stats = letterStats.get(s.letter) ?? { sum: 0, n: 0 };
         stats.sum += s.score;
@@ -191,7 +192,8 @@ export const takesToEvalLines: TakesToEvalLines = (takes, opts) => {
         source,
         handedness: frame.handedness ?? '',
         score: null,
-        landmarks: frame.landmarks.map((p): [number, number, number] => [p.x, p.y, p.z]),
+        // True proportions, like the square photos the classifier is tuned on.
+        landmarks: trueShape(frame.landmarks).map((p): [number, number, number] => [p.x, p.y, p.z]),
       });
     }
   }
