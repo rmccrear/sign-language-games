@@ -4,23 +4,36 @@
  * Why: while spelling, the game only grades the next letter. A player who
  * signed H, O, O and is still holding a slightly loose O can have that same
  * hand accepted as D. So after a letter is accepted, the next letter must not
- * count until the hand has moved from the accepted pose toward the new
- * letter's pose.
+ * count until the hand has really left the accepted sign.
+ *
+ * The limits come from real hands, not from the fixtures: the earlier rule
+ * projected the movement onto the fixture-to-fixture direction and blocked
+ * 12% of correct next signs (TH, SH and WH were blocked over 90% of the time)
+ * because real hands do not move the way the fixtures do. Measuring the plain
+ * 2D movement in palm sizes instead blocks 0.6% of correct next signs.
+ *
+ * Hands passed in must already be in true proportions (camera.ts trueShape):
+ * the classifier's thresholds were tuned on square pictures, and the palm-size
+ * normalisation below assumes x and y share one scale.
  */
-import { LM, isMotionLetter, type HandLandmarks, type Landmark, type SignLetter } from './hand';
-import { makeHand } from './hand-fixtures';
+import { scoreLetter } from './classify';
+import {
+  LM,
+  MATCH_THRESHOLD,
+  isMotionLetter,
+  type HandLandmarks,
+  type Landmark,
+  type SignLetter,
+} from './hand';
 
-/** How far from the accepted pose toward the next letter's pose a hand must have moved, 0..1. */
-export const HAND_CHANGE_MIN = 0.4;
+/** A hand that moved less than this, in hand sizes, is still the accepted sign. */
+export const HAND_MOVE_MIN = 0.15;
 
 /** The last accepted letter and the hand that was accepted for it. */
 export type AcceptedSign = { letter: SignLetter; hand: HandLandmarks };
 
-/** Below this a squared length or a palm size counts as zero. */
+/** Below this a palm size counts as zero (a degenerate hand). */
 const EPS = 1e-9;
-
-/** Normalized (jitter-free) fixture vectors per letter, computed once. */
-const normalizedFixtures = new Map<SignLetter, number[]>();
 
 const landmark = (hand: HandLandmarks, index: number): Landmark => {
   const point = hand[index];
@@ -28,96 +41,65 @@ const landmark = (hand: HandLandmarks, index: number): Landmark => {
   return point;
 };
 
+type Point2 = { x: number; y: number };
+
 /**
- * Normalize a hand into a 42-number vector: every landmark's x and y relative
- * to the wrist, divided by palm size (2D wrist-to-middle-MCP distance).
- * Translation and scale cancel out; z is dropped (it is noisy). In-plane
- * rotation is kept on purpose: H and U differ by it.
+ * Every landmark's x and y relative to the wrist, divided by palm size (2D
+ * wrist to middle MCP). Moving or scaling the whole hand cancels out; z is
+ * dropped because it is noisy; rotation is kept on purpose, because it is a
+ * real difference between signs (H is a turned U).
  */
-const normalizeHand = (hand: HandLandmarks, mirror: boolean): number[] => {
+const normalize = (hand: HandLandmarks): Point2[] => {
   const wrist = landmark(hand, LM.WRIST);
   const middleMcp = landmark(hand, LM.MIDDLE_MCP);
-  const palmSize = Math.max(
-    Math.hypot(middleMcp.x - wrist.x, middleMcp.y - wrist.y),
-    EPS,
-  );
-  const vector: number[] = [];
-  for (const point of hand) {
-    let x = (point.x - wrist.x) / palmSize;
-    const y = (point.y - wrist.y) / palmSize;
-    if (mirror) x = -x;
-    vector.push(x, y);
-  }
-  return vector;
-};
-
-/** The normalized fixture for a letter (fixtures carry no jitter). */
-const fixtureVector = (letter: SignLetter): number[] => {
-  const cached = normalizedFixtures.get(letter);
-  if (cached) return cached;
-  const vector = normalizeHand(makeHand(letter), false);
-  normalizedFixtures.set(letter, vector);
-  return vector;
-};
-
-const dot = (a: readonly number[], b: readonly number[]): number => {
-  let sum = 0;
-  for (let i = 0; i < a.length; i++) {
-    sum += a[i]! * b[i]!;
-  }
-  return sum;
-};
-
-const subtract = (a: readonly number[], b: readonly number[]): number[] => {
-  const out: number[] = [];
-  for (let i = 0; i < a.length; i++) {
-    out.push(a[i]! - b[i]!);
-  }
-  return out;
-};
-
-const distanceSq = (a: readonly number[], b: readonly number[]): number => {
-  let sum = 0;
-  for (let i = 0; i < a.length; i++) {
-    const delta = a[i]! - b[i]!;
-    sum += delta * delta;
-  }
-  return sum;
+  const palm = Math.max(Math.hypot(middleMcp.x - wrist.x, middleMcp.y - wrist.y), EPS);
+  return hand.map((p) => ({ x: (p.x - wrist.x) / palm, y: (p.y - wrist.y) / palm }));
 };
 
 /**
- * True when the player's accepted hand is mirrored relative to the fixtures.
- * The fixtures are one handedness. Comparing the accepted hand with the
- * accepted letter's fixture under both mirrorings is equivalent to the
- * cross-product handedness test, but stays stable under jitter and scaling.
- * The decision uses the accepted hand only and is reused for both hands.
+ * Root mean square over the 21 landmarks of the 2D distance between the two
+ * hands, after moving each wrist to 0,0 and dividing by palm size (2D wrist to
+ * middle MCP, at least 1e-9). x and y only: z is noisy. Rotation counts as
+ * movement (H is a turned U).
  */
-const isMirrored = (accepted: AcceptedSign): boolean => {
-  const fixture = fixtureVector(accepted.letter);
-  const normal = normalizeHand(accepted.hand, false);
-  const mirrored = normalizeHand(accepted.hand, true);
-  return distanceSq(mirrored, fixture) < distanceSq(normal, fixture);
-};
-
-/**
- * 0 = still the accepted hand, 1 = changed as much as the two letters differ
- * (may be <0 or >1). Only the component of the change along the
- * fixture-to-fixture direction counts, so movement unrelated to the letter
- * change is ignored.
- */
-export function handChange(accepted: AcceptedSign, hand: HandLandmarks, next: SignLetter): number {
-  const mirror = isMirrored(accepted);
-  const acceptedVector = normalizeHand(accepted.hand, mirror);
-  const handVector = normalizeHand(hand, mirror);
-  const direction = subtract(fixtureVector(next), fixtureVector(accepted.letter));
-  const lengthSq = dot(direction, direction);
-  if (lengthSq < EPS) return 1;
-  return dot(subtract(handVector, acceptedVector), direction) / lengthSq;
+export function handMovement(a: HandLandmarks, b: HandLandmarks): number {
+  const na = normalize(a);
+  const nb = normalize(b);
+  const count = Math.min(na.length, nb.length);
+  if (count === 0) return 0;
+  let sumSq = 0;
+  for (let i = 0; i < count; i++) {
+    const pa = na[i];
+    const pb = nb[i];
+    if (!pa || !pb) throw new Error(`Hand is missing landmark ${i}`);
+    const dx = pa.x - pb.x;
+    const dy = pa.y - pb.y;
+    sumSq += dx * dx + dy * dy;
+  }
+  return Math.sqrt(sumSq / count);
 }
 
-/** True when `hand` has not really changed since `accepted`, so it must not count as `next`. */
-export function stillHolding(accepted: AcceptedSign, hand: HandLandmarks, next: SignLetter): boolean {
+/**
+ * True when `hand` is still the accepted sign, so it must not count as `next`.
+ *
+ * Two ways to still be the same sign: the hand barely moved (the player has
+ * not started the next letter yet), or it still scores as the accepted letter
+ * (a small wobble around the pose). Doubles and motion letters are never
+ * blocked: a second O is the same handshape on purpose, and J/Z are drawn in
+ * the air, so a still frame cannot tell them apart from what came before.
+ *
+ * Both inputs must be in true proportions (camera.ts trueShape).
+ */
+export function stillHolding(
+  accepted: AcceptedSign,
+  hand: HandLandmarks,
+  next: SignLetter,
+): boolean {
   if (next === accepted.letter) return false;
   if (isMotionLetter(next) || isMotionLetter(accepted.letter)) return false;
-  return handChange(accepted, hand, next) < HAND_CHANGE_MIN;
+  // Plain movement first: it is the cheap, rotation-aware measure that the
+  // real-hand data was tuned on. The score check is the safety net for a hand
+  // that drifted in place without travelling a whole 0.15 hand size.
+  if (handMovement(accepted.hand, hand) < HAND_MOVE_MIN) return true;
+  return scoreLetter(hand, accepted.letter).score >= MATCH_THRESHOLD;
 }

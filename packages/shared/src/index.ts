@@ -4,6 +4,7 @@ export * from './spelling-story';
 export * from './spelling-rules';
 export * from './story-link';
 export * from './hand';
+export * from './camera';
 export * from './hold';
 export * from './smooth';
 export * from './lessons';
