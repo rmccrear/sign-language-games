@@ -1,7 +1,6 @@
 export * from './chatty-types';
 export * from './worlds/types';
 
-import type { GenreId } from './genres';
 import {
   PLOT_FORMULAS,
   fillSlots,
@@ -30,7 +29,7 @@ const BLOCKED_WORDS = [
   'blood', 'bloody', 'dead', 'death', 'murder', 'die', 'dies', 'died', 'stab', 'stabs',
   'shoot', 'shoots', 'bomb', 'weapon', 'weapons', 'corpse', 'hell', 'damn', 'sex',
   'sexy', 'naked', 'drunk', 'beer', 'wine', 'cigarette', 'drugs', 'stupid', 'idiot', 'hate',
-].map((word) => (word === 'damn' ? 'damn' : word));
+];
 const BLOCKED_RE = new RegExp(`\\b(?:${BLOCKED_WORDS.join('|')})\\b`, 'i');
 const CUE_FILLERS = new Set([
   'all', 'also', 'and', 'any', 'are', 'around', 'away', 'about', 'after', 'again',
@@ -60,9 +59,6 @@ function findPlot(id: string): PlotFormula {
   if (!formula) throw new Error(`Unknown plot "${id}"`);
   return formula;
 }
-
-/** The bundled worlds. */
-export const WORLDS_PLACEHOLDER = null as never;
 
 /** The bundled worlds. */
 export const WORLDS: readonly WorldPack[] = [fantasyWorld, spaceWorld];
@@ -141,7 +137,7 @@ export function validateWorld(world: WorldPack): string[] {
 
 /** The plot formulas belonging to a world. */
 export function worldPlots(world: WorldId): PlotFormula[] {
-  return plotFormulasFor(world as unknown as GenreId);
+  return plotFormulasFor(world);
 }
 
 /** Which part of the story a beat belongs to. */
