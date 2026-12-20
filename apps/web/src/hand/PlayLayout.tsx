@@ -33,29 +33,43 @@ export function PlayLayout({ lead, camera, extra }: PlayLayoutProps) {
     <View style={styles.page}>
       {/* No "more below" pill: only hints are ever below, and it would pop up mid-sign. */}
       <PageScroll contentContainerStyle={styles.scrollContent} extraBelow={Infinity}>
-        {beside ? (
-          <View style={styles.row}>
-            <View style={{ width: besideCameraWidth }}>{camera}</View>
-            <View style={styles.sideColumn}>
-              {lead}
-              {extra}
-            </View>
+        {/* One tree for both layouts so crossing 900px only changes styles and never
+            remounts the camera (which would restart the video). */}
+        <View
+          style={
+            beside
+              ? {
+                  gap: GAP,
+                  width: '100%',
+                  maxWidth: 1080,
+                  alignSelf: 'center',
+                  paddingLeft: besideCameraWidth + GAP,
+                  minHeight: Math.ceil(besideCameraWidth * 0.75),
+                }
+              : { gap: GAP }
+          }
+        >
+          <View style={{ gap: GAP }}>{lead}</View>
+          <View
+            style={
+              beside
+                ? {
+                    position: 'absolute',
+                    left: 0,
+                    top: 0,
+                    width: besideCameraWidth,
+                  }
+                : {
+                    width: '100%',
+                    maxWidth: stackedCameraMaxWidth,
+                    alignSelf: 'center',
+                  }
+            }
+          >
+            {camera}
           </View>
-        ) : (
-          <View style={styles.column}>
-            {lead}
-            <View
-              style={{
-                width: '100%',
-                maxWidth: stackedCameraMaxWidth,
-                alignSelf: 'center',
-              }}
-            >
-              {camera}
-            </View>
-            {extra}
-          </View>
-        )}
+          <View style={{ gap: GAP }}>{extra}</View>
+        </View>
       </PageScroll>
     </View>
   );
@@ -64,15 +78,4 @@ export function PlayLayout({ lead, camera, extra }: PlayLayoutProps) {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#FFF9EC' },
   scrollContent: { padding: PAD, paddingBottom: 32 },
-  row: {
-    flexDirection: 'row',
-    gap: GAP,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-    width: '100%',
-    maxWidth: 1080,
-    alignSelf: 'center',
-  },
-  sideColumn: { flex: 1, minWidth: 0, gap: GAP },
-  column: { gap: GAP },
 });

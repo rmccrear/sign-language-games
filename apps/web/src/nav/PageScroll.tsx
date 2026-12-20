@@ -24,8 +24,9 @@ type ScrollViewInstance = ComponentRef<typeof ScrollView>;
 const MORE_THRESHOLD = 40;
 
 /**
- * ScrollView wrapper that shows a "More below" pill at the top of a page whose
- * content runs past the bottom of the screen, and exposes scrollToTop via ref.
+ * ScrollView wrapper that shows a "More below" pill in its own strip below the
+ * ScrollView (so it can never cover page content) when the content runs past
+ * the bottom of the screen, and exposes scrollToTop via ref.
  */
 export function PageScroll({
   ref,
@@ -35,16 +36,20 @@ export function PageScroll({
   onLayout,
   onContentSizeChange,
   onScroll,
+  style,
   ...props
 }: PageScrollProps) {
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const rootH = useRef(0);
   const viewportH = useRef(0);
   const contentH = useRef(0);
   const offsetY = useRef(0);
   const [more, setMore] = useState(false);
 
   const update = () => {
-    const hidden = contentH.current - viewportH.current - offsetY.current;
+    // Use the root height, not the ScrollView's own height: the strip makes the
+    // ScrollView shorter, which would make the pill flicker in and out.
+    const hidden = contentH.current - rootH.current - offsetY.current;
     // Once the player has scrolled they know there is more, so the pill gets out of the way.
     const atTop = offsetY.current < MORE_THRESHOLD;
     const next = atTop && hidden > extraBelow + MORE_THRESHOLD;
@@ -59,6 +64,11 @@ export function PageScroll({
     () => ({ scrollToTop: () => scrollRef.current?.scrollTo({ y: 0, animated: false }) }),
     [],
   );
+
+  const handleRootLayout = (e: LayoutChangeEvent) => {
+    rootH.current = e.nativeEvent.layout.height;
+    update();
+  };
 
   const handleLayout = (e: LayoutChangeEvent) => {
     viewportH.current = e.nativeEvent.layout.height;
@@ -79,10 +89,11 @@ export function PageScroll({
   };
 
   return (
-    <View style={styles.root}>
+    <View style={styles.root} onLayout={handleRootLayout}>
       <ScrollView
         ref={scrollRef}
         {...props}
+        style={[{ flex: 1 }, style]}
         onLayout={handleLayout}
         onContentSizeChange={handleContentSizeChange}
         onScroll={handleScroll}
@@ -91,7 +102,7 @@ export function PageScroll({
         {children}
       </ScrollView>
       {more ? (
-        <View style={styles.pillWrap} pointerEvents="box-none">
+        <View style={styles.strip}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Scroll down for more"
@@ -113,12 +124,13 @@ export function PageScroll({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  pillWrap: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 12,
+  strip: {
     alignItems: 'center',
+    paddingTop: 4,
+    paddingBottom: 8,
+    backgroundColor: '#FFF9EC',
+    borderTopWidth: 2,
+    borderTopColor: '#F0E6D2',
   },
   pill: {
     alignItems: 'center',
