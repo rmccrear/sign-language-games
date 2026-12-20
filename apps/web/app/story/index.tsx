@@ -184,6 +184,8 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
     nextSceneId: string;
   } | null>(null);
   const reading = readSecondsLeft > 0;
+  /** Between scenes or after the end: nothing on screen should ask for a hand. */
+  const resting = storyBreak !== null || ended !== null;
 
   /** Every option shown lately, so a generated scene never offers one again. */
   const seenRef = useRef<StorySoFar['seen']>([]);
@@ -632,7 +634,7 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
           size={cameraSize}
           highlight={cameraHighlight}
           debug={showDebug}
-          idle={reading || continuing !== null || ended !== null || storyBreak !== null}
+          idle={reading || continuing !== null || resting}
           trail={motionTrail(input.motion)}
         />
         <View style={narrow ? styles.cameraBarBody : styles.cameraFloatBody}>
@@ -650,10 +652,10 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
         ) : null}
         {narrow ? null : (
           <>
-            <Text style={styles.placementTip}>
+            <Text style={[styles.placementTip, resting && styles.signHidden]}>
               {PLACEMENT_TIP}
             </Text>
-            <Text style={styles.noCameraHint}>No camera? Hold a letter key (like A) to simulate a sign.</Text>
+            <Text style={[styles.noCameraHint, resting && styles.signHidden]}>No camera? Hold a letter key (like A) to simulate a sign.</Text>
           </>
         )}
       </View>
@@ -997,7 +999,7 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
             )}
 
             {narrow ? (
-              <Text style={styles.placementTip}>
+              <Text style={[styles.placementTip, resting && styles.signHidden]}>
                 {PLACEMENT_TIP}
               </Text>
             ) : null}
