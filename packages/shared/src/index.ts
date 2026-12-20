@@ -20,5 +20,6 @@ export * from './sample-eval';
 export * from './load-progress';
 export * from './context';
 export * from './spell';
+export * from './hand-change';
 export * from './mistake';
 export * from './feedback';
