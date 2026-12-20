@@ -429,3 +429,23 @@ hints and hold cue stay.
 
 - **Takeaway:** a long spec with many interacting rules used up the reasoning
   budget. Small wiring tasks, one or two files each, passed first time.
+
+## Session: Spelling Stories (Dec 19)
+
+Claude wrote the rules and acceptance tests first (letters allowed per chapter,
+one different word per choice, every path reaches an ending). Fireworks wrote the
+story and most of the code.
+
+| Task | Model | Rounds | Result |
+| --- | --- | --- | --- |
+| Story chapters 1-2 | glm-5p3-flash | 1 (44 s) | passed; opening words changed by hand when the story moved from 4 to 10 starting letters |
+| Story chapters 3-4 | glm-5p3-flash | 1 (63 s) | passed |
+| Story chapters 5-6 | deepseek-ultrafast | 1 (11 s) | passed; two lines edited by hand for continuity |
+| Story chapters 7-8 | deepseek-ultrafast | 1 (14 s) | passed |
+| Mistake detection and sign input wiring | glm-5p3 | 3 | code was right; the check failed on a type change made by a task running at the same time |
+| Hint panel and story picker card | deepseek-ultrafast | 1 (10 s) | passed; too tall on a phone, see below |
+| Spelling Stories player, letters-only Sign Stories | deepseek-ultrafast | 1 (17 s) | passed; one unused import removed by hand |
+| Compact hint for several letters | deepseek-ultrafast | 1 (3 s) | passed |
+
+- **Takeaway:** do not run two tasks at once when the check type-checks files the
+  other one changes.

@@ -1,7 +1,7 @@
 # Learning strategy: all 24 still letters, with spaced review
 
 Decided Dec 18, 2026. It keeps the existing loop for every pack (picture →
-from memory → spell words in Sign Stories) and adds the missing piece: a short,
+from memory → spell words in Spelling Stories) and adds the missing piece: a short,
 scheduled **From Memory** round that is both stage 2 of each pack and the
 review of everything learned earlier.
 
@@ -75,7 +75,7 @@ card. It is ignored unless the letter is due, so a letter moves at most once a d
 | `missed` | No exact hit (close, wrong or timeout), no Peek | `box` unchanged; `due = today + 1` |
 
 - A **close** hit is `missed` for scheduling. It still earns its XP as today.
-- **Sign Stories:** an exact `sign-confirmed` with `source: 'spell'` on a due letter
+- **Spelling Stories:** an exact `sign-confirmed` with `source: 'spell'` on a due letter
   is treated as `clean`. Spelling misses never touch the schedule.
 - **Hold It!** (picture shown) never touches the schedule, apart from Entry.
 - Exact hits in a review still send `sign-confirmed` (source `'review'`), so XP,
@@ -128,6 +128,8 @@ promotes normally.
 3. A `/review` screen built from Hold It!: picture hidden, Peek, 2 attempts per card.
 4. The home card and the two pack-row counts.
 5. Sign Stories spelling words limited to the player's *unlocked* letters.
+   (Replaced Dec 19: Sign Stories are single-letter, and Spelling Stories adds one
+   pack per chapter, whatever the player has unlocked.)
    `validateScene` currently accepts any `SIGN_LETTERS` letter, which becomes
    wrong once 24 letters exist but a player has unlocked 13.
 

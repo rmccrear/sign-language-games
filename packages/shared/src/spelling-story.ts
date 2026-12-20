@@ -26,7 +26,7 @@ export const SPELLING_STORY = {
   id: 'spelling',
   title: 'Spelling Stories',
   emoji: '🔤',
-  blurb: 'Advanced: spell a whole word to choose. Start with ten letters and add more as you go.',
+  blurb: 'Spell a whole word to choose. Start with ten letters and add more as you go.',
   introSceneId: 'spell-1',
 } as const;
 

@@ -26,8 +26,8 @@ Built for the Fireworks **Ultra-fast Buildathon** (Dec 14–20, 2026).
 
 **No camera?** Hold a letter key (such as A) to simulate that sign.
 
-To see the later spelling mode without unlocking it, add `?spell=1` to the
-[story link](https://sign-language-games-web.fooyinfighter.workers.dev/story?spell=1).
+**Ready for more?** **Spelling Stories** asks for a whole fingerspelled word
+each time.
 
 ## What works today
 
@@ -36,14 +36,16 @@ To see the later spelling mode without unlocking it, add `?spell=1` to the
 | 📘 **Sign Cards** | See a picture of the handshape and a tip for making it. |
 | 🎯 **Hold It!** | Make the sign on webcam and hold it for 1 second, or draw it for J and Z. Each attempt lasts 10 seconds (20 for J and Z), with a hint and a retry if it doesn't match. |
 | 🧠 **From Memory** | Sign letters you've learned with the picture hidden. They come back after 1, 3, 7, 14 and 30 days. |
-| 📖 **Sign Stories** | Choose what happens in a story by signing. Five genres: Fantasy, Space, Mystery, Spooky and Everyday. |
+| 📖 **Sign Stories** | Choose what happens in a story by signing. One letter per choice. Five genres: Fantasy, Space, Mystery, Spooky and Everyday. |
+| 🔤 **Spelling Stories** | Advanced: fingerspell a whole word to choose. One branching story in eight chapters with four endings. |
 
 - **All 26 letters in eight packs:** A B C D → O L I Y F G → T S E → U H W →
   R V N → K P M → X Q → J Z. J and Z are drawn in the air.
 - **Picture → memory → spelling.** Three exact signs of a letter with its
   picture shown put it into From Memory. Three of every letter in a pack unlock
-  the next pack. Once A–D are learned, Sign Stories has you fingerspell a word to
-  choose, using only letters you have unlocked.
+  the next pack. Spelling Stories is open from the start: it begins with the
+  first two packs (ten letters) and adds one pack per chapter. Letters you are
+  still learning show a picture, and a Hint button appears after a mistake.
 - **Spaced review.** A letter signed from memory waits longer before it returns.
   Peeking brings it back tomorrow, and look-alikes are reviewed together.
   Review never blocks a new pack. The plan and its limits are in
@@ -118,10 +120,11 @@ To reproduce this, follow [docs/calibration.md](docs/calibration.md), then run
 
 1. **In the game.** Sign Stories asks Nexus Auto to write new story scenes. The
    Worker checks each scene before a player sees it: four choices with
-   different intents. Invalid scenes are rejected, and spelling words are used
-   only if the player has unlocked every letter. In four live requests on
+   different intents. Invalid scenes are rejected. In four live requests on
    Dec 18, scenes took 9–22 seconds. Each story's opening scenes are bundled,
-   so they start without waiting and don't depend on the model.
+   so they start without waiting and don't depend on the model. Spelling Stories
+   is fully bundled: Fireworks wrote it ahead of time, and tests check that every
+   word uses only its chapter's letters.
 2. **Building it.** Claude Code sent scoped coding tasks to Nexus Auto with
    [`scripts/fw-task.ts`](scripts/fw-task.ts), which runs a spec → generate →
    typecheck and test → feedback loop. Nexus routed them to DeepSeek and GLM
