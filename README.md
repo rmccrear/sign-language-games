@@ -29,6 +29,10 @@ Built for the Fireworks **Ultra-fast Buildathon** (Dec 14–20, 2026).
 **Ready for more?** **Spelling Stories** asks for a whole fingerspelled word
 each time.
 
+**Share a story.** The address holds the mode and genre, so you can copy it:
+`/story?mode=letters&genre=space` or `/story?mode=spelling&genre=space`. Leave
+out `genre` to open that mode's genre picker.
+
 ## What works today
 
 | Mode | What the player does |
@@ -37,7 +41,7 @@ each time.
 | 🎯 **Hold It!** | Make the sign on webcam and hold it for 1 second, or draw it for J and Z. Each attempt lasts 10 seconds (20 for J and Z), with a hint and a retry if it doesn't match. |
 | 🧠 **From Memory** | Sign letters you've learned with the picture hidden. They come back after 1, 3, 7, 14 and 30 days. |
 | 📖 **Sign Stories** | Choose what happens in a story by signing. One letter per choice. Five genres: Fantasy, Space, Mystery, Spooky and Everyday. |
-| 🔤 **Spelling Stories** | Advanced: fingerspell a whole word to choose. One branching story in eight chapters with four endings. |
+| 🔤 **Spelling Stories** | Advanced: fingerspell a whole word to choose. Six genres, each a branching story in eight chapters with four endings. |
 
 - **All 26 letters in eight packs:** A B C D → O L I Y F G → T S E → U H W →
   R V N → K P M → X Q → J Z. J and Z are drawn in the air.
