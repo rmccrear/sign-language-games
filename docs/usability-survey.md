@@ -72,7 +72,7 @@ Sizes: phone 375x812, tablet upright 768x1024, tablet sideways 1024x768, laptop
 | | | After | 4 of 4 and text | 4 of 4 and text | 4 of 4 and text | 4 of 4 and text |
 | Spelling Stories: chapter 1 | 4 choices | Before | 0 of 4 | 2 of 4 | 1 of 4 | 1 of 4 |
 | | | After | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 |
-| Spelling Stories: chapters 2 to 8 | 4 choices each | Before | 0 of 4 (2 chapters measured) | 1 or 2 of 4 | 1 or 2 of 4 | 1 of 4 |
+| Spelling Stories: chapters 2 to 8 (before: 4 and 7 only) | 4 choices each | Before | 0 of 4 | 1 or 2 of 4 | 1 or 2 of 4 | 1 of 4 |
 | | | After | 4 of 4, but **3 of 4 in chapters 6 and 7** | 4 of 4 | 4 of 4 | 4 of 4 |
 | Hold It! and From Memory: playing | Status and hold bar | Before | Visible | Visible | Hidden | Hidden |
 | | | After | Visible | Visible | Visible | Visible |
