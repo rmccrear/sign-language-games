@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { HandLandmarks, MotionLetter } from './hand';
+import { asCameraSees } from './camera';
 import { makeHand } from './hand-fixtures';
 import { makeMotionHand, pointOnPath, MOTION_PATHS, type MotionHandOptions, type MotionPath } from './motion-fixtures';
 import { initialMotion, MOTION, motionShape, motionStep, scoreStroke, type MotionState } from './motion';
@@ -42,17 +43,17 @@ const trail = (path: MotionPath, ms = 1200, n = 30) =>
 
 describe('motionShape', () => {
   test('J starts from I, Z from a pointing finger (D is close enough)', () => {
-    expect(motionShape(makeHand('I'), 'J')).toBeGreaterThanOrEqual(MOTION.armShape);
-    expect(motionShape(makeHand('Z'), 'Z')).toBeGreaterThanOrEqual(MOTION.armShape);
-    expect(motionShape(makeHand('D'), 'Z')).toBeGreaterThanOrEqual(MOTION.armShape);
+    expect(motionShape(asCameraSees(makeHand('I')), 'J')).toBeGreaterThanOrEqual(MOTION.armShape);
+    expect(motionShape(asCameraSees(makeHand('Z')), 'Z')).toBeGreaterThanOrEqual(MOTION.armShape);
+    expect(motionShape(asCameraSees(makeHand('D')), 'Z')).toBeGreaterThanOrEqual(MOTION.armShape);
   });
   test('other hands do not arm', () => {
     for (const pose of ['open', 'fist', 'B', 'V', 'O'] as const) {
-      expect(motionShape(makeHand(pose), 'J')).toBeLessThan(MOTION.armShape);
-      expect(motionShape(makeHand(pose), 'Z')).toBeLessThan(MOTION.armShape);
+      expect(motionShape(asCameraSees(makeHand(pose)), 'J')).toBeLessThan(MOTION.armShape);
+      expect(motionShape(asCameraSees(makeHand(pose)), 'Z')).toBeLessThan(MOTION.armShape);
     }
-    expect(motionShape(makeHand('D'), 'J')).toBeLessThan(MOTION.armShape);
-    expect(motionShape(makeHand('I'), 'Z')).toBeLessThan(MOTION.armShape);
+    expect(motionShape(asCameraSees(makeHand('D')), 'J')).toBeLessThan(MOTION.armShape);
+    expect(motionShape(asCameraSees(makeHand('I')), 'Z')).toBeLessThan(MOTION.armShape);
   });
 });
 
@@ -93,7 +94,7 @@ describe('a correct letter is recognized', () => {
     test(`${letter}: one wild frame is ignored`, () => {
       const frames = attempt(letter);
       const i = frames.findIndex((f) => f.t > 900);
-      frames[i] = { t: frames[i]!.t, hand: makeHand(letter, { translate: { x: 0.4, y: -0.3 } }) };
+      frames[i] = { t: frames[i]!.t, hand: asCameraSees(makeHand(letter, { translate: { x: 0.4, y: -0.3 } })) };
       expect(run(letter, frames).done).toBe(true);
     });
 
@@ -131,7 +132,7 @@ describe('a correct letter is recognized', () => {
     };
     for (let t = 0; t < 3400; t += 33) {
       const q = at(t);
-      frames.push({ t, hand: makeHand('Z', { translate: { x: (q.x * 0.15) / (4 / 3), y: q.y * 0.15 } }) });
+      frames.push({ t, hand: asCameraSees(makeHand('Z', { translate: { x: q.x * 0.15, y: q.y * 0.15 } })) });
     }
     expect(run('Z', frames).done).toBe(true);
   });

@@ -258,3 +258,33 @@ above, which replay each take through the detector.
 
 The tracker also used to skip camera frames that arrived slightly early. In a
 simulation, a 30 fps camera was delivering about 19 fps.
+
+## The camera's shape (user report: "A and Y are hard, rotation matters a lot"), Dec 19
+
+Landmark x is a fraction of the picture's width and y of its height. The rules
+were tuned on square photos, but the webcam picture is 4:3, so every player's
+hand was measured squashed, by an amount that changed with its tilt. `camera.ts`
+now restores true proportions (`trueShape`) before any letter is scored. Raw
+landmarks stay as the camera gives them for drawing, J/Z and recorded takes;
+exported eval lines are in true proportions.
+
+Accepted as exact, dataset hands seen through a simulated 4:3 camera:
+
+| | Before | After |
+| --- | --- | --- |
+| Y, upright (train) | 49% | **97%** |
+| A, upright (train) | 78% | **97%** |
+| U, upright (train) | 70% | **95%** |
+| All letters (train / test / controlled eval) | 90.8 / 89.6 / 52.5% | **96.4 / 94.3 / 56.5%** |
+| A given wrong letter (train / test / controlled eval) | 0.61 / 0.46 / 1.29% | **0.21 / 0.22 / 1.06%** |
+
+Tilting in the picture plane by up to 30 degrees no longer matters, except for
+letters defined by direction (H, K, G, Q). Turning the palm away from the camera
+still does.
+
+**Held signs** (`hand-change.ts`): after a letter is accepted, the same hand must
+not count as the next one. The first rule was tested only on simulated hands and
+blocked 12% of correct next signs on dataset hands (TH, SH, WH, GH over 90%).
+The new one blocks about 0%: a hand is still held if it moved under 0.15 hand
+sizes or still scores as the old letter, and look-alikes are left to grading.
+The pairs came from different photos, so real play may differ.

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { asCameraSees, trueShape } from './camera';
 import { makeHand } from './hand-fixtures';
 import { makeMotionHand } from './motion-fixtures';
 import type { FixturePose } from './hand-fixtures';
@@ -45,7 +46,7 @@ function makeTake(letter: AnyLetter, label: SampleLabel, pose: FixturePose | 'no
     frames: Array.from({ length: 10 }, (_, i) => ({
       t: i * 33,
       handedness: null,
-      landmarks: pose === 'none' ? splayedHand(seed + i) : makeHand(pose, { jitter: 0.003, seed: seed + i }),
+      landmarks: asCameraSees(pose === 'none' ? splayedHand(seed + i) : makeHand(pose, { jitter: 0.003, seed: seed + i })),
       scores: [],
     })),
   };
@@ -68,7 +69,7 @@ function makeTakeFrames(
     frames: Array.from({ length: frameCount }, (_, i) => ({
       t: i * 33,
       handedness: null,
-      landmarks: makeHand(pose, { jitter: 0.003, seed: seed + i }),
+      landmarks: asCameraSees(makeHand(pose, { jitter: 0.003, seed: seed + i })),
       scores: [],
     })),
   };
@@ -280,7 +281,8 @@ describe('takesToEvalLines', () => {
       expect(line.handedness).toBe('');
       expect(line.score).toBeNull();
 
-      const src = take.frames[i]!.landmarks[0]!;
+      // Exported in true proportions, not as the 4:3 camera saw them.
+      const src = trueShape(take.frames[i]!.landmarks)[0]!;
       expect(line.landmarks[0]).toEqual([src.x, src.y, src.z]);
     }
   });

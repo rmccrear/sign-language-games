@@ -10,12 +10,13 @@
  * Every number in MOTION is a starting guess. No real J or Z recordings exist
  * yet; tune with takes from the Contribute screen (docs/calibration.md).
  */
+import { CAMERA_ASPECT, trueShape } from './camera';
 import { measureHand, scoreLetter } from './classify';
 import { LM, type HandLandmarks, type Landmark, type MotionLetter } from './hand';
 
 export const MOTION = {
   /** Camera width / height. x is multiplied by this so x and y share a unit. */
-  aspect: 4 / 3,
+  aspect: CAMERA_ASPECT,
   /** Hold the start handshape still this long to arm. */
   armMs: 300,
   /** Handshape score needed on frames while arming. */
@@ -127,8 +128,8 @@ const sigmoid = (v: number) => 1 / (1 + Math.exp(-v));
  * the movement decides anyway.
  */
 export function motionShape(hand: HandLandmarks, letter: MotionLetter): number {
-  if (letter === 'J') return scoreLetter(hand, 'I').score;
-  const { ratios } = measureHand(hand);
+  if (letter === 'J') return scoreLetter(trueShape(hand), 'I').score;
+  const { ratios } = measureHand(trueShape(hand));
   const folded = (ratio: number) => sigmoid((1.2 - ratio) / 0.04);
   return Math.min(
     sigmoid((ratios.index - 1.2) / 0.04),

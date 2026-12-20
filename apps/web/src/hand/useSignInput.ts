@@ -4,6 +4,7 @@ import {
   MATCH_THRESHOLD,
   RELEASE_THRESHOLD,
   SIGN_LETTERS,
+  asCameraSees,
   createScoreSmoother,
   gradeInContext,
   holdStep,
@@ -17,6 +18,7 @@ import {
   motionStep,
   rankInContext,
   stillHolding,
+  trueShape,
   type AcceptedSign,
   type ContextGrade,
   type HandLandmarks,
@@ -252,7 +254,10 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
       const now = performance.now();
       const smoother = smootherRef.current;
       if (smoother === null) return;
-      if (hand) lastHandRef.current = hand;
+      // Letters are measured in true proportions: the 4:3 picture squashes a hand
+      // differently at every tilt. (motion.ts corrects for the picture itself.)
+      const shape = hand ? trueShape(hand) : null;
+      if (shape) lastHandRef.current = shape;
 
       // --- motion letters (J, Z) ---------------------------------------------
       // They are followed over time by motion.ts and never go through the hold.
@@ -330,15 +335,15 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
             hints: shown?.hint ? [shown.hint] : [],
           },
         ];
-      } else if (hand) {
+      } else if (shape) {
         if (modeRef.current === 'choose') {
           const stillCandidates = candidatesRef.current.filter((l) => !isMotionLetter(l));
-          const gs = rankInContext(hand, stillCandidates);
+          const gs = rankInContext(shape, stillCandidates);
           grades = gs;
           const accepted = acceptedRef.current;
           raw = gs.map((g) => {
             const score = toRaw(g, exactOnlyRef.current);
-            if (accepted === null || !stillHolding(accepted, hand, g.letter)) return score;
+            if (accepted === null || !stillHolding(accepted, shape, g.letter)) return score;
             // Same cap as a look-alike: shown, but it can never confirm.
             return {
               letter: g.letter,
@@ -349,7 +354,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
         } else {
           const t = targetRef.current;
           if (t) {
-            const g = gradeInContext(hand, t);
+            const g = gradeInContext(shape, t);
             grades = [g];
             raw = [toRaw(g, exactOnlyRef.current)];
           } else {
@@ -598,7 +603,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
             null,
           );
         } else {
-          onHandRef.current(makeHand(letter, { jitter: 0.003, seed: frame++ }), null);
+          onHandRef.current(asCameraSees(makeHand(letter, { jitter: 0.003, seed: frame++ })), null);
         }
       };
       send();
