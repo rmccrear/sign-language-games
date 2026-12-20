@@ -461,6 +461,7 @@ Claude did the survey and wrote the specs. See
 | Home page order | glm-5p3 | 1 (32 s) | passed |
 | Sign Cards footer and story picker tabs | glm-5p3 | 1 (52 s) | passed |
 | Camera beside the letter on wide screens | deepseek-ultrafast | 1 (2 s) | passed |
+| Contribute form and recording on one screen | glm-5p3 | 1 (97 s) | passed; camera shrunk by hand so Save stays visible |
 
 - **By hand:** the story player, practice, review and contribute pages, the
   camera messages, and fixes found in the browser, such as a scroll button that
