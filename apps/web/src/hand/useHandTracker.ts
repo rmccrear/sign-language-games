@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { RefObject } from 'react';
 import {
   initialLoadSnapshot,
+  toFrame,
   type LoadSnapshot,
 } from '@sign-language-games/shared';
 
@@ -398,7 +399,8 @@ export function useHandTracker(
       let nextHandedness: 'Left' | 'Right' | null = null;
 
       if (rawLandmarks && rawLandmarks.length >= 21) {
-        nextHand = rawLandmarks.map((p) => ({ x: p.x, y: p.y, z: p.z }));
+        // Phones held upright give a tall video: use the 4:3 part on screen.
+        nextHand = toFrame(rawLandmarks, video.videoWidth, video.videoHeight);
         const label = result.handedness?.[0]?.[0]?.categoryName;
         nextHandedness = label === 'Left' || label === 'Right' ? label : null;
       }

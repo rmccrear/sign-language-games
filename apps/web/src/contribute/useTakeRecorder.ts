@@ -8,9 +8,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import {
   SAMPLE_LIMITS,
+  asCameraSees,
   compactFrame,
   makeHand,
   rankLetters,
+  trueShape,
   validateSampleTake,
   type AnyLetter,
   type DominantHand,
@@ -163,7 +165,7 @@ export function useTakeRecorder(): UseTakeRecorderResult {
   const onHand = useCallback(
     (hand: HandLandmarks | null, handedness: 'Left' | 'Right' | null) => {
       if (hand !== null) {
-        const scores: FrameScore[] = rankLetters(hand).map((s) => ({
+        const scores: FrameScore[] = rankLetters(trueShape(hand)).map((s) => ({
           letter: s.letter,
           score: s.score,
         }));
@@ -263,11 +265,11 @@ export function useTakeRecorder(): UseTakeRecorderResult {
       heldRef.current = letter;
       frame = 0;
       markSimulated();
-      onHandRef.current(makeHand(letter, { jitter: 0.003, seed: frame++ }), 'Right');
+      onHandRef.current(asCameraSees(makeHand(letter, { jitter: 0.003, seed: frame++ })), 'Right');
       interval = setInterval(() => {
         markSimulated();
         onHandRef.current(
-          makeHand(letter, { jitter: 0.003, seed: frame++ }),
+          asCameraSees(makeHand(letter, { jitter: 0.003, seed: frame++ })),
           'Right',
         );
       }, 33);

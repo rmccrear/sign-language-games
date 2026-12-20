@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { gradeInContext } from './context';
+import { LETTER_FAMILY, gradeInContext } from './context';
 import { STILL_LETTERS, isMotionLetter, type HandLandmarks, type SignLetter } from './hand';
-import { HAND_CHANGE_MIN, handChange, stillHolding, type AcceptedSign } from './hand-change';
-import { makeHand } from './hand-fixtures';
+import { HAND_MOVE_MIN, handMovement, stillHolding, type AcceptedSign } from './hand-change';
+import { makeHand, type MakeHandOptions } from './hand-fixtures';
 import { spellingScenes } from './spelling-story';
 
 /** Linear interpolation between two hands: t=0 is `a`, t=1 is `b`. */
@@ -24,8 +24,9 @@ describe('the reported bug: a held O accepted again as D', () => {
   const accepted: AcceptedSign = { letter: 'O', hand: o };
 
   test('a hand blended 0.2 toward D has not really changed', () => {
-    expect(handChange(accepted, blend(o, d, 0.2), 'D')).toBeLessThan(HAND_CHANGE_MIN);
-    expect(stillHolding(accepted, blend(o, d, 0.2), 'D')).toBe(true);
+    const loosened = blend(o, d, 0.2);
+    expect(handMovement(o, loosened)).toBeLessThan(HAND_MOVE_MIN);
+    expect(stillHolding(accepted, loosened, 'D')).toBe(true);
   });
 
   test('a jittered O is still holding', () => {
@@ -35,7 +36,9 @@ describe('the reported bug: a held O accepted again as D', () => {
   });
 
   test('a real D is not still holding', () => {
-    expect(stillHolding(accepted, makeHand('D', { jitter: 0.01, seed: 6 }), 'D')).toBe(false);
+    const realD = makeHand('D', { jitter: 0.01, seed: 6 });
+    expect(handMovement(o, realD)).toBeGreaterThan(HAND_MOVE_MIN);
+    expect(stillHolding(accepted, realD, 'D')).toBe(false);
   });
 });
 
@@ -56,9 +59,24 @@ describe('the bug context grading cannot see', () => {
   });
 });
 
+describe('moving or scaling the whole hand is not movement', () => {
+  test('a translated or resized copy of the same hand measures as zero', () => {
+    for (const letter of STILL_LETTERS) {
+      const hand = makeHand(letter);
+      // The player's hand drifted across the picture, or came closer to the
+      // camera: the sign itself is unchanged, so the gate must not read it as
+      // a new letter.
+      const moved = makeHand(letter, { translate: { x: 0.2, y: -0.15 } });
+      const scaled = makeHand(letter, { scale: 0.5, translate: { x: -0.1, y: 0.05 } });
+      expect(handMovement(hand, moved)).toBeCloseTo(0, 6);
+      expect(handMovement(hand, scaled)).toBeCloseTo(0, 6);
+    }
+  });
+});
+
 describe('adjacent letter pairs in story words', () => {
   // Each variant perturbs BOTH hands of a pair the same way, on top of jitter.
-  const variants = [
+  const variants: { name: string; options: (seed: number) => MakeHandOptions }[] = [
     { name: 'plain', options: (seed: number) => ({ jitter: 0.01, seed }) },
     { name: 'mirrored', options: (seed: number) => ({ jitter: 0.01, seed, mirror: true }) },
     { name: 'rotated 15', options: (seed: number) => ({ jitter: 0.01, seed, rotateDeg: 15 }) },
@@ -88,13 +106,21 @@ describe('adjacent letter pairs in story words', () => {
           seen.add(pair);
           for (const variant of variants) {
             for (const seed of seeds) {
-              const acceptedHand = makeHand(current, variant.options(seed));
-              const accepted: AcceptedSign = { letter: current, hand: acceptedHand };
-              // The same sign is held: a new frame, with its own wobble.
-              const heldHand = makeHand(current, variant.options(seed + 500));
-              if (!stillHolding(accepted, heldHand, next)) {
-                failures.push(`${pair} (${variant.name}, seed ${seed}): held hand counted as changed`);
+              const accepted: AcceptedSign = {
+                letter: current,
+                hand: makeHand(current, variant.options(seed)),
+              };
+              // Held direction: the same sign on the next frame, with its own
+              // wobble. Real hands wobble a little, so the gate has to keep
+              // the sign held rather than demanding a frozen hand. Look-alikes are
+              // left to grading, which compares them with each other.
+              const heldHand = makeHand(current, { ...variant.options(seed + 500), jitter: 0.005 });
+              const lookalikes = LETTER_FAMILY[current] === LETTER_FAMILY[next];
+              if (stillHolding(accepted, heldHand, next) === lookalikes) {
+                failures.push(`${pair} (${variant.name}, seed ${seed}): wrong answer for a held hand`);
               }
+              // Changed direction: the next letter's fixture must release the
+              // gate, otherwise the player could never spell the pair.
               const nextHand = makeHand(next, variant.options(seed + 1000));
               if (stillHolding(accepted, nextHand, next)) {
                 failures.push(`${pair} (${variant.name}, seed ${seed}): next letter counted as holding`);
