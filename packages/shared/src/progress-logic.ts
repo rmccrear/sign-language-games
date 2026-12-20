@@ -236,6 +236,21 @@ export const applyProgressEvent: ApplyProgressEvent = (p, e, today) => {
       if (isDue(prev, today)) applyReviewOutcome(prev, e.outcome, today);
       break;
     }
+    case 'spell-peeked': {
+      // The handshape picture shown while spelling, after the hint. Counts
+      // like a From Memory peek, but at most once a day per letter: after the
+      // first peek the letter is due by tomorrow, so another peek that day
+      // changes nothing. No XP, and box 0 (not scheduled) is ignored.
+      const prev = deck[e.letter];
+      if (prev.box === 0) {
+        // Not in the review schedule.
+      } else if (prev.due !== null && prev.due <= addDays(today, 1)) {
+        // Already due by tomorrow: a second peek the same day changes nothing.
+      } else {
+        applyReviewOutcome(prev, 'peeked', today);
+      }
+      break;
+    }
     default: {
       // Exhaustiveness guard: adding a ProgressEvent variant without handling
       // it here is a compile error.

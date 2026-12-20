@@ -263,6 +263,65 @@ describe('spaced review schedule', () => {
   });
 });
 
+describe('spell-peeked', () => {
+  const scheduledRecord = (box: number, due: string | null): SignRecord => ({
+    mastery: 'practiced',
+    hits: MASTERY_HITS.practiced,
+    bestMs: 2000,
+    box,
+    due,
+  });
+  const withRecord = (letter: SignLetter, record: SignRecord): Progress => {
+    const base = initialProgress();
+    return { ...base, xp: 40, deck: { ...base.deck, [letter]: record } };
+  };
+
+  test('box 3 and due in 10 days: one box down, due tomorrow, xp unchanged', () => {
+    const p = withRecord('A', scheduledRecord(3, addDays(TODAY, 10)));
+    const out = applyProgressEvent(p, { type: 'spell-peeked', letter: 'A' }, TODAY);
+    expect([out.deck.A.box, out.deck.A.due]).toEqual([2, addDays(TODAY, 1)]);
+    expect(out.xp).toBe(p.xp);
+  });
+
+  test('box 1 stays 1, due tomorrow', () => {
+    const p = withRecord('B', scheduledRecord(1, addDays(TODAY, 10)));
+    const out = applyProgressEvent(p, { type: 'spell-peeked', letter: 'B' }, TODAY);
+    expect([out.deck.B.box, out.deck.B.due]).toEqual([1, addDays(TODAY, 1)]);
+  });
+
+  test('box 0 (not scheduled): the record is unchanged', () => {
+    const record: SignRecord = { mastery: 'seen', hits: 1, bestMs: 2000, box: 0, due: null };
+    const p = withRecord('C', record);
+    const out = applyProgressEvent(p, { type: 'spell-peeked', letter: 'C' }, TODAY);
+    expect(out.deck.C).toEqual(record);
+    expect(out.xp).toBe(p.xp);
+  });
+
+  test('a second spell-peeked on the same day changes nothing', () => {
+    const p = withRecord('D', scheduledRecord(3, addDays(TODAY, 10)));
+    const first = applyProgressEvent(p, { type: 'spell-peeked', letter: 'D' }, TODAY);
+    expect([first.deck.D.box, first.deck.D.due]).toEqual([2, addDays(TODAY, 1)]);
+    const second = applyProgressEvent(first, { type: 'spell-peeked', letter: 'D' }, TODAY);
+    expect(second.deck.D).toEqual(first.deck.D);
+  });
+
+  test('a letter already due today is unchanged (already due by tomorrow)', () => {
+    const p = withRecord('E', scheduledRecord(4, TODAY));
+    const out = applyProgressEvent(p, { type: 'spell-peeked', letter: 'E' }, TODAY);
+    expect([out.deck.E.box, out.deck.E.due]).toEqual([4, TODAY]);
+  });
+
+  test('the input progress is not mutated', () => {
+    const record = scheduledRecord(3, addDays(TODAY, 10));
+    const p = withRecord('F', record);
+    const snapshot = JSON.parse(JSON.stringify(p));
+    const out = applyProgressEvent(p, { type: 'spell-peeked', letter: 'F' }, TODAY);
+    expect(p).toEqual(snapshot);
+    expect(out.deck.F).not.toBe(p.deck.F);
+    expect(out.deck.F).not.toEqual(p.deck.F);
+  });
+});
+
 describe('word-spelled', () => {
   test('every letter exact (closeCount 0) earns the full wordSpelled xp', () => {
     const out = applyProgressEvent(
@@ -402,6 +461,7 @@ describe('immutability', () => {
       { type: 'story-choice', sceneId: 's1', letter: 'C' },
       { type: 'ending-reached', sceneId: 'e1' },
       { type: 'review-graded', letter: 'D', outcome: 'clean' },
+      { type: 'spell-peeked', letter: 'A' },
     ];
     for (const e of events) {
       const p = withLastPlayed(initialProgress(), '2024-06-09', 2);

@@ -57,6 +57,13 @@ export type ProgressEvent =
    * also sends 'sign-confirmed' with source 'review'.
    */
   | { type: 'review-graded'; letter: SignLetter; outcome: ReviewOutcome }
+  /**
+   * The handshape picture was shown for a letter while spelling, after the
+   * hint. Counts like a From Memory peek: one box down (never below 1), due
+   * tomorrow. At most once a day per letter. No XP. Ignored for letters that
+   * are not in the review schedule (box 0).
+   */
+  | { type: 'spell-peeked'; letter: SignLetter }
   /** A whole word fingerspelled in Sign Stories. `closeCount` letters were only close. */
   | { type: 'word-spelled'; word: string; closeCount: number }
   | { type: 'story-choice'; sceneId: string; letter: SignLetter }
