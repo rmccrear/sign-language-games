@@ -56,6 +56,8 @@ import { loadGenre, saveGenre } from '../../src/story/genreStore';
 const XP_PER_CHOICE = 15;
 /** Longer than practice (HOLD_MS): a choice moves the story on, so it should be deliberate. */
 const STORY_HOLD_MS = 1500;
+/** Spelling takes several signs per choice, so each one is held for less. */
+const SPELL_HOLD_MS = 750;
 /** Facing the camera matters most: a fist that leans toward or away from it is often misread. Sideways tilt is fine. */
 const PLACEMENT_TIP =
   "Keep your whole hand in the frame, about an arm's length away. Face your palm straight at the camera and don't angle it away.";
@@ -185,8 +187,8 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
     // A look-alike (e.g. S when A is a choice) is a hint, never an answer.
     exactOnly: true,
     candidates: spellMode && spell ? spellExpected(spell) : CHOICE_IDS,
-    holdMs: STORY_HOLD_MS,
-    repeatHoldMs: spellMode ? STORY_HOLD_MS : undefined,
+    holdMs: spellMode ? SPELL_HOLD_MS : STORY_HOLD_MS,
+    repeatHoldMs: spellMode ? SPELL_HOLD_MS : undefined,
     onConfirm: (letter, _holdMs, _totalMs, grade) => {
       confirmRef.current(letter, grade);
     },

@@ -135,3 +135,10 @@ test('custom alpha and decayPerMissMs are honored', () => {
   out = smoother.update(null, 210);
   expect(scoreOf(out, 'A')).toBeCloseTo(0.15, 5);
 });
+
+test('a letter that is no longer graded is forgotten at once', () => {
+  const smoother = createScoreSmoother();
+  smoother.update([{ letter: 'L', score: 0.95, hints: [] }], 0);
+  const next = smoother.update([{ letter: 'O', score: 0.2, hints: [] }], 33);
+  expect(next.map((s) => s.letter)).toEqual(['O']);
+});
