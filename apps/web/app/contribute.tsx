@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import {
   ALL_LETTERS,
@@ -20,6 +20,7 @@ import {
   type SignerFluency,
 } from '@sign-language-games/shared';
 import HandCamera from '../src/hand/HandCamera';
+import { PageScroll } from '../src/nav/PageScroll';
 import useTakeRecorder from '../src/contribute/useTakeRecorder';
 import {
   addLocalTake,
@@ -58,23 +59,39 @@ const RECOGNIZED: ReadonlySet<string> = (() => {
   return set;
 })();
 
+// What PageScroll and the page header take from the window.
+const HEADER_HEIGHT = 64;
+const SCROLL_STRIP_HEIGHT = 60;
+
 function Pill({
   label,
   selected,
   onPress,
+  small,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
+  small?: boolean;
 }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      style={[styles.pill, selected ? styles.pillSelected : null]}
+      style={[
+        styles.pill,
+        small ? styles.pillSmall : null,
+        selected ? styles.pillSelected : null,
+      ]}
     >
-      <Text style={[styles.pillText, selected ? styles.pillTextSelected : null]}>
+      <Text
+        style={[
+          styles.pillText,
+          small ? styles.pillTextSmall : null,
+          selected ? styles.pillTextSelected : null,
+        ]}
+      >
         {label}
       </Text>
     </Pressable>
@@ -82,6 +99,18 @@ function Pill({
 }
 
 export default function ContributeScreen() {
+  const { width, height } = useWindowDimensions();
+  const small = width < 600;
+  const wide = width >= 900;
+
+  const recordBlockWidth = Math.round(
+    Math.min(520, Math.max(320, ((height - 64 - 250) * 4) / 3)),
+  );
+  // Heights of everything around the camera, measured, so it can take what is left.
+  const [topHeight, setTopHeight] = useState(0);
+  const [pickHeight, setPickHeight] = useState(0);
+  const [actionsHeight, setActionsHeight] = useState(0);
+
   const [profile, setProfile] = useState<SignerProfile | null>(null);
   const [step, setStep] = useState<Step>('intro');
 
@@ -181,18 +210,35 @@ export default function ContributeScreen() {
 
   if (profile === null) {
     return (
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+      <PageScroll
+        contentContainerStyle={[
+          styles.scrollContent,
+          small ? styles.scrollContentSmall : null,
+        ]}
+      >
         <View style={styles.page}>
-          <View style={styles.card}>
+          <View style={[styles.card, small ? styles.cardSmall : null]}>
             <Text style={styles.title}>Loading…</Text>
           </View>
         </View>
-      </ScrollView>
+      </PageScroll>
     );
   }
 
   const contributingAs =
     profile.fluency !== undefined ? FLUENCY_LABELS[profile.fluency] : 'signer';
+
+  const reviewing = recorder.phase === 'review';
+  // The camera shrinks so that Record, or Save after a take, always stays on screen.
+  const cameraHeight =
+    height -
+    HEADER_HEIGHT -
+    SCROLL_STRIP_HEIGHT -
+    (small ? 24 + 10 : 40 + 16) -
+    topHeight -
+    (wide ? 0 : pickHeight) -
+    actionsHeight;
+  const cameraWidth = Math.round(Math.max(160, Math.min(640, (cameraHeight * 4) / 3)));
 
   const busy = recorder.phase === 'countdown' || recorder.phase === 'recording';
 
@@ -213,34 +259,53 @@ export default function ContributeScreen() {
   const sessionTotal = sessionEntries.reduce((sum, [, count]) => sum + count, 0);
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
-      <View style={styles.page}>
+    <PageScroll
+      contentContainerStyle={[
+        styles.scrollContent,
+        small ? styles.scrollContentSmall : null,
+      ]}
+    >
+      <View
+        style={[
+          styles.page,
+          wide && step === 'capture' ? styles.pageWide : null,
+        ]}
+      >
         {step === 'intro' ? (
-          <View style={styles.card}>
-            <Text style={styles.title}>Help improve Sign Language Games!</Text>
-            <Text style={styles.paragraph}>
+          <View style={[styles.card, small ? styles.cardSmall : null]}>
+            <Text style={[styles.title, small ? styles.titleSmall : null]}>
+              Help improve Sign Language Games!
+            </Text>
+            <Text
+              style={[styles.paragraph, small ? styles.paragraphSmall : null]}
+            >
               We are teaching the app to recognize fingerspelling from real signers. You
               record a few letters on your webcam (about 2 seconds each,
               or 4 for J and Z).
             </Text>
 
-            <Text style={styles.subheading}>What we save</Text>
+            <Text
+              style={[styles.subheading, small ? styles.subheadingSmall : null]}
+            >
+              What we save
+            </Text>
             <View style={styles.bulletList}>
               <Text style={styles.bullet}>
                 • The positions of 21 points on your hand for each video frame
               </Text>
-              <Text style={styles.bullet}>• The letter and label you choose</Text>
-              <Text style={styles.bullet}>• Your answers below</Text>
-              <Text style={styles.bullet}>• A random anonymous id</Text>
+              <Text style={styles.bullet}>
+                • The letter and label you choose, your answers below, and a random anonymous id
+              </Text>
             </View>
             <Text style={styles.privacyLine}>
-              We never save video, photos, your name or your email.
-            </Text>
-            <Text style={styles.privacyLine}>
-              You can download your own takes at any time.
+              We never save video, photos, your name or your email. You can download your own takes at any time.
             </Text>
 
-            <Text style={styles.question}>How do you sign?</Text>
+            <Text
+              style={[styles.question, small ? styles.questionIntroSmall : null]}
+            >
+              How do you sign?
+            </Text>
             <View style={styles.pillRow}>
               {FLUENCY_ORDER.map((value) => (
                 <Pill
@@ -252,7 +317,11 @@ export default function ContributeScreen() {
               ))}
             </View>
 
-            <Text style={styles.question}>Which hand do you fingerspell with?</Text>
+            <Text
+              style={[styles.question, small ? styles.questionIntroSmall : null]}
+            >
+              Which hand do you fingerspell with?
+            </Text>
             <View style={styles.pillRow}>
               {HAND_ORDER.map((value) => (
                 <Pill
@@ -268,7 +337,10 @@ export default function ContributeScreen() {
               onPress={() => setConsent((c) => !c)}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: consent }}
-              style={styles.consentRow}
+              style={[
+                styles.consentRow,
+                small ? styles.consentRowSmall : null,
+              ]}
             >
               <View style={[styles.checkbox, consent ? styles.checkboxChecked : null]}>
                 {consent ? <Text style={styles.checkboxMark}>✓</Text> : null}
@@ -285,6 +357,7 @@ export default function ContributeScreen() {
               accessibilityState={{ disabled: !consent }}
               style={[
                 styles.primaryButton,
+                small ? styles.primaryButtonSmall : null,
                 !consent ? styles.primaryButtonDisabled : null,
               ]}
             >
@@ -292,212 +365,282 @@ export default function ContributeScreen() {
             </Pressable>
           </View>
         ) : (
-          <View style={styles.card}>
-            <View style={styles.headerRow}>
-              <Text style={styles.headerTitle}>{`Contributing as ${contributingAs}`}</Text>
-              <Pressable
-                onPress={() => setStep('intro')}
-                accessibilityRole="button"
-                style={styles.linkButtonWrap}
-              >
-                <Text style={styles.linkButton}>Edit my info</Text>
-              </Pressable>
+          <View style={[styles.card, small ? styles.cardSmall : null]}>
+            <View onLayout={(e) => setTopHeight(e.nativeEvent.layout.height)}>
+              <View style={styles.headerRow}>
+                <Text
+                  style={[
+                    styles.headerTitle,
+                    small ? styles.headerTitleSmall : null,
+                  ]}
+                  numberOfLines={small ? 2 : undefined}
+                >
+                  {/* A phone has no room for the banner, so the result goes here. */}
+                  {small && status !== null ? status.text : `Contributing as ${contributingAs}`}
+                </Text>
+                <Pressable
+                  onPress={() => setStep('intro')}
+                  accessibilityRole="button"
+                  style={styles.linkButtonWrap}
+                >
+                  <Text style={styles.linkButton}>Edit my info</Text>
+                </Pressable>
+              </View>
+
+              {status !== null && !small ? (
+                <View
+                  style={[
+                    styles.banner,
+                    status.kind === 'error'
+                      ? styles.bannerError
+                      : status.kind === 'success'
+                        ? styles.bannerSuccess
+                        : styles.bannerInfo,
+                  ]}
+                >
+                  <Text style={styles.bannerText}>{status.text}</Text>
+                </View>
+              ) : null}
+
             </View>
 
-            {status !== null ? (
+            <View style={wide ? styles.blocksRow : null}>
+              {/* Pick block */}
               <View
-                style={[
-                  styles.banner,
-                  status.kind === 'error'
-                    ? styles.bannerError
-                    : status.kind === 'success'
-                      ? styles.bannerSuccess
-                      : styles.bannerInfo,
-                ]}
+                style={wide ? styles.pickBlockWide : null}
+                onLayout={(e) => setPickHeight(e.nativeEvent.layout.height)}
               >
-                <Text style={styles.bannerText}>{status.text}</Text>
-              </View>
-            ) : null}
-
-            <View style={styles.letterGrid}>
-              {ALL_LETTERS.map((l) => {
-                const selected = l === letter;
-                const recognized = RECOGNIZED.has(l);
-                return (
-                  <Pressable
-                    key={l}
-                    onPress={() => setLetter(l)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    style={[
-                      styles.letterButton,
-                      selected ? styles.letterButtonSelected : null,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.letterButtonText,
-                        selected ? styles.letterButtonTextSelected : null,
-                      ]}
-                    >
-                      {l}
-                    </Text>
-                    {recognized ? (
-                      <Text
+                <View
+                  style={[
+                    styles.letterGrid,
+                    small ? styles.letterGridSmall : null,
+                  ]}
+                >
+                  {ALL_LETTERS.map((l) => {
+                    const selected = l === letter;
+                    const recognized = RECOGNIZED.has(l);
+                    return (
+                      <Pressable
+                        key={l}
+                        onPress={() => setLetter(l)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
                         style={[
-                          styles.letterBadge,
-                          selected ? styles.letterBadgeSelected : null,
+                          styles.letterButton,
+                          selected ? styles.letterButtonSelected : null,
                         ]}
                       >
-                        ✓
-                      </Text>
+                        <Text
+                          style={[
+                            styles.letterButtonText,
+                            selected ? styles.letterButtonTextSelected : null,
+                          ]}
+                        >
+                          {l}
+                        </Text>
+                        {recognized ? (
+                          <Text
+                            style={[
+                              styles.letterBadge,
+                              selected ? styles.letterBadgeSelected : null,
+                            ]}
+                          >
+                            ✓
+                          </Text>
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                <Text
+                  style={[
+                    styles.question,
+                    small ? styles.questionCaptureSmall : null,
+                  ]}
+                >
+                  What kind of example is this?
+                </Text>
+                <View
+                  style={[styles.pillRow, small ? styles.pillRowTight : null]}
+                >
+                  <Pill
+                    small={small}
+                    label="Good example"
+                    selected={label === 'good'}
+                    onPress={() => setLabel('good')}
+                  />
+                  <Pill
+                    small={small}
+                    label="Common mistake"
+                    selected={label === 'mistake'}
+                    onPress={() => setLabel('mistake')}
+                  />
+                  <Pill
+                    small={small}
+                    label="Not a sign"
+                    selected={label === 'not-sign'}
+                    onPress={() => setLabel('not-sign')}
+                  />
+                </View>
+                {label === 'mistake' && !reviewing ? (
+                  <Text style={styles.caption}>
+                    Show a mistake learners often make for this letter.
+                  </Text>
+                ) : null}
+                {label === 'not-sign' && !reviewing ? (
+                  <Text style={styles.caption}>
+                    Show a hand that should NOT count as any letter: resting, half-formed,
+                    or moving between two letters. The letter above is just the closest one.
+                  </Text>
+                ) : null}
+              </View>
+
+              {/* Record block */}
+              <View style={wide ? { width: recordBlockWidth } : null}>
+                <View
+                  style={[
+                    styles.cameraWrap,
+                    small ? styles.cameraWrapSmall : null,
+                    { width: '100%', maxWidth: cameraWidth, alignSelf: 'center' },
+                  ]}
+                >
+                  <HandCamera
+                    onHand={recorder.onHand}
+                    highlight={recorder.phase === 'recording' ? 'bad' : 'none'}
+                    debug
+                  >
+                    {recorder.phase === 'countdown' ? (
+                      <View style={styles.countdownOverlay} pointerEvents="none">
+                        <Text style={styles.countdownNumber}>{recorder.countdown}</Text>
+                      </View>
                     ) : null}
-                  </Pressable>
-                );
-              })}
+                    {recorder.phase === 'recording' ? (
+                      <View style={styles.recBadge} pointerEvents="none">
+                        <Text style={styles.recBadgeText}>● REC</Text>
+                      </View>
+                    ) : null}
+                    {recorder.phase === 'recording' ? (
+                      <View style={styles.recProgressTrack} pointerEvents="none">
+                        <View
+                          style={[
+                            styles.recProgressFill,
+                            { width: `${Math.round(recorder.progress * 100)}%` },
+                          ]}
+                        />
+                      </View>
+                    ) : null}
+                  </HandCamera>
+                </View>
+
+                <View onLayout={(e) => setActionsHeight(e.nativeEvent.layout.height)}>
+                  {reviewing ? null : (
+                    <Text
+                      style={[styles.liveLine, small ? styles.liveLineSmall : null]}
+                    >
+                      {liveText}
+                    </Text>
+                  )}
+                  {isMotionLetter(letter) && !reviewing ? (
+                    <Text style={styles.caption}>
+                      {letter} moves: hold the start shape still, draw the letter once, then stop.
+                    </Text>
+                  ) : null}
+
+                  {reviewing ? (
+                    <View
+                      style={[
+                        styles.panel,
+                        small ? styles.reviewPanelSmall : null,
+                      ]}
+                    >
+                      <View style={styles.reviewHeader}>
+                        <Text style={styles.panelTitle}>
+                          {`${recorder.frames.length} frames captured`}
+                        </Text>
+                        {recorder.simulated ? (
+                          <View style={styles.simTag}>
+                            <Text style={styles.simTagText}>simulated</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      <Text style={styles.panelLine}>{thoughtText}</Text>
+                      <TextInput
+                        value={note}
+                        onChangeText={setNote}
+                        placeholder="Note (optional)"
+                        placeholderTextColor="#B0A99F"
+                        maxLength={SAMPLE_LIMITS.maxNote}
+                        style={styles.noteInput}
+                      />
+                      <View style={styles.buttonRow}>
+                        <Pressable
+                          onPress={() => {
+                            void handleSaveTake();
+                          }}
+                          disabled={saving}
+                          accessibilityRole="button"
+                          accessibilityState={{ disabled: saving }}
+                          style={[
+                            styles.primaryButton,
+                            styles.flexButton,
+                            small ? styles.reviewButtonSmall : null,
+                            saving ? styles.primaryButtonDisabled : null,
+                          ]}
+                        >
+                          <Text style={styles.primaryButtonText}>Save take</Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => recorder.discard()}
+                          accessibilityRole="button"
+                          style={[
+                            styles.secondaryButton,
+                            styles.flexButton,
+                            small ? styles.reviewButtonSmall : null,
+                          ]}
+                        >
+                          <Text style={styles.secondaryButtonText}>Discard</Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  ) : (
+                    <Pressable
+                      onPress={() => {
+                        setStatus(null);
+                        recorder.start(isMotionLetter(letter) ? SAMPLE_LIMITS.motionTakeMs : undefined);
+                      }}
+                      disabled={busy}
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: busy }}
+                      style={[
+                        styles.primaryButton,
+                        small ? styles.recordButtonSmall : null,
+                        busy ? styles.primaryButtonDisabled : null,
+                      ]}
+                    >
+                      <Text style={styles.primaryButtonText}>
+                        {busy ? 'Recording…' : label === 'not-sign' ? `Record not-a-sign (near ${letter})` : `Record letter ${letter}`}
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
+              </View>
             </View>
+
+            {label === 'not-sign' ? (
+              <Text style={styles.caption}>
+                Not a sign: try moving into and out of the letter you picked. If the app
+                confirms a letter, that&apos;s a false positive we can fix.
+              </Text>
+            ) : null}
             <Text style={styles.caption}>
               Letters without ✓ are ones the app can&apos;t read yet; your examples help
               teach it.
             </Text>
-
-            <Text style={styles.question}>What kind of example is this?</Text>
-            <View style={styles.pillRow}>
-              <Pill
-                label="Good example"
-                selected={label === 'good'}
-                onPress={() => setLabel('good')}
-              />
-              <Pill
-                label="Common mistake"
-                selected={label === 'mistake'}
-                onPress={() => setLabel('mistake')}
-              />
-              <Pill
-                label="Not a sign"
-                selected={label === 'not-sign'}
-                onPress={() => setLabel('not-sign')}
-              />
-            </View>
-            {label === 'mistake' ? (
-              <Text style={styles.caption}>
-                Show a mistake learners often make for this letter.
-              </Text>
-            ) : null}
-            {label === 'not-sign' ? (
-              <Text style={styles.caption}>
-                Show a hand that should NOT count as any letter: resting, half-formed,
-                or moving between two letters (try moving into and out of the letter
-                above). The letter is just the closest one. If the app confirms a
-                letter, that&apos;s a false positive we can fix.
-              </Text>
-            ) : null}
-
-            <View style={styles.cameraWrap}>
-              <HandCamera
-                onHand={recorder.onHand}
-                highlight={recorder.phase === 'recording' ? 'bad' : 'none'}
-                debug
-              >
-                {recorder.phase === 'countdown' ? (
-                  <View style={styles.countdownOverlay} pointerEvents="none">
-                    <Text style={styles.countdownNumber}>{recorder.countdown}</Text>
-                  </View>
-                ) : null}
-                {recorder.phase === 'recording' ? (
-                  <View style={styles.recBadge} pointerEvents="none">
-                    <Text style={styles.recBadgeText}>● REC</Text>
-                  </View>
-                ) : null}
-                {recorder.phase === 'recording' ? (
-                  <View style={styles.recProgressTrack} pointerEvents="none">
-                    <View
-                      style={[
-                        styles.recProgressFill,
-                        { width: `${Math.round(recorder.progress * 100)}%` },
-                      ]}
-                    />
-                  </View>
-                ) : null}
-              </HandCamera>
-            </View>
-
-            <Text style={styles.liveLine}>{liveText}</Text>
-            {isMotionLetter(letter) ? (
-              <Text style={styles.caption}>
-                {letter} moves: hold the start shape still, draw the letter once, then stop.
-              </Text>
-            ) : null}
             <Text style={styles.caption}>
               No camera? Hold A, B, C or D on your keyboard to simulate a hand (for
               testing).
             </Text>
-
-            <Pressable
-              onPress={() => {
-                setStatus(null);
-                recorder.start(isMotionLetter(letter) ? SAMPLE_LIMITS.motionTakeMs : undefined);
-              }}
-              disabled={busy}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: busy }}
-              style={[
-                styles.primaryButton,
-                busy ? styles.primaryButtonDisabled : null,
-              ]}
-            >
-              <Text style={styles.primaryButtonText}>
-                {busy ? 'Recording…' : label === 'not-sign' ? `Record not-a-sign (near ${letter})` : `Record letter ${letter}`}
-              </Text>
-            </Pressable>
-
-            {recorder.phase === 'review' ? (
-              <View style={styles.panel}>
-                <View style={styles.reviewHeader}>
-                  <Text style={styles.panelTitle}>
-                    {`${recorder.frames.length} frames captured`}
-                  </Text>
-                  {recorder.simulated ? (
-                    <View style={styles.simTag}>
-                      <Text style={styles.simTagText}>simulated</Text>
-                    </View>
-                  ) : null}
-                </View>
-                <Text style={styles.panelLine}>{thoughtText}</Text>
-                <TextInput
-                  value={note}
-                  onChangeText={setNote}
-                  placeholder="Note (optional)"
-                  placeholderTextColor="#B0A99F"
-                  maxLength={SAMPLE_LIMITS.maxNote}
-                  style={styles.noteInput}
-                />
-                <View style={styles.buttonRow}>
-                  <Pressable
-                    onPress={() => {
-                      void handleSaveTake();
-                    }}
-                    disabled={saving}
-                    accessibilityRole="button"
-                    accessibilityState={{ disabled: saving }}
-                    style={[
-                      styles.primaryButton,
-                      styles.flexButton,
-                      saving ? styles.primaryButtonDisabled : null,
-                    ]}
-                  >
-                    <Text style={styles.primaryButtonText}>Save take</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => recorder.discard()}
-                    accessibilityRole="button"
-                    style={[styles.secondaryButton, styles.flexButton]}
-                  >
-                    <Text style={styles.secondaryButtonText}>Discard</Text>
-                  </Pressable>
-                </View>
-              </View>
-            ) : null}
 
             <View style={styles.panel}>
               <Text style={styles.panelTitle}>{`This session: ${sessionTotal} takes`}</Text>
@@ -533,18 +676,19 @@ export default function ContributeScreen() {
           </View>
         )}
       </View>
-    </ScrollView>
+    </PageScroll>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { backgroundColor: '#FFF9EC', flex: 1 },
   scrollContent: {
     alignItems: 'center',
     padding: 20,
-    paddingBottom: 48,
+    paddingBottom: 32,
   },
+  scrollContentSmall: { padding: 10, paddingBottom: 12 },
   page: { width: '100%', maxWidth: 720, gap: 16 },
+  pageWide: { maxWidth: 1080 },
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
@@ -555,6 +699,15 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     elevation: 3,
   },
+  cardSmall: { padding: 14 },
+
+  /* Capture blocks */
+  blocksRow: {
+    flexDirection: 'row',
+    gap: 24,
+    alignItems: 'flex-start',
+  },
+  pickBlockWide: { flex: 1, minWidth: 0 },
 
   /* Intro */
   title: {
@@ -563,7 +716,9 @@ const styles = StyleSheet.create({
     color: '#2B2D42',
     marginBottom: 10,
   },
+  titleSmall: { fontSize: 22, marginBottom: 6 },
   paragraph: { fontSize: 15, color: '#2B2D42', lineHeight: 22 },
+  paragraphSmall: { lineHeight: 20 },
   subheading: {
     fontSize: 17,
     fontWeight: '900',
@@ -571,12 +726,13 @@ const styles = StyleSheet.create({
     marginTop: 18,
     marginBottom: 8,
   },
+  subheadingSmall: { marginTop: 10, marginBottom: 4 },
   bulletList: { gap: 4 },
   bullet: { fontSize: 14, color: '#2B2D42', lineHeight: 20 },
   privacyLine: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#2EC4B6',
+    color: '#17746C',
     marginTop: 8,
   },
   question: {
@@ -586,24 +742,32 @@ const styles = StyleSheet.create({
     marginTop: 18,
     marginBottom: 8,
   },
+  questionIntroSmall: { marginTop: 12, marginBottom: 6 },
+  questionCaptureSmall: { marginTop: 10, marginBottom: 6 },
   pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  pillRowTight: { gap: 4, flexWrap: 'nowrap' },
   pill: {
     borderRadius: 999,
     borderWidth: 2,
     borderColor: '#F0E6D2',
     backgroundColor: '#FFF9EC',
-    paddingVertical: 8,
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 14,
   },
+  pillSmall: { paddingHorizontal: 6 },
   pillSelected: { backgroundColor: '#3A86FF', borderColor: '#3A86FF' },
   pillText: { fontSize: 14, fontWeight: '700', color: '#2B2D42' },
+  pillTextSmall: { fontSize: 12 },
   pillTextSelected: { color: '#FFFFFF' },
   consentRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 20,
+    marginTop: 14,
+    minHeight: 44,
     gap: 10,
   },
+  consentRowSmall: { marginTop: 8 },
   checkbox: {
     width: 24,
     height: 24,
@@ -628,6 +792,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 16,
   },
+  primaryButtonSmall: { marginTop: 10 },
+  recordButtonSmall: { marginTop: 8 },
+  reviewButtonSmall: { marginTop: 8 },
   primaryButtonDisabled: { backgroundColor: '#D9D2C6' },
   primaryButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '900' },
   secondaryButton: {
@@ -654,7 +821,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   headerTitle: { flex: 1, fontSize: 18, fontWeight: '900', color: '#2B2D42' },
-  linkButtonWrap: { paddingVertical: 4, paddingHorizontal: 4 },
+  headerTitleSmall: { fontSize: 15, marginBottom: 8 },
+  linkButtonWrap: { paddingVertical: 14, marginVertical: -10, paddingHorizontal: 4 },
   linkButton: {
     fontSize: 14,
     fontWeight: '800',
@@ -676,6 +844,7 @@ const styles = StyleSheet.create({
 
   /* Letter picker */
   letterGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  letterGridSmall: { gap: 3, justifyContent: 'flex-start' },
   letterButton: {
     width: 44,
     height: 44,
@@ -702,6 +871,7 @@ const styles = StyleSheet.create({
 
   /* Camera */
   cameraWrap: { marginTop: 16 },
+  cameraWrapSmall: { marginTop: 10 },
   countdownOverlay: {
     position: 'absolute',
     top: 0,
@@ -746,6 +916,7 @@ const styles = StyleSheet.create({
     color: '#2B2D42',
     marginTop: 12,
   },
+  liveLineSmall: { marginTop: 8, fontSize: 13 },
 
   /* Panels */
   panel: {
@@ -756,6 +927,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#F0E6D2',
   },
+  reviewPanelSmall: { marginTop: 8, padding: 10 },
   panelTitle: { fontSize: 15, fontWeight: '900', color: '#2B2D42' },
   panelLine: { fontSize: 14, color: '#2B2D42', marginTop: 8 },
   reviewHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -772,6 +944,7 @@ const styles = StyleSheet.create({
     borderColor: '#F0E6D2',
     borderRadius: 12,
     backgroundColor: '#FFFFFF',
+    minHeight: 44,
     paddingVertical: 10,
     paddingHorizontal: 12,
     fontSize: 14,

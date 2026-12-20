@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Image,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -20,8 +19,10 @@ import {
 } from '@sign-language-games/shared';
 import { DebugOverlay } from '../src/hand/DebugOverlay';
 import { HandCamera } from '../src/hand/HandCamera';
+import { PlayLayout } from '../src/hand/PlayLayout';
 import { motionCue, motionPercent, motionTrail } from '../src/hand/motionCue';
 import { useSignInput } from '../src/hand/useSignInput';
+import { PageScroll } from '../src/nav/PageScroll';
 import { todayLocal, useProgress } from '../src/progress/ProgressProvider';
 import XpToast from '../src/progress/XpToast';
 import { SIGN_IMAGES, fitSign } from '../src/lib/signImages';
@@ -465,7 +466,7 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
         debug={showDebug}
       >
         {phase === 'signing' ? (
-          <View style={styles.overlay}>
+          <View style={styles.overlay} pointerEvents="none">
             <View style={styles.holdTrack}>
               <View
                 style={[
@@ -508,17 +509,25 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {queue.mode === 'free' ? (
-          <Text style={styles.freeNote}>
-            Free round: nothing is due, so this doesn&apos;t change your schedule.
-          </Text>
-        ) : null}
-        {cardContent}
-        {cameraCard}
-        {debugOverlay}
-        {hintsCard}
-      </ScrollView>
+      <PlayLayout
+        lead={
+          <>
+            {queue.mode === 'free' ? (
+              <Text style={styles.freeNote}>
+                Free round: nothing is due, so this doesn&apos;t change your schedule.
+              </Text>
+            ) : null}
+            {cardContent}
+          </>
+        }
+        camera={cameraCard}
+        extra={
+          <>
+            {debugOverlay}
+            {hintsCard}
+          </>
+        }
+      />
       {xp > 0 ? <XpToast key={toastKey} amount={xp} visible={xp > 0} /> : null}
     </View>
   );
@@ -554,7 +563,7 @@ export default function ReviewScreen() {
   if (queue.mode === 'empty') {
     return (
       <View style={styles.screen}>
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <PageScroll contentContainerStyle={styles.content}>
           <View style={[styles.card, narrow && styles.cardNarrow]}>
             <Text style={styles.emptyTitle}>Nothing to review yet</Text>
             <Text style={styles.emptyText}>
@@ -569,7 +578,7 @@ export default function ReviewScreen() {
               <Text style={styles.buttonText}>Practice A</Text>
             </Pressable>
           </View>
-        </ScrollView>
+        </PageScroll>
       </View>
     );
   }
@@ -578,7 +587,7 @@ export default function ReviewScreen() {
     const summary = reviewSummary(progress, todayLocal());
     return (
       <View style={styles.screen}>
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <PageScroll contentContainerStyle={styles.content}>
           <View style={[styles.card, narrow && styles.cardNarrow]}>
             <Text style={[styles.summaryTitle, narrow && styles.summaryTitleNarrow]}>
               Round done! 🎉
@@ -628,7 +637,7 @@ export default function ReviewScreen() {
               <Text style={styles.buttonText}>Home</Text>
             </Pressable>
           </View>
-        </ScrollView>
+        </PageScroll>
       </View>
     );
   }
@@ -651,10 +660,13 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 20,
-    paddingBottom: 40,
+    paddingBottom: 32,
     gap: 16,
   },
   card: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
     padding: 18,

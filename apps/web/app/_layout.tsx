@@ -4,7 +4,8 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ProgressProvider } from '../src/progress/ProgressProvider';
-import { FeedbackWidget } from '../src/feedback/FeedbackWidget';
+import { FeedbackProvider } from '../src/feedback/FeedbackWidget';
+import { HeaderActions } from '../src/nav/HeaderActions';
 import { preloadHandTracker } from '../src/hand/useHandTracker';
 
 /** Delay before the background model preload, so the home screen paints first. */
@@ -25,21 +26,27 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StatusBar style="dark" />
       <ProgressProvider>
-        <Stack
-          screenOptions={{
-            headerStyle: { backgroundColor: '#FFE8A3' },
-            headerTitleStyle: { fontWeight: '800' },
-            contentStyle: { backgroundColor: '#FFF9EC' },
-          }}
-        >
-          <Stack.Screen name="index" options={{ title: 'Sign Language Games' }} />
-          <Stack.Screen name="learn/[letter]" options={{ title: 'Sign Cards' }} />
-          <Stack.Screen name="practice/[letter]" options={{ title: 'Hold It!' }} />
-          <Stack.Screen name="review" options={{ title: 'From Memory' }} />
-          <Stack.Screen name="story/index" options={{ title: 'Sign Stories' }} />
-          <Stack.Screen name="contribute" options={{ title: 'Contribute signs' }} />
-        </Stack>
-        <FeedbackWidget />
+        <FeedbackProvider>
+          <Stack
+            screenOptions={{
+              headerStyle: { backgroundColor: '#FFE8A3' },
+              headerTitleStyle: { fontWeight: '800' },
+              contentStyle: { backgroundColor: '#FFF9EC' },
+              headerRight: () => <HeaderActions home />,
+            }}
+          >
+            <Stack.Screen
+              name="index"
+              options={{ title: 'Sign Language Games', headerRight: () => <HeaderActions home={false} /> }}
+            />
+            <Stack.Screen name="learn/[letter]" options={{ title: 'Sign Cards' }} />
+            <Stack.Screen name="practice/[letter]" options={{ title: 'Hold It!' }} />
+            <Stack.Screen name="review" options={{ title: 'From Memory' }} />
+            <Stack.Screen name="story/index" options={{ title: 'Sign Stories' }} />
+            <Stack.Screen name="contribute" options={{ title: 'Contribute signs' }} />
+            <Stack.Screen name="+not-found" options={{ title: 'Page not found' }} />
+          </Stack>
+        </FeedbackProvider>
       </ProgressProvider>
     </SafeAreaProvider>
   );

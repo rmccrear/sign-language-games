@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Image,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -21,6 +20,7 @@ import {
 } from '@sign-language-games/shared';
 import { DebugOverlay } from '../../src/hand/DebugOverlay';
 import { HandCamera } from '../../src/hand/HandCamera';
+import { PlayLayout } from '../../src/hand/PlayLayout';
 import { motionCue, motionPercent, motionTrail } from '../../src/hand/motionCue';
 import { useSignInput } from '../../src/hand/useSignInput';
 import { todayLocal, useProgress } from '../../src/progress/ProgressProvider';
@@ -282,7 +282,7 @@ export default function HoldItPractice() {
         trail={motionTrail(motion)}
         debug={showDebug}
       >
-        <View style={styles.overlay}>
+        <View style={styles.overlay} pointerEvents="none">
           <View style={styles.holdTrack}>
             <View
               style={[
@@ -341,27 +341,18 @@ export default function HoldItPractice() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {narrow ? (
+      <PlayLayout
+        lead={targetCard}
+        camera={cameraCard}
+        extra={
           <>
-            {targetCard}
-            {cameraCard}
             {debugOverlay}
             {statsRow}
             {hintsCard}
             {keyboardHint}
           </>
-        ) : (
-          <>
-            {targetCard}
-            {statsRow}
-            {cameraCard}
-            {debugOverlay}
-            {hintsCard}
-            {keyboardHint}
-          </>
-        )}
-      </ScrollView>
+        }
+      />
 
       {showSuccess ? (
         <View style={styles.successBackdrop}>
@@ -382,12 +373,14 @@ export default function HoldItPractice() {
             </Text>
             <Text style={styles.successSub}>Streak: {streak} 🔥</Text>
             <Pressable
+              accessibilityRole="button"
               style={[styles.button, { backgroundColor: '#2EC4B6' }]}
               onPress={handleAgain}
             >
               <Text style={styles.buttonText}>Again</Text>
             </Pressable>
             <Pressable
+              accessibilityRole="button"
               style={[styles.button, { backgroundColor: '#3A86FF' }]}
               onPress={handleNext}
             >
@@ -395,6 +388,7 @@ export default function HoldItPractice() {
             </Pressable>
             {dueCount > 0 ? (
               <Pressable
+                accessibilityRole="button"
                 style={[styles.button, { backgroundColor: '#FF6B6B' }]}
                 onPress={() => router.push('/review')}
               >
@@ -402,6 +396,7 @@ export default function HoldItPractice() {
               </Pressable>
             ) : null}
             <Pressable
+              accessibilityRole="button"
               style={[styles.button, { backgroundColor: '#FFD166' }]}
               onPress={() => router.push('/story')}
             >
@@ -424,12 +419,14 @@ export default function HoldItPractice() {
             ) : null}
             {timeoutHint ? <Text style={styles.closeCaption}>Tip: {timeoutHint}</Text> : null}
             <Pressable
+              accessibilityRole="button"
               style={[styles.button, { backgroundColor: '#2EC4B6' }]}
               onPress={handleAgain}
             >
               <Text style={styles.buttonText}>Try again</Text>
             </Pressable>
             <Pressable
+              accessibilityRole="button"
               style={[styles.button, { backgroundColor: '#3A86FF' }]}
               onPress={handleNext}
             >
@@ -458,11 +455,6 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: '#FFF9EC',
-  },
-  content: {
-    padding: 20,
-    paddingBottom: 40,
-    gap: 16,
   },
   targetCard: {
     backgroundColor: '#FFFFFF',

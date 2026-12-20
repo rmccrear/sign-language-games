@@ -258,9 +258,17 @@ function WebHandCamera({
     }
   }, [hand, connections, highlight, trackerStatus, trail]);
 
+  // Sign Stories on phones can render the camera only 150px wide, so tighten spacing.
+  const compact = size != null && size < 200;
+
   const statusText = (() => {
     if (cameraStatus === 'requesting') return 'Starting camera…';
-    if (cameraStatus === 'denied') return cameraError ?? 'Camera permission denied.';
+    if (cameraStatus === 'denied') {
+      // The small frame in Sign Stories has no room for the full sentence.
+      return compact
+        ? 'Camera is blocked. Allow it in your browser.'
+        : (cameraError ?? 'Camera permission denied.');
+    }
     if (cameraStatus === 'unsupported') {
       return cameraError ?? 'Webcam is not supported in this browser.';
     }
@@ -290,9 +298,6 @@ function WebHandCamera({
     width: `${view.percent}%`,
     transition: 'width 300ms ease',
   } as unknown as ViewStyle;
-
-  // Sign Stories on phones can render the camera only 150px wide, so tighten spacing.
-  const compact = size != null && size < 200;
 
   // The outer box is exactly the 4:3 frame: fixed width when `size` is given,
   // otherwise the full available width capped at 640 — never a larger dark box.
@@ -358,7 +363,13 @@ function WebHandCamera({
 
       {trackingReady && statusText ? (
         <View
-          style={[styles.statusOverlay, compact && styles.statusOverlayCompact]}
+          style={[
+            styles.statusOverlay,
+            compact && styles.statusOverlayCompact,
+            // A game draws its own status at the bottom: keep clear of it.
+            children != null && styles.statusOverlayTop,
+            children != null && debug && styles.statusOverlayBelowBadge,
+          ]}
           pointerEvents="box-none"
         >
           <Text style={[styles.statusText, compact && styles.statusTextCompact]}>
@@ -483,15 +494,15 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   retryButton: {
-    marginTop: 14,
+    marginTop: 8,
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 8,
     borderRadius: 999,
     backgroundColor: '#f2c14e',
   },
   retryButtonCompact: {
-    marginTop: 6,
-    paddingVertical: 4,
+    marginTop: 4,
   },
   retryText: {
     color: '#1f2235',
@@ -521,6 +532,13 @@ const styles = StyleSheet.create({
   },
   statusOverlayCompact: {
     padding: 6,
+  },
+  statusOverlayBelowBadge: {
+    paddingTop: 36,
+  },
+  statusOverlayTop: {
+    justifyContent: 'flex-start',
+    padding: 12,
   },
   statusText: {
     color: '#FFFFFF',
