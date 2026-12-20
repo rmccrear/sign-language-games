@@ -79,7 +79,9 @@ export function createScoreSmoother(
         return snapshot();
       }
 
-      const next = new Map(smoothed);
+      // Only the letters graded now: when spelling moves on to the next letter,
+      // the old one must not linger on top for as long as a hand is in view.
+      const next = new Map<SignLetter, SmoothedEntry>();
       for (const item of scores) {
         const prev = smoothed.get(item.letter);
         const blended = prev
