@@ -4,30 +4,33 @@ import {
   MAX_SEEN_OPTIONS,
   SIGN_LETTERS,
   SPELLING_END_ID,
-  SPELLING_STORY,
   genreEndingIds,
   getGenre,
   getScene,
+  getSpellingStory,
   holdCue,
   newSpellingLetters,
+  parseStoryLink,
   signPhase,
   spellExpected,
   spellStart,
   spellStep,
   spellingChapter,
-  spellingEndingIds,
   spellingLetters,
   splitCue,
   type ContextGrade,
+  type GenreId,
   type SignLetter,
   type SpellState,
+  type SpellingGenreId,
   type StoryChoice,
   type StoryChoiceId,
-  type StoryId,
+  type StoryLink,
+  type StoryMode,
   type StoryScene,
   type StorySoFar,
 } from '@sign-language-games/shared';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
@@ -113,41 +116,95 @@ function isSignLetter(value: string): value is SignLetter {
   return (SIGN_LETTERS as readonly string[]).includes(value);
 }
 
+/** A link that names a genre: what the player is actually playing. */
+type PlayedLink =
+  | { mode: 'letters'; genre: GenreId }
+  | { mode: 'spelling'; genre: SpellingGenreId };
+
 /** Sign Stories: pick a genre (the last one is remembered), then play its story. */
 export default function Story() {
   const { progress } = useProgress();
-  const { story } = useLocalSearchParams<{ story?: string }>();
-  const [storyId, setStoryId] = useState<StoryId | null>(() =>
-    story === 'spelling' ? 'spelling' : loadGenre(),
-  );
+  const router = useRouter();
+  // On a direct page load the router attaches in a parent's effect, after this
+  // page's effects: only change the URL from the render after that.
+  const [routerReady, setRouterReady] = useState(false);
+  useEffect(() => setRouterReady(true), []);
+  const params = useLocalSearchParams<{ mode?: string; genre?: string; story?: string }>();
+  const link = parseStoryLink(params);
+  const [remembered] = useState(() => loadGenre());
+  const hasUrl =
+    params.mode !== undefined || params.genre !== undefined || params.story !== undefined;
+  // The URL is the state: a plain /story falls back to the remembered letters genre.
+  const effective: StoryLink | null = hasUrl
+    ? link
+    : remembered
+      ? { mode: 'letters', genre: remembered }
+      : null;
+  const playable: PlayedLink | null = (() => {
+    if (!effective || effective.genre === null) return null;
+    if (effective.mode === 'letters') return { mode: 'letters', genre: effective.genre };
+    return { mode: 'spelling', genre: effective.genre };
+  })();
 
-  if (storyId === null) {
+  const urlMode = params.mode;
+  const urlStory = params.story;
+  const playedMode = playable ? playable.mode : null;
+  const playedGenre = playable ? playable.genre : null;
+
+  // Keep the address bar shareable: always name the mode, and drop the old `story` param.
+  useEffect(() => {
+    if (!routerReady) return;
+    const lacksMode = urlMode === undefined;
+    const legacy = urlStory !== undefined;
+    if (!lacksMode && !legacy) return;
+    const genre = playedGenre;
+    if (genre === null && !legacy) return;
+    router.setParams({
+      mode: playedMode ?? link.mode,
+      genre: genre ?? undefined,
+      story: undefined,
+    });
+  }, [routerReady, urlMode, urlStory, playedMode, playedGenre, link.mode, router]);
+
+  // A letters genre opened from a link is remembered for next time.
+  useEffect(() => {
+    if (playedMode === 'letters' && playedGenre !== null) saveGenre(playedGenre as GenreId);
+  }, [playedMode, playedGenre]);
+
+  if (!playable) {
+    const mode: StoryMode = effective ? effective.mode : link.mode;
     return (
       <GenrePicker
+        mode={mode}
         endings={progress.endings}
-        onPick={(id: StoryId) => {
-          if (id !== 'spelling') saveGenre(id);
-          setStoryId(id);
+        onPick={(id: GenreId | SpellingGenreId) => {
+          if (mode === 'letters') saveGenre(id as GenreId);
+          router.setParams({ mode, genre: id, story: undefined });
         }}
+        onMode={(next) => router.setParams({ mode: next, genre: undefined, story: undefined })}
       />
     );
   }
   return (
     <StoryPlayer
-      key={storyId}
-      storyId={storyId}
-      onChangeStory={() => setStoryId(null)}
+      key={`${playable.mode}-${playable.genre}`}
+      link={playable}
+      onChangeStory={() =>
+        router.setParams({ mode: playable.mode, genre: undefined, story: undefined })
+      }
     />
   );
 }
 
-type StoryPlayerProps = { storyId: StoryId; onChangeStory: () => void };
+type StoryPlayerProps = { link: PlayedLink; onChangeStory: () => void };
 
-function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
-  const spellMode = storyId === 'spelling';
-  const story = storyId === 'spelling' ? SPELLING_STORY : getGenre(storyId);
+function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
+  const spellMode = link.mode === 'spelling';
+  const story = link.mode === 'spelling' ? getSpellingStory(link.genre) : getGenre(link.genre);
   const { introSceneId } = story;
-  const endingIds = storyId === 'spelling' ? spellingEndingIds : genreEndingIds(storyId);
+  const endingIds =
+    link.mode === 'spelling' ? getSpellingStory(link.genre).endingIds : genreEndingIds(link.genre);
+  const lettersGenre = link.mode === 'letters' ? link.genre : null;
   const { width } = useWindowDimensions();
   const narrow = width < NARROW_WIDTH;
   const [rootHeight, setRootHeight] = useState(0);
@@ -311,7 +368,7 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
   /** Fetches a scene with all-new options; `previous` makes it follow on from that turn. */
   const generateScene = useCallback(
     async (previous: StorySoFar['previous'] | null) => {
-      if (storyId === 'spelling') return;
+      if (lettersGenre === null) return;
       requestRef.current += 1;
       const request = requestRef.current;
       setGenerating(true);
@@ -321,7 +378,10 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
           previous: previous ?? undefined,
           seen: seenRef.current,
         };
-        const data = await postJSON<GenerateResponse>('/story/generate', { genre: storyId, ...soFar });
+        const data = await postJSON<GenerateResponse>('/story/generate', {
+          genre: lettersGenre,
+          ...soFar,
+        });
         if (request !== requestRef.current) return;
         setScene(data.scene);
         setIsGenerated(true);
@@ -337,7 +397,7 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
         if (request === requestRef.current) setGenerating(false);
       }
     },
-    [storyId, input],
+    [lettersGenre, input],
   );
 
   const choose = useCallback(
@@ -669,9 +729,7 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
           <Text style={styles.title}>{spellMode ? '🔤 Spelling Stories' : '🗺️ Sign Stories'}</Text>
           <View style={styles.genreBar}>
             <Text style={styles.genreName}>
-              {spellMode
-                ? `🏁 ${endingIds.filter((id) => progress.endings.includes(id)).length}/${endingIds.length} endings`
-                : `${story.emoji} ${story.title} · 🏁 ${endingIds.filter((id) => progress.endings.includes(id)).length}/${endingIds.length} endings`}
+              {`${story.emoji} ${story.title} · 🏁 ${endingIds.filter((id) => progress.endings.includes(id)).length}/${endingIds.length} endings`}
             </Text>
             <Pressable accessibilityRole="button" onPress={onChangeStory} style={styles.changeStory}>
               <Text style={styles.changeStoryText}>Change story</Text>

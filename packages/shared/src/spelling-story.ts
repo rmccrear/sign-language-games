@@ -1,65 +1,133 @@
 /**
- * Spelling Stories: one bundled branching story where every choice is made by
- * fingerspelling a word. Chapters 1 and 2 use the first two letter packs (A-D
- * alone spell almost nothing); each later chapter adds one pack, and every word
- * in it uses one of the new letters.
+ * Spelling Stories: one bundled branching story per genre, where every choice is
+ * made by fingerspelling a word. Chapters 1 and 2 use the first two letter packs
+ * (A-D alone spell almost nothing); each later chapter adds one pack, and every
+ * word in it uses one of the new letters.
  *
  * Odd chapters are one scene whose four choices lead to the four scenes (a-d)
  * of the next chapter; those all lead to the following odd chapter:
  *
- *   spell-1 -> spell-2a..d -> spell-3 -> spell-4a..d -> ... -> spell-8a..d -> the end
+ *   <prefix>1 -> <prefix>2a..d -> <prefix>3 -> <prefix>4a..d -> ... -> <prefix>8a..d -> the end
  *
- * spelling-story.test.ts checks all of this for every scene.
+ * The original lighthouse story is 'adventure' and keeps its old scene ids
+ * (`spell-1`...), because saved endings refer to them. Every other genre uses
+ * ids like `space-spell-1`.
+ *
+ * spelling-story.test.ts checks all of this for every story.
  */
 import type { GenreId } from './genres';
-import { LETTER_PACKS, type SignLetter } from './hand';
+import { SPELLING_CHAPTERS, spellingSceneIds } from './spelling-rules';
 import { spellingPart1 } from './spelling-part1';
 import { spellingPart2 } from './spelling-part2';
 import { spellingPart3 } from './spelling-part3';
 import { spellingPart4 } from './spelling-part4';
+import { everyday1 } from './spelling/everyday-1';
+import { everyday2 } from './spelling/everyday-2';
+import { everyday3 } from './spelling/everyday-3';
+import { everyday4 } from './spelling/everyday-4';
+import { fantasy1 } from './spelling/fantasy-1';
+import { fantasy2 } from './spelling/fantasy-2';
+import { fantasy3 } from './spelling/fantasy-3';
+import { fantasy4 } from './spelling/fantasy-4';
+import { mystery1 } from './spelling/mystery-1';
+import { mystery2 } from './spelling/mystery-2';
+import { mystery3 } from './spelling/mystery-3';
+import { mystery4 } from './spelling/mystery-4';
+import { space1 } from './spelling/space-1';
+import { space2 } from './spelling/space-2';
+import { space3 } from './spelling/space-3';
+import { space4 } from './spelling/space-4';
+import { spooky1 } from './spelling/spooky-1';
+import { spooky2 } from './spelling/spooky-2';
+import { spooky3 } from './spelling/spooky-3';
+import { spooky4 } from './spelling/spooky-4';
 import type { StoryScene } from './story';
 
-/** Everything the story picker offers: a genre, or the spelling story. */
-export type StoryId = GenreId | 'spelling';
+/** Every spelling story: the original adventure, or one of the genres. */
+export type SpellingGenreId = 'adventure' | GenreId;
 
-export const SPELLING_STORY = {
-  id: 'spelling',
-  title: 'Spelling Stories',
-  emoji: '🔤',
-  blurb: 'Spell a whole word to choose. Start with ten letters and add more as you go.',
-  introSceneId: 'spell-1',
-} as const;
+export interface SpellingStory {
+  id: SpellingGenreId;
+  title: string;
+  emoji: string;
+  blurb: string;
+  /** Scene ids start with this: `spell-` for adventure, `<genre>-spell-` otherwise. */
+  prefix: string;
+  introSceneId: string;
+  /** Collectible endings: the four scenes of the last chapter. */
+  endingIds: readonly string[];
+  scenes: readonly StoryScene[];
+}
 
-/** `nextSceneId` of the last chapter's choices: the story is over. */
-export const SPELLING_END_ID = 'spell-end';
+function buildStory(
+  id: SpellingGenreId,
+  title: string,
+  emoji: string,
+  blurb: string,
+  scenes: readonly StoryScene[],
+): SpellingStory {
+  const prefix = id === 'adventure' ? 'spell-' : `${id}-spell-`;
+  return {
+    id,
+    title,
+    emoji,
+    blurb,
+    prefix,
+    introSceneId: `${prefix}1`,
+    endingIds: spellingSceneIds(prefix, SPELLING_CHAPTERS),
+    scenes,
+  };
+}
 
-export const spellingScenes: readonly StoryScene[] = [
-  ...spellingPart1,
-  ...spellingPart2,
-  ...spellingPart3,
-  ...spellingPart4,
+/** Every spelling story, in the order the picker shows them. */
+export const SPELLING_STORIES: readonly SpellingStory[] = [
+  buildStory('adventure', 'Adventure', '🗝️', 'A goofy dog brings you a locked box.', [
+    ...spellingPart1,
+    ...spellingPart2,
+    ...spellingPart3,
+    ...spellingPart4,
+  ]),
+  buildStory('fantasy', 'Fantasy', '🐉', 'A small dragon has lost its fire.', [
+    ...fantasy1,
+    ...fantasy2,
+    ...fantasy3,
+    ...fantasy4,
+  ]),
+  buildStory('space', 'Space', '🚀', 'Help a lost robot get home to its star.', [
+    ...space1,
+    ...space2,
+    ...space3,
+    ...space4,
+  ]),
+  buildStory('mystery', 'Mystery', '🔍', 'The golden cup has vanished from school.', [
+    ...mystery1,
+    ...mystery2,
+    ...mystery3,
+    ...mystery4,
+  ]),
+  buildStory('spooky', 'Spooky', '👻', 'A shy ghost has lost its boo.', [
+    ...spooky1,
+    ...spooky2,
+    ...spooky3,
+    ...spooky4,
+  ]),
+  buildStory('everyday', 'Everyday', '☕', 'A parcel for your neighbor must be opened today.', [
+    ...everyday1,
+    ...everyday2,
+    ...everyday3,
+    ...everyday4,
+  ]),
 ];
 
-/** Collectible endings: the four scenes of the last chapter. */
-export const spellingEndingIds: readonly string[] = ['a', 'b', 'c', 'd'].map(
-  (branch) => `spell-${LETTER_PACKS.length}${branch}`,
-);
+/** Every scene of every spelling story. */
+export const spellingScenes: readonly StoryScene[] = SPELLING_STORIES.flatMap((story) => story.scenes);
 
-/** The chapter (1-8) a spelling scene belongs to, or null for any other scene. */
-export function spellingChapter(sceneId: string): number | null {
-  const match = /^spell-(\d)[a-d]?$/.exec(sceneId);
-  return match ? Number(match[1]) : null;
+export function isSpellingGenreId(value: unknown): value is SpellingGenreId {
+  return SPELLING_STORIES.some((story) => story.id === value);
 }
 
-/** How many packs the story opens with. */
-const OPENING_PACKS = 2;
-
-/** Every letter a chapter's words may use. */
-export function spellingLetters(chapter: number): SignLetter[] {
-  return LETTER_PACKS.slice(0, Math.max(OPENING_PACKS, chapter)).flat();
-}
-
-/** The letters a chapter adds to the one before it (none in chapter 2). */
-export function newSpellingLetters(chapter: number): SignLetter[] {
-  return chapter === 1 ? spellingLetters(1) : spellingLetters(chapter).slice(spellingLetters(chapter - 1).length);
+export function getSpellingStory(id: SpellingGenreId): SpellingStory {
+  const story = SPELLING_STORIES.find((entry) => entry.id === id);
+  if (!story) throw new Error(`Unknown spelling story "${id}"`);
+  return story;
 }
