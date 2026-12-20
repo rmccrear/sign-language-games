@@ -1,10 +1,10 @@
 import {
   GENRES,
   genreEndingIds,
-  SPELLING_STORY,
-  spellingEndingIds,
+  SPELLING_STORIES,
   type GenreId,
-  type StoryId,
+  type SpellingGenreId,
+  type StoryMode,
 } from '@sign-language-games/shared';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -16,7 +16,8 @@ const COLORS = {
   advanced: '#FFD166',
 };
 
-const ACCENTS: Record<GenreId, string> = {
+const ACCENTS: Record<SpellingGenreId, string> = {
+  adventure: '#FB8500',
   fantasy: '#2EC4B6',
   space: '#3A86FF',
   mystery: '#FFD166',
@@ -25,20 +26,22 @@ const ACCENTS: Record<GenreId, string> = {
 };
 
 export type GenrePickerProps = {
+  mode: StoryMode;
   /** Scene ids of every ending the player has collected. */
   endings: readonly string[];
-  onPick: (id: StoryId) => void;
+  onPick: (genre: GenreId | SpellingGenreId) => void;
+  onMode: (mode: StoryMode) => void;
 };
 
 type StoryCardProps = {
-  id: StoryId;
   emoji: string;
   title: string;
   blurb: string;
-  endingIds: readonly string[];
+  /** Endings of this story; omitted when the card has no ending count. */
+  endingIds?: readonly string[];
   endings: readonly string[];
   borderColor: string;
-  onPick: (id: StoryId) => void;
+  onPress: () => void;
   /** Optional pill shown next to the title (e.g. "Advanced"). */
   pill?: string;
   /** Stretch to the full section width instead of flexing in the grid. */
@@ -46,24 +49,26 @@ type StoryCardProps = {
 };
 
 function StoryCard({
-  id,
   emoji,
   title,
   blurb,
   endingIds,
   endings,
   borderColor,
-  onPick,
+  onPress,
   pill,
   fullWidth = false,
 }: StoryCardProps) {
-  const found = endingIds.filter((ending) => endings.includes(ending)).length;
+  const found = endingIds ? endingIds.filter((ending) => endings.includes(ending)).length : 0;
+  const label = endingIds
+    ? `${title}: ${blurb} ${found} of ${endingIds.length} endings found`
+    : `${title}: ${blurb}`;
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${title}: ${blurb} ${found} of ${endingIds.length} endings found`}
-      onPress={() => onPick(id)}
+      accessibilityLabel={label}
+      onPress={onPress}
       style={({ pressed }) => [
         styles.card,
         fullWidth && styles.cardFull,
@@ -84,15 +89,54 @@ function StoryCard({
           <Text style={styles.cardTitle}>{title}</Text>
         )}
         <Text style={styles.blurb}>{blurb}</Text>
-        <Text style={styles.endings}>
-          🏁 {found}/{endingIds.length} endings
-        </Text>
+        {endingIds ? (
+          <Text style={styles.endings}>
+            🏁 {found}/{endingIds.length} endings
+          </Text>
+        ) : null}
       </View>
     </Pressable>
   );
 }
 
-export function GenrePicker({ endings, onPick }: GenrePickerProps) {
+export function GenrePicker({ mode, endings, onPick, onMode }: GenrePickerProps) {
+  if (mode === 'spelling') {
+    return (
+      <ScrollView style={styles.root} contentContainerStyle={styles.scroll}>
+        <Text style={styles.title}>🔤 Spelling Stories</Text>
+        <Text style={styles.subtitle}>
+          What kind of story do you want to play? Spell a whole word to choose.
+        </Text>
+        <View style={styles.grid}>
+          {SPELLING_STORIES.map((story) => (
+            <StoryCard
+              key={story.id}
+              emoji={story.emoji}
+              title={story.title}
+              blurb={story.blurb}
+              endingIds={story.endingIds}
+              endings={endings}
+              borderColor={ACCENTS[story.id]}
+              onPress={() => onPick(story.id)}
+            />
+          ))}
+        </View>
+        <View style={styles.more}>
+          <Text style={styles.sectionTitle}>Want something easier?</Text>
+          <StoryCard
+            emoji="🗺️"
+            title="Sign Stories"
+            blurb="Sign one letter to choose."
+            endings={endings}
+            borderColor={COLORS.advanced}
+            onPress={() => onMode('letters')}
+            fullWidth
+          />
+        </View>
+      </ScrollView>
+    );
+  }
+
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.scroll}>
       <Text style={styles.title}>🗺️ Sign Stories</Text>
@@ -103,28 +147,25 @@ export function GenrePicker({ endings, onPick }: GenrePickerProps) {
         {GENRES.map((genre) => (
           <StoryCard
             key={genre.id}
-            id={genre.id}
             emoji={genre.emoji}
             title={genre.title}
             blurb={genre.blurb}
             endingIds={genreEndingIds(genre.id)}
             endings={endings}
             borderColor={ACCENTS[genre.id]}
-            onPick={onPick}
+            onPress={() => onPick(genre.id)}
           />
         ))}
       </View>
       <View style={styles.more}>
         <Text style={styles.sectionTitle}>Ready for more?</Text>
         <StoryCard
-          id={SPELLING_STORY.id}
-          emoji={SPELLING_STORY.emoji}
-          title={SPELLING_STORY.title}
-          blurb={SPELLING_STORY.blurb}
-          endingIds={spellingEndingIds}
+          emoji="🔤"
+          title="Spelling Stories"
+          blurb="Spell a whole word to choose. Start with ten letters and add more as you go."
           endings={endings}
           borderColor={COLORS.advanced}
-          onPick={onPick}
+          onPress={() => onMode('spelling')}
           pill="Advanced"
           fullWidth
         />
