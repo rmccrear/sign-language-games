@@ -449,3 +449,21 @@ story and most of the code.
 
 - **Takeaway:** do not run two tasks at once when the check type-checks files the
   other one changes.
+
+## Session: Usability survey (Dec 19)
+
+Claude did the survey and wrote the specs. See
+[usability-survey.md](usability-survey.md).
+
+| Task | Model | Rounds | Result |
+| --- | --- | --- | --- |
+| Header Home link, feedback panel, scroll hint, 404 page (5 files) | glm-5p3, then deepseek-ultrafast | 3 (144 s) | round 1 cut off at 30,000 tokens, round 2 failed typecheck, round 3 passed |
+| Home page order | glm-5p3 | 1 (32 s) | passed |
+| Sign Cards footer and story picker tabs | glm-5p3 | 1 (52 s) | passed |
+| Camera beside the letter on wide screens | deepseek-ultrafast | 1 (2 s) | passed |
+
+- **By hand:** the story player, practice, review and contribute pages, the
+  camera messages, and fixes found in the browser, such as a scroll button that
+  covered the last choice.
+- **Takeaway:** typecheck does not catch layout problems. Every page still needed
+  a look in the browser at each size.
