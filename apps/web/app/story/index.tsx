@@ -28,7 +28,7 @@ import {
   type StorySoFar,
 } from '@sign-language-games/shared';
 import { useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -52,6 +52,7 @@ import { SpellHint } from '../../src/spell/SpellHint';
 import { SpellWord, type SpellWordProps } from '../../src/spell/SpellWord';
 import { GenrePicker } from '../../src/story/GenrePicker';
 import { loadGenre, saveGenre } from '../../src/story/genreStore';
+import { StoryBreak } from '../../src/story/StoryBreak';
 
 const XP_PER_CHOICE = 15;
 /** Longer than practice (HOLD_MS): a choice moves the story on, so it should be deliberate. */
@@ -63,6 +64,10 @@ const PLACEMENT_TIP =
   "Keep your whole hand in the frame, about an arm's length away. Face your palm straight at the camera and don't angle it away.";
 /** Each new scene starts with time to read: signs are hidden and signing is off. */
 const READ_SECONDS = 5;
+/** Spelling Stories: the pause that shows a new branch has started. */
+const BREAK_MS = 3000;
+/** Spelling Stories have more on screen to read: the scene and four words. */
+const SPELL_READ_SECONDS = 8;
 /** Below this width the gesture box is a bar pinned above the story; above it, a floating box. */
 const NARROW_WIDTH = 760;
 /** Width of the floating gesture box, and the gap between it and the story. */
@@ -167,13 +172,23 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
   const [ended, setEnded] = useState<string | null>(null);
   const [spelled, setSpelled] = useState<string[]>([]);
   const [hintOpen, setHintOpen] = useState(false);
-  const [readSecondsLeft, setReadSecondsLeft] = useState(READ_SECONDS);
+  const [readSecondsLeft, setReadSecondsLeft] = useState(
+    spellMode ? SPELL_READ_SECONDS : READ_SECONDS,
+  );
+  // Set while a spelled choice pauses the story before the next scene appears.
+  const [storyBreak, setStoryBreak] = useState<{
+    word: string;
+    text: string;
+    nextSceneId: string;
+  } | null>(null);
   const reading = readSecondsLeft > 0;
 
   /** Every option shown lately, so a generated scene never offers one again. */
   const seenRef = useRef<StorySoFar['seen']>([]);
   /** Bumped whenever the story moves, so a late response cannot replace the current scene. */
   const requestRef = useRef(0);
+  /** Scrolls the story back to the top when a spelling break starts. */
+  const storyScrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
 
   const { dispatch, progress } = useProgress();
 
@@ -183,7 +198,7 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
 
   const input = useSignInput({
     mode: 'choose',
-    enabled: !reading && ended === null,
+    enabled: !reading && ended === null && storyBreak === null,
     // A look-alike (e.g. S when A is a choice) is a hint, never an answer.
     exactOnly: true,
     candidates: spellMode && spell ? spellExpected(spell) : CHOICE_IDS,
@@ -227,15 +242,18 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
 
   useEffect(() => {
     if (!scene) return;
-    setReadSecondsLeft(READ_SECONDS);
+    setReadSecondsLeft(spellMode ? SPELL_READ_SECONDS : READ_SECONDS);
     const timer = setInterval(() => {
       setReadSecondsLeft((left) => {
-        if (left <= 1) clearInterval(timer);
-        return Math.max(0, left - 1);
+        if (left <= 1) {
+          clearInterval(timer);
+          return 0;
+        }
+        return left - 1;
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [scene]);
+  }, [scene, spellMode]);
 
   // --- spelling state follows the scene / mode ---
   useEffect(() => {
@@ -268,6 +286,18 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
     const timer = setTimeout(() => setCoach(null), 2500);
     return () => clearTimeout(timer);
   }, [coach]);
+
+  // The spelling break: hold still, then move on to the scene it names.
+  useEffect(() => {
+    if (!storyBreak) return;
+    storyScrollRef.current?.scrollTo({ y: 0, animated: false });
+    const timer = setTimeout(() => {
+      setStep((current) => current + 1);
+      setSceneId(storyBreak.nextSceneId);
+      setStoryBreak(null);
+    }, BREAK_MS);
+    return () => clearTimeout(timer);
+  }, [storyBreak]);
 
   const awardXp = useCallback((amount: number) => {
     setXpToast({ id: Date.now(), xp: amount });
@@ -307,7 +337,7 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
 
   const choose = useCallback(
     (letter: StoryChoiceId) => {
-      if (!scene || continuing || ended !== null) return;
+      if (!scene || continuing || ended !== null || storyBreak !== null) return;
       const choice = scene.choices.find((c) => c.id === letter);
       if (!choice) return;
 
@@ -326,10 +356,8 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
           setEnded(choice.text);
           return;
         }
-        const letters = newSpellingLetters(spellingChapter(nextSceneId) ?? 1);
-        if (letters.length > 0) setCelebrate(`🎉 New letters: ${letters.join(' ')}`);
-        setStep((current) => current + 1);
-        setSceneId(nextSceneId);
+        // The story pauses on a break card so the new branch is noticed.
+        setStoryBreak({ word: choice.word ?? '', text: choice.text, nextSceneId });
         return;
       }
 
@@ -354,6 +382,7 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
       scene,
       continuing,
       ended,
+      storyBreak,
       spellMode,
       isGenerated,
       introSceneId,
@@ -424,6 +453,7 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
     setIsGenerated(false);
     setCelebrate(null);
     setEnded(null);
+    setStoryBreak(null);
     setSpelled([]);
     setStep(1);
     setPeeked(new Set());
@@ -482,6 +512,10 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
 
     if (ended !== null) {
       return <Text style={textStyle}>Well done! 🎉</Text>;
+    }
+
+    if (storyBreak !== null) {
+      return <Text style={textStyle}>✋ Rest your hand — new scene coming…</Text>;
     }
 
     if (reading) {
@@ -581,12 +615,12 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
           size={cameraSize}
           highlight={cameraHighlight}
           debug={showDebug}
-          idle={reading || continuing !== null || ended !== null}
+          idle={reading || continuing !== null || ended !== null || storyBreak !== null}
           trail={motionTrail(input.motion)}
         />
         <View style={narrow ? styles.cameraBarBody : styles.cameraFloatBody}>
           {renderStatus()}
-          {spellMode && spell && !reading && ended === null && (input.mistake || hintOpen) ? (
+          {spellMode && spell && !reading && ended === null && storyBreak === null && (input.mistake || hintOpen) ? (
             <SpellHint
               letters={spellExpected(spell)}
               open={hintOpen}
@@ -607,7 +641,11 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
         )}
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={storyScrollRef}
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={[styles.column, !narrow && styles.columnWide]}>
           <Text style={styles.title}>{spellMode ? '🔤 Spelling Stories' : '🗺️ Sign Stories'}</Text>
           <View style={styles.genreBar}>
@@ -660,8 +698,34 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
                   <Text style={styles.backButtonText}>Choose another story</Text>
                 </Pressable>
               </View>
+            ) : storyBreak !== null ? (
+              (() => {
+                const chapter = spellingChapter(storyBreak.nextSceneId) ?? 1;
+                return (
+                  <StoryBreak
+                    word={storyBreak.word}
+                    text={storyBreak.text}
+                    chapter={chapter}
+                    newLetters={newSpellingLetters(chapter)}
+                  />
+                );
+              })()
             ) : (
               <>
+                {spellMode && reading ? (
+                  <View style={styles.readBanner}>
+                    <Text style={styles.readBannerTitle}>📖 Time to read</Text>
+                    <Text style={styles.readBannerCount}>{`Spell in ${readSecondsLeft}`}</Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => setReadSecondsLeft(0)}
+                      style={styles.readBannerButton}
+                    >
+                      <Text style={styles.readBannerButtonText}>I'm ready</Text>
+                    </Pressable>
+                  </View>
+                ) : null}
+
                 <View style={styles.promptCard}>
                   <View style={styles.promptTop}>
                     <Text style={styles.counter}>
@@ -673,7 +737,9 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
                     </Text>
                     <Text style={styles.counterHint}>
                       {reading
-                        ? `📖 Read first… ${readSecondsLeft}`
+                        ? spellMode
+                          ? 'Read the story'
+                          : `📖 Read first… ${readSecondsLeft}`
                         : spellMode
                           ? 'Spell your answer'
                           : 'Sign your answer'}
@@ -1023,6 +1089,23 @@ const styles = StyleSheet.create({
   },
   main: { alignSelf: 'stretch', gap: 14 },
   loadingBox: { paddingVertical: 48, alignItems: 'center' },
+  readBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: COLORS.yellow,
+    borderRadius: 14,
+    padding: 12,
+  },
+  readBannerTitle: { flex: 1, fontSize: 16, fontWeight: '900', color: COLORS.ink },
+  readBannerCount: { fontSize: 14, fontWeight: '800', color: COLORS.ink },
+  readBannerButton: {
+    backgroundColor: COLORS.ink,
+    borderRadius: 999,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  readBannerButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
   promptCard: {
     backgroundColor: COLORS.card,
     borderRadius: 20,
