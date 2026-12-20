@@ -8,6 +8,7 @@ export type Bindings = {
   FIREWORKS_API_KEY: string;
   ALLOWED_ORIGINS: string;
   STORY_LIMITER: RateLimiter;
+  CHATTY_LIMITER: RateLimiter;
   /** Signer-capture uploads (POST /samples). */
   SAMPLE_LIMITER: RateLimiter;
   /** In-app feedback form (POST /feedback). */

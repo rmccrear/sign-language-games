@@ -32,6 +32,14 @@
         "limit": 5,
         "period": 60
       }
+    },
+    {
+      "name": "CHATTY_LIMITER",
+      "namespace_id": "2004",
+      "simple": {
+        "limit": 12,
+        "period": 60
+      }
     }
   ],
   // Signer-capture samples. Placeholder id: replace with the real one from
@@ -58,6 +66,14 @@
           "namespace_id": "2011",
           "simple": {
             "limit": 10,
+            "period": 60
+          }
+        },
+        {
+          "name": "CHATTY_LIMITER",
+          "namespace_id": "2014",
+          "simple": {
+            "limit": 12,
             "period": 60
           }
         }
