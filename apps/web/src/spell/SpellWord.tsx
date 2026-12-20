@@ -59,7 +59,7 @@ export function SpellWord({
         );
       })}
       {active && nextHint ? (
-        <View style={styles.hintColumn}>
+        <View style={[styles.hintColumn, compact && styles.hintCompact]}>
           <SignImage letter={nextHint.letter} width={nextHint.width} height={nextHint.height} />
           <Text style={styles.hintCaption}>{`next: ${nextHint.letter}`}</Text>
         </View>
@@ -164,6 +164,11 @@ const styles = StyleSheet.create({
   hintColumn: {
     alignItems: 'center',
     marginLeft: 4,
+  },
+  hintCompact: {
+    flexDirection: 'row',
+    gap: 4,
+    marginLeft: 0,
   },
   hintCaption: {
     fontSize: 10,

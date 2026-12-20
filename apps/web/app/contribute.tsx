@@ -223,6 +223,11 @@ export default function ContributeScreen() {
   const contributingAs =
     profile.fluency !== undefined ? FLUENCY_LABELS[profile.fluency] : 'signer';
 
+  // The camera is idle while a take is reviewed, so it shrinks to leave room for Save.
+  const fullCameraWidth = wide ? recordBlockWidth : cameraMaxWidth;
+  const cameraWidth =
+    recorder.phase !== 'review' ? fullCameraWidth : small ? 160 : Math.max(240, fullCameraWidth - 280);
+
   const busy = recorder.phase === 'countdown' || recorder.phase === 'recording';
 
   const topLive = recorder.liveScores[0];
@@ -480,13 +485,7 @@ export default function ContributeScreen() {
                   style={[
                     styles.cameraWrap,
                     small ? styles.cameraWrapSmall : null,
-                    wide
-                      ? null
-                      : {
-                          width: '100%',
-                          maxWidth: cameraMaxWidth,
-                          alignSelf: 'center',
-                        },
+                    { width: '100%', maxWidth: cameraWidth, alignSelf: 'center' },
                   ]}
                 >
                   <HandCamera

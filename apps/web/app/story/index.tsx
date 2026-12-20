@@ -576,8 +576,10 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
     const nextLetter = word[spell.typed.length];
     if (nextLetter === undefined || !isSignLetter(nextLetter)) return null;
     if (signPhase(progress.deck[nextLetter]) !== 1) return null;
-    return { letter: nextLetter, ...fitSign(nextLetter, 40, 40) };
+    return { letter: nextLetter, ...(compact ? fitSign(nextLetter, 34, 34) : fitSign(nextLetter, 40, 40)) };
   };
+
+  const lettersSoFar = `Letters so far: ${spellingLetters(spellingChapter(sceneId) ?? 1).join(' ')}`;
 
   /**
    * The one status message, shown beside the camera (narrow) or under it
@@ -801,7 +803,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
               })()
             ) : (
               <>
-                {spellMode && reading ? (
+                {spellMode && reading && !compact ? (
                   <View style={styles.readBanner}>
                     <Text style={styles.readBannerTitle}>📖 Time to read</Text>
                     <Text style={styles.readBannerCount}>{`Spell in ${readSecondsLeft}`}</Text>
@@ -824,23 +826,33 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                           ? `✨ Scene ${step}`
                           : `Scene ${step}`}
                     </Text>
-                    <Text style={styles.counterHint}>
-                      {reading
-                        ? spellMode
-                          ? 'Read the story'
-                          : `📖 Read first… ${readSecondsLeft}`
-                        : spellMode
-                          ? 'Spell your answer'
-                          : 'Sign your answer'}
-                    </Text>
+                    {reading && spellMode && compact ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => setReadSecondsLeft(0)}
+                        style={styles.readyButton}
+                      >
+                        <View style={styles.readyPill}>
+                          <Text style={styles.readyButtonText}>{`I'm ready · ${readSecondsLeft}`}</Text>
+                        </View>
+                      </Pressable>
+                    ) : (
+                      <Text style={styles.counterHint}>
+                        {reading
+                          ? spellMode
+                            ? 'Read the story'
+                            : `📖 Read first… ${readSecondsLeft}`
+                          : spellMode
+                            ? 'Spell your answer'
+                            : 'Sign your answer'}
+                      </Text>
+                    )}
                   </View>
                   <Text style={[styles.promptText, compact && styles.promptTextCompact]}>
                     {scene.prompt}
                   </Text>
-                  {spellMode ? (
-                    <Text style={[styles.hint, compact && styles.hintCompact]}>
-                      {`Letters so far: ${spellingLetters(spellingChapter(scene.id) ?? 1).join(' ')}`}
-                    </Text>
+                  {spellMode && !compact ? (
+                    <Text style={styles.hint}>{lettersSoFar}</Text>
                   ) : null}
                 </View>
 
@@ -965,47 +977,49 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                           )}
 
                           <View style={[styles.choiceBody, compact && styles.choiceBodyCompact]}>
-                            {spellMode ? (
-                              <View style={reading && styles.wordWaiting}>
-                                <SpellWord
-                                  word={word}
-                                  typed={spell ? spell.typed : ''}
-                                  tiers={spellTiers}
-                                  active={spellActive}
-                                  accent={accent}
-                                  compact={narrow}
-                                  nextHint={nextHint}
-                                />
-                              </View>
-                            ) : null}
+                            <View style={spellMode && compact && styles.spellRow}>
+                              {spellMode ? (
+                                <View style={reading && styles.wordWaiting}>
+                                  <SpellWord
+                                    word={word}
+                                    typed={spell ? spell.typed : ''}
+                                    tiers={spellTiers}
+                                    active={spellActive}
+                                    accent={accent}
+                                    compact={compact}
+                                    nextHint={nextHint}
+                                  />
+                                </View>
+                              ) : null}
 
-                            <View style={styles.kickerRow}>
-                              <Text
-                                style={[
-                                  styles.kicker,
-                                  narrow && styles.kickerNarrow,
-                                  { color: darkBadge ? COLORS.ink : accent },
-                                  reading && (spellMode ? styles.wordWaiting : styles.signHidden),
-                                ]}
-                              >
-                                {spellMode
-                                  ? `✋ Spell ${word} to…`
-                                  : phase === 1
-                                    ? `✋ Sign ${id} to…`
-                                    : `🧠 Sign ${id} from memory to…`}
-                              </Text>
-                              {spellMode ? null : (
-                                <Pressable
-                                  accessibilityRole="button"
-                                  accessibilityLabel={`Choose ${id} without signing: ${choice.text}`}
-                                  onPress={() => choose(id)}
-                                  style={styles.tapButton}
+                              <View style={styles.kickerRow}>
+                                <Text
+                                  style={[
+                                    styles.kicker,
+                                    narrow && styles.kickerNarrow,
+                                    { color: darkBadge ? COLORS.ink : accent },
+                                    reading && (spellMode ? styles.wordWaiting : styles.signHidden),
+                                  ]}
                                 >
-                                  <Text style={styles.tapLink}>
-                                    {narrow ? 'or tap' : 'or tap to choose'}
-                                  </Text>
-                                </Pressable>
-                              )}
+                                  {spellMode
+                                    ? `✋ Spell ${word} to…`
+                                    : phase === 1
+                                      ? `✋ Sign ${id} to…`
+                                      : `🧠 Sign ${id} from memory to…`}
+                                </Text>
+                                {spellMode ? null : (
+                                  <Pressable
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`Choose ${id} without signing: ${choice.text}`}
+                                    onPress={() => choose(id)}
+                                    style={styles.tapButton}
+                                  >
+                                    <Text style={styles.tapLink}>
+                                      {narrow ? 'or tap' : 'or tap to choose'}
+                                    </Text>
+                                  </Pressable>
+                                )}
+                              </View>
                             </View>
 
                             <Text style={[styles.choiceText, compact && styles.choiceTextCompact]}>
@@ -1088,6 +1102,9 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                 </Pressable>
               )}
 
+              {spellMode && compact && !resting ? (
+                <Text style={styles.phaseLegend}>{lettersSoFar}</Text>
+              ) : null}
               <Text style={styles.phaseLegend}>
                 {spellMode
                   ? 'Fingerspell a word to choose what happens next. Letters you are still learning show a picture. Stuck? A hint button appears.'
@@ -1253,10 +1270,18 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     textTransform: 'uppercase',
   },
+  // 44px to hit, without making the card taller.
+  readyButton: { minHeight: 44, marginVertical: -10, justifyContent: 'center' },
+  readyPill: {
+    backgroundColor: COLORS.ink,
+    borderRadius: 999,
+    paddingVertical: 4,
+    paddingHorizontal: 12,
+  },
+  readyButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
   promptCardCompact: { paddingVertical: 10, paddingHorizontal: 14 },
   promptTopCompact: { marginBottom: 6 },
-  promptTextCompact: { fontSize: 17, lineHeight: 23 },
-  hintCompact: { marginTop: 4, fontSize: 13 },
+  promptTextCompact: { fontSize: 16, lineHeight: 21 },
   promptText: { fontSize: 19, lineHeight: 27, fontWeight: '700', color: COLORS.ink },
   hint: { fontSize: 14, fontWeight: '700', color: COLORS.muted, marginTop: 10 },
   celebrate: {
@@ -1314,6 +1339,8 @@ const styles = StyleSheet.create({
   signPillText: { fontSize: 12, fontWeight: '900', color: '#FFFFFF', letterSpacing: 0.4 },
   choiceBody: { flex: 1, gap: 8 },
   choiceBodyCompact: { gap: 3 },
+  // The word and "Spell ... to" share a line, so four choices fit on a phone.
+  spellRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 2 },
   kickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   kicker: {
     fontSize: 11,
