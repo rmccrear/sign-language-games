@@ -21,6 +21,8 @@ const TILE_PICTURE_MAX = 44;
 const TILE_LETTER_FONT_SIZE = 14;
 /** Smaller tiles in the phone camera bar, so four letters fit on one row. */
 const BARE_TILE_PICTURE_MAX = 36;
+/** A hint for more letters than this shows the letters without their tips. */
+const MAX_TIPS = 2;
 
 export type SpellHintProps = {
   letters: readonly SignLetter[];
@@ -134,7 +136,8 @@ export function SpellHint({
           <Text style={styles.letterTitle}>
             {`${shown.length > 0 ? 'Or sign' : 'Sign'} ${heldBack.join(' or ')}`}
           </Text>
-          {bare
+          {/* Tips for up to two letters; more would run the box off a laptop screen. */}
+          {bare || heldBack.length > MAX_TIPS
             ? null
             : heldBack.map((letter) => {
                 const tip = LESSONS.find((l) => l.letter === letter)?.tip;

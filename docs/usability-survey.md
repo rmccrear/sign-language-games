@@ -175,9 +175,10 @@ four places, all now fixed in the app:
 | 32 | Browser tab | all | Always "Sign Language Games". | Tabs and history look the same. | A title per page. | Low | S |
 | 33 | Home, locked packs | all | No hand pictures since finding 20. | Less of a preview. | Tap to expand. | Low | S |
 | 34 | Stories, header row | tablet portrait | The label wraps and "Start over" drops to a second line. | Untidy only. | Shorter label. | Low | S |
+| 39 | Feedback box over a story | all | A code review of the spelling PR (Dec 20) found that the letter-key stand-in can still sign letters while typing in the feedback box. Not re-checked in the browser here; it predates that PR. | Typing feedback could spell a word or pick a choice by accident. | Ignore letter keys while a text field has focus. | Medium | S |
 
-Checked and fine: typing in the feedback box does not trigger signs, and Tab
-shows a focus ring.
+Checked and fine: Tab shows a focus ring. (This list first said typing in the
+feedback box does not trigger signs; see finding 39.)
 
 ## What was not checked
 

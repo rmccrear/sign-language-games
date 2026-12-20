@@ -871,11 +871,16 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
         aria-label="Your camera and sign status"
         style={
           narrow
-            ? [styles.cameraBar, hintOverBar && [styles.cameraBarHintOpen, { minHeight: barHeight }]]
+            ? [styles.cameraBar, hintOverBar && [
+                  styles.cameraBarHintOpen,
+                  // onLayout heights are whole pixels; half a pixel less can only
+                  // move the choices up, never down.
+                  { minHeight: Math.max(0, barHeight - 0.5) },
+                ]]
             : [styles.cameraFloat, { right: boxRight }]
         }
         onLayout={
-          narrow && !hintOverBar ? (e) => setBarHeight(Math.round(e.nativeEvent.layout.height)) : undefined
+          narrow && !hintOverBar ? (e) => setBarHeight(e.nativeEvent.layout.height) : undefined
         }
       >
         <HandCamera
