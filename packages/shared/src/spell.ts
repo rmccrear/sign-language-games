@@ -20,6 +20,10 @@ export type SpellState = {
   closeCount: number;
   /** Rejected attempts (a letter that no candidate expects next). */
   misses: number;
+  /** The tier of each letter in `typed`, same length as `typed`. */
+  tiers: readonly ('exact' | 'close')[];
+  /** The longest `typed` length reached so far; undo never lowers it. */
+  credited: number;
 };
 
 /** Start: typed '', candidates = words, done null, counters 0. Words are upper-cased. */
@@ -40,6 +44,12 @@ export type SpellExpected = (s: SpellState) => SignLetter[];
  */
 export type SpellStep = (s: SpellState, letter: SignLetter, tier: 'exact' | 'close') => SpellState;
 
+/** Remove the last typed letter. If done or nothing typed, returns s itself. */
+export type SpellUndo = (s: SpellState) => SpellState;
+
+/** True only when `next` accepted a letter at a position never reached before. */
+export type SpellEarns = (prev: SpellState, next: SpellState) => boolean;
+
 const VALID_LETTERS: ReadonlySet<string> = new Set<string>(SIGN_LETTERS);
 
 export const spellStart: SpellStart = (words) => {
@@ -51,6 +61,8 @@ export const spellStart: SpellStart = (words) => {
     done: null,
     closeCount: 0,
     misses: 0,
+    tiers: [],
+    credited: 0,
   };
 };
 
@@ -83,5 +95,32 @@ export const spellStep: SpellStep = (s, letter, tier) => {
     candidates,
     done,
     closeCount: s.closeCount + (tier === 'close' ? 1 : 0),
+    tiers: [...s.tiers, tier],
+    credited: Math.max(s.credited, typed.length),
   };
 };
+
+/**
+ * Undo the last letter: a finished word is a choice already made and
+ * cannot be undone, so a done state (or an empty `typed`) returns s itself.
+ */
+export const spellUndo: SpellUndo = (s) => {
+  if (s.done !== null || s.typed === '') return s;
+  const typed = s.typed.slice(0, -1);
+  const removedTier = s.tiers[s.tiers.length - 1];
+  return {
+    ...s,
+    typed,
+    tiers: s.tiers.slice(0, -1),
+    candidates: s.words.filter((w) => w.startsWith(typed)),
+    done: null,
+    closeCount: removedTier === 'close' ? Math.max(0, s.closeCount - 1) : s.closeCount,
+  };
+};
+
+/**
+ * The UI gives practice credit and XP only when this is true, so undoing
+ * and re-signing a letter earns nothing.
+ */
+export const spellEarns: SpellEarns = (prev, next) =>
+  next.typed.length > prev.typed.length && next.typed.length > prev.credited;
