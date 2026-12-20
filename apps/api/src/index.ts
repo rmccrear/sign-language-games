@@ -1,7 +1,9 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { GENRES, SAMPLE_LIMITS, isGenreId, parseFeedback, validateSampleTake } from "@sign-language-games/shared";
+import { normalizeChattyState } from "@sign-language-games/shared/chatty";
 import type { AppEnv, Bindings } from "./bindings";
+import { writeChattyScene } from "./chatty";
 import { generateStoryScene, parseStorySoFar } from "./fireworks";
 
 const app = new Hono<AppEnv>();
@@ -29,6 +31,7 @@ const corsMiddleware = cors({
 });
 
 app.use("/story/*", corsMiddleware);
+app.use("/chatty/*", corsMiddleware);
 app.use("/feedback", corsMiddleware);
 app.use("/samples", corsMiddleware);
 app.use("/samples/*", corsMiddleware);
@@ -57,6 +60,37 @@ app.post("/story/generate", async (c) => {
   }
 
   const result = await generateStoryScene(c.env, genre, parseStorySoFar(body));
+
+  if (!result.ok) {
+    return c.json({ error: result.status === 422 ? "Invalid scene" : "Upstream error", errors: result.errors }, result.status);
+  }
+
+  return c.json({ scene: result.scene });
+});
+
+app.post("/chatty/turn", async (c) => {
+  const ip = c.req.header("CF-Connecting-IP") ?? "anon";
+  const { success } = await c.env.CHATTY_LIMITER.limit({ key: ip });
+  if (!success) {
+    return c.json({ error: "Too many requests, try again in a minute" }, 429);
+  }
+
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: "Invalid JSON body" }, 400);
+  }
+
+  const state = normalizeChattyState((body as { state?: unknown } | null)?.state);
+  if (!state || state.beat >= 4) {
+    return c.json(
+      { error: "Invalid request", errors: ["state must be a saved Chatty Stories game that is not over"] },
+      400,
+    );
+  }
+
+  const result = await writeChattyScene(c.env, state);
 
   if (!result.ok) {
     return c.json({ error: result.status === 422 ? "Invalid scene" : "Upstream error", errors: result.errors }, result.status);

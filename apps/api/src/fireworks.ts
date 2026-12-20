@@ -22,7 +22,7 @@ export type SceneResult =
   | { ok: true; scene: StoryScene }
   | { ok: false; status: 422 | 502; errors: string[] };
 
-type ChatMessage = { role: "system" | "user"; content: string };
+export type ChatMessage = { role: "system" | "user"; content: string };
 
 type CategorizedChoice = StoryChoice & { category: string };
 type CategorizedScene = { id: string; prompt: string; choices: CategorizedChoice[] };
@@ -455,9 +455,10 @@ export function dropBrokenAids(
   return validateScene(stripped, letters).ok ? stripped : null;
 }
 
-async function callFireworks(
+export async function callFireworks(
   env: Bindings,
   messages: ChatMessage[],
+  signal?: AbortSignal,
 ): Promise<{ ok: true; content: string } | { ok: false; status: 422 | 502; errors: string[] }> {
   let response: Response;
   try {
@@ -473,6 +474,7 @@ async function callFireworks(
         max_tokens: 4000,
         messages,
       }),
+      signal,
     });
   } catch {
     return { ok: false, status: 502, errors: ["Failed to reach Fireworks API"] };
