@@ -125,6 +125,10 @@ type PlayedLink =
 export default function Story() {
   const { progress } = useProgress();
   const router = useRouter();
+  // On a direct page load the router attaches in a parent's effect, after this
+  // page's effects: only change the URL from the render after that.
+  const [routerReady, setRouterReady] = useState(false);
+  useEffect(() => setRouterReady(true), []);
   const params = useLocalSearchParams<{ mode?: string; genre?: string; story?: string }>();
   const link = parseStoryLink(params);
   const [remembered] = useState(() => loadGenre());
@@ -149,6 +153,7 @@ export default function Story() {
 
   // Keep the address bar shareable: always name the mode, and drop the old `story` param.
   useEffect(() => {
+    if (!routerReady) return;
     const lacksMode = urlMode === undefined;
     const legacy = urlStory !== undefined;
     if (!lacksMode && !legacy) return;
@@ -159,7 +164,7 @@ export default function Story() {
       genre: genre ?? undefined,
       story: undefined,
     });
-  }, [urlMode, urlStory, playedMode, playedGenre, link.mode, router]);
+  }, [routerReady, urlMode, urlStory, playedMode, playedGenre, link.mode, router]);
 
   // A letters genre opened from a link is remembered for next time.
   useEffect(() => {
