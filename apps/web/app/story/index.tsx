@@ -1349,7 +1349,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF3D0',
   },
   barHintBody: { flex: 1 },
-  barHintSide: { alignSelf: 'stretch', justifyContent: 'space-between', paddingVertical: 4 },
+  barHintSide: { alignSelf: 'stretch', justifyContent: 'space-between', paddingVertical: 4, paddingRight: 6 },
   barHintClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   barHintPeek: {
     width: 44,
