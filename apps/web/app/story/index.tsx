@@ -869,7 +869,7 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
 
                           <View style={styles.choiceBody}>
                             {spellMode ? (
-                              <View style={reading && styles.signHidden}>
+                              <View style={reading && styles.wordWaiting}>
                                 <SpellWord
                                   word={word}
                                   typed={spell ? spell.typed : ''}
@@ -886,7 +886,7 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
                               style={[
                                 styles.kicker,
                                 { color: darkBadge ? COLORS.ink : accent },
-                                reading && styles.signHidden,
+                                reading && (spellMode ? styles.wordWaiting : styles.signHidden),
                               ]}
                             >
                               {spellMode
@@ -1174,6 +1174,8 @@ const styles = StyleSheet.create({
   signKeyNarrow: { width: 72 },
   // Keeps its space, so the cards do not jump when the signs appear.
   signHidden: { opacity: 0 },
+  // Spelling: the word stays faintly visible while reading, so the space never looks unloaded.
+  wordWaiting: { opacity: 0.35 },
   memoryBox: {
     height: 64,
     width: 64,
