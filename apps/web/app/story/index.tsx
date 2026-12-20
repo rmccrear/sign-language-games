@@ -503,9 +503,19 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
     const hintStyle = [styles.barStatusHint, !narrow && styles.statusCentered];
     const trackStyle = styles.barHoldTrack;
     const coachStyle = [styles.coachTextLight, !narrow && styles.statusCentered];
+    // What to sign next comes first; finished letters are marked as done, so
+    // they never read as an instruction.
+    const nextLetters = spell ? spellExpected(spell) : [];
     const spellingLine =
-      spellMode && spell && spell.typed.length > 0 ? (
-        <Text style={textStyle}>Spelling: {spell.typed}…</Text>
+      spellMode && spell && spell.typed.length > 0 && nextLetters.length > 0 ? (
+        <>
+          <Text style={[styles.nextSign, !narrow && styles.statusCentered]}>
+            Now sign {nextLetters.join(' or ')}
+          </Text>
+          <Text style={[styles.doneLetters, !narrow && styles.statusCentered]}>
+            Done: {[...spell.typed].map((l) => `${l} ✓`).join('  ')}
+          </Text>
+        </>
       ) : null;
     const coachLine = coach ? <Text style={coachStyle}>{coach}</Text> : null;
     const lastTyped = spell ? spell.typed.slice(-1) : '';
@@ -1094,6 +1104,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.track,
     overflow: 'hidden',
   },
+  nextSign: { fontSize: 22, fontWeight: '900', color: COLORS.ink },
+  doneLetters: { fontSize: 13, fontWeight: '800', color: '#1B8F84' },
   main: { alignSelf: 'stretch', gap: 14 },
   loadingBox: { paddingVertical: 48, alignItems: 'center' },
   readBanner: {
