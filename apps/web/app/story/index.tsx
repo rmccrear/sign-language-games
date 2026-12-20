@@ -85,6 +85,8 @@ const CAMERA_WIDE_MIN = 220;
 const CAMERA_NARROW = 150;
 /** Height of the floating box that is not camera: padding, border, status and tips. */
 const BOX_CHROME_HEIGHT = 200;
+/** How long the hint's words show before the picture appears, if the letter is still not signed. */
+const PICTURE_AFTER_MS = 8000;
 /** The part of BOX_CHROME_HEIGHT that is not the status: padding, border, gaps and the two tips. */
 const BOX_FIXED_CHROME = 114;
 /** Below this height the story uses small cards, so all four choices fit on the screen. */
@@ -254,6 +256,8 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
   const [ended, setEnded] = useState<string | null>(null);
   const [spelled, setSpelled] = useState<string[]>([]);
   const [hintOpen, setHintOpen] = useState(false);
+  /** The handshape picture was shown in the hint for the current letter (a peek). */
+  const [pictureShown, setPictureShown] = useState(false);
   const [readSecondsLeft, setReadSecondsLeft] = useState(
     spellMode ? SPELL_READ_SECONDS : READ_SECONDS,
   );
@@ -353,6 +357,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
   // A new scene or a new typed letter closes the hint, so it never lingers.
   useEffect(() => {
     setHintOpen(false);
+    setPictureShown(false);
   }, [scene, spell?.typed]);
 
   useEffect(() => {
@@ -582,6 +587,28 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
   /** On a phone the open hint covers the camera bar instead of growing it, so no choice moves. */
   const hintOverBar = narrow && hintShown && hintOpen;
 
+  // The hint comes in two steps for a letter the player knows from memory:
+  // first the tip in words, then, if they still have trouble, the picture.
+  const hintLetters = spell ? spellExpected(spell) : [];
+  const hintLetter = hintLetters.length === 1 ? (hintLetters[0] ?? null) : null;
+  const stagedHint = hintLetter !== null && signPhase(progress.deck[hintLetter]) === 2;
+  const showHintPicture = !stagedHint || pictureShown;
+
+  /** Shows the picture. Counts as a peek: the letter comes back for review tomorrow. No XP. */
+  const peekPicture = useCallback(() => {
+    if (!hintLetter || pictureShown) return;
+    setPictureShown(true);
+    dispatch({ type: 'spell-peeked', letter: hintLetter });
+  }, [hintLetter, pictureShown, dispatch]);
+
+  // Still stuck PICTURE_AFTER_MS after opening the hint: show the picture.
+  const waitingForPicture = hintShown && hintOpen && stagedHint && !pictureShown;
+  useEffect(() => {
+    if (!waitingForPicture) return;
+    const timer = setTimeout(peekPicture, PICTURE_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [waitingForPicture, peekPicture]);
+
   const undoButton = canUndo && spell ? (
     <Pressable
       accessibilityRole="button"
@@ -809,22 +836,42 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
               letters={spellExpected(spell)}
               open={hintOpen}
               onOpen={() => setHintOpen(true)}
+              showPicture={showHintPicture}
+              onPeek={peekPicture}
             />
           ) : null}
         </View>
         {hintOverBar && spell ? (
           <View style={styles.barHint}>
             <View style={styles.barHintBody}>
-              <SpellHint letters={spellExpected(spell)} open variant="bar" onOpen={() => setHintOpen(true)} />
+              <SpellHint
+                letters={spellExpected(spell)}
+                open
+                variant="bar"
+                onOpen={() => setHintOpen(true)}
+                showPicture={showHintPicture}
+              />
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Close the hint"
-              onPress={() => setHintOpen(false)}
-              style={styles.barHintClose}
-            >
-              <Text style={styles.barHintCloseText}>✕</Text>
-            </Pressable>
+            <View style={styles.barHintSide}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close the hint"
+                onPress={() => setHintOpen(false)}
+                style={styles.barHintClose}
+              >
+                <Text style={styles.barHintCloseText}>✕</Text>
+              </Pressable>
+              {showHintPicture ? null : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Show the ${hintLetter} handshape picture`}
+                  onPress={peekPicture}
+                  style={styles.barHintPeek}
+                >
+                  <Text style={styles.barHintPeekText}>👀{'\n'}peek</Text>
+                </Pressable>
+              )}
+            </View>
           </View>
         ) : null}
         {!narrow && showDebug ? (
@@ -1302,7 +1349,19 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF3D0',
   },
   barHintBody: { flex: 1 },
-  barHintClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' },
+  barHintSide: { alignSelf: 'stretch', justifyContent: 'space-between', paddingVertical: 4 },
+  barHintClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  barHintPeek: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: COLORS.border,
+    backgroundColor: '#FFFFFF',
+  },
+  barHintPeekText: { fontSize: 11, lineHeight: 13, fontWeight: '800', color: COLORS.ink, textAlign: 'center' },
   barHintCloseText: { fontSize: 20, fontWeight: '900', color: COLORS.ink },
   cameraFloat: {
     position: 'absolute',

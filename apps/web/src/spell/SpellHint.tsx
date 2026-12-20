@@ -29,9 +29,23 @@ export type SpellHintProps = {
    * frame, a smaller picture and no "Avoid" line, so it never grows the bar.
    */
   variant?: 'card' | 'bar';
+  /**
+   * False shows only the words for a single letter (the first step of the
+   * hint); the picture comes after. The 'card' variant then offers a Peek
+   * button; the 'bar' variant leaves that button to the page.
+   */
+  showPicture?: boolean;
+  onPeek?: () => void;
 };
 
-export function SpellHint({ letters, open, onOpen, variant = 'card' }: SpellHintProps): JSX.Element | null {
+export function SpellHint({
+  letters,
+  open,
+  onOpen,
+  variant = 'card',
+  showPicture = true,
+  onPeek,
+}: SpellHintProps): JSX.Element | null {
   if (letters.length === 0) return null;
   const bare = variant === 'bar';
 
@@ -62,9 +76,11 @@ export function SpellHint({ letters, open, onOpen, variant = 'card' }: SpellHint
     return (
       <View style={bare ? styles.bare : styles.card}>
         <View style={styles.row}>
-          <View style={[styles.pictureBox, bare && styles.pictureBoxBare]}>
-            <SignImage letter={first} width={size.width} height={size.height} />
-          </View>
+          {showPicture ? (
+            <View style={[styles.pictureBox, bare && styles.pictureBoxBare]}>
+              <SignImage letter={first} width={size.width} height={size.height} />
+            </View>
+          ) : null}
           <View style={styles.textColumn}>
             <Text style={styles.letterTitle}>{`Sign ${first}`}</Text>
             {lesson?.tip ? <Text style={[styles.tip, bare && styles.tipBare]}>{lesson.tip}</Text> : null}
@@ -73,6 +89,16 @@ export function SpellHint({ letters, open, onOpen, variant = 'card' }: SpellHint
             ) : null}
           </View>
         </View>
+        {!showPicture && !bare && onPeek ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Show the ${first} handshape picture`}
+            onPress={onPeek}
+            style={({ pressed }) => [styles.peekButton, pressed && styles.buttonPressed]}
+          >
+            <Text style={styles.peekButtonText}>👀 Peek at the picture</Text>
+          </Pressable>
+        ) : null}
       </View>
     );
   }
@@ -107,6 +133,21 @@ const styles = StyleSheet.create({
   },
   bare: {
     gap: 10,
+  },
+  peekButton: {
+    minHeight: 44,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: CARD_BORDER,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  peekButtonText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: INK,
   },
   closedCard: {
     alignItems: 'center',
