@@ -8,7 +8,8 @@ import {
 import type { Bindings } from "./bindings";
 import { callFireworks, type ChatMessage } from "./fireworks";
 
-export const CHATTY_TIME = { attemptMs: 8000, totalMs: 12000 };
+/** Most replies take 2-5 s. The rest can hang for minutes, so a fresh try beats waiting. */
+export const CHATTY_TIME = { attemptMs: 6000, totalMs: 12000 };
 
 const PART_GOALS = {
   beginning: "Make the player curious. Do not say why things are happening.",
@@ -31,9 +32,11 @@ Shape:
 
 Rules:
 - "prompt": 2 or 3 short sentences, under 50 words, in the present tense, speaking to the player as "you". One sentence must be a character speaking, in quotation marks, in a voice of their own. End on a moment that needs an answer. Do not list the choices.
+- When there is a problem in the story material, the prompt is about that problem, and says plainly what is going on. The odd thing belongs only in its own choice.
 - "choices": exactly 4, in the order A, B, C, D, each doing the job given for it.
 - "text": one short instruction of 4 to 12 words, such as "Bring the troll a cup of water." Choice A must contain a vivid word starting with A, choice B one starting with B, choice C one starting with C, and choice D one starting with D. Starting the sentence with that word is easiest: Ask, Answer, Aim, Admire / Bring, Borrow, Build, Bow / Check, Call, Climb, Copy / Dash, Dance, Draw, Drop, Dig.
 - "result": one sentence saying what happens at once. It must not solve the whole problem, and it must not skip ahead.
+- The choice that leaves must name the place it goes to, and its result shows the player happily setting off.
 - "remember": 0 to 2 new facts worth keeping, each under 12 words, or an empty list.
 - Use the story material in your own words. Never go past it or reveal what might come later.
 - Simple, everyday English. Funny and kind. No weapons, no violence, and nothing cruel or frightening.`;

@@ -322,6 +322,14 @@ export function readyScene(plan: TurnPlan): ChattyScene {
   return { id: plan.id, prompt: plan.prompt, choices, remember: [], source: 'ready' };
 }
 
+/** True when the text uses a telling word of the place's name ("cliffs" for "the Windy Cliffs"). */
+function namesPlace(text: string, place: string): boolean {
+  const said = new Set(text.toLowerCase().match(/[a-z]+/g) ?? []);
+  return (place.toLowerCase().match(/[a-z]+/g) ?? []).some(
+    (word) => word.length > 2 && word !== 'the' && said.has(word),
+  );
+}
+
 /** Checks a model reply against the plan and our rules. */
 export function sceneFromModel(
   raw: unknown,
@@ -373,9 +381,14 @@ export function sceneFromModel(
   }
   if (errors.length > 0) return { ok: false, errors };
 
-  const tail = /(?:^|[.!?]\s+)([^.!?]*\?)\s*$/.exec(prompt);
-  const alreadyAsks = tail !== null && /^what do you\b/i.test(tail[1]!.trim());
-  const finalPrompt = alreadyAsks ? prompt : `${prompt} What do you do?`;
+  // A travel choice must say where it goes, because the game really moves the player.
+  const travel = plan.choices.findIndex((choice) => choice.move === 'travel');
+  if (travel >= 0 && !namesPlace(texts[travel]!, plan.destination.name)) {
+    texts[travel] = plan.choices[travel]!.text;
+    results[travel] = plan.choices[travel]!.result;
+  }
+
+  const finalPrompt = prompt.endsWith('?') ? prompt : `${prompt} What do you do?`;
   const cues = findCues(texts);
   const choices: ChattyChoice[] = plan.choices.map((planned, index) => ({
     id: planned.id,

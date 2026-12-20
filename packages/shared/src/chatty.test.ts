@@ -288,14 +288,23 @@ describe('memory', () => {
 
 describe('sceneFromModel', () => {
   const state = startChatty('fantasy', 'middle', rng());
-  const plan = planTurn(state);
+  const planned = planTurn(state);
+  // Put the travel choice last, whatever the shuffle did, to match the reply below.
+  const ids = ['A', 'B', 'C', 'D'] as const;
+  const plan = {
+    ...planned,
+    choices: [...planned.choices]
+      .sort((a, b) => Number(a.move === 'travel') - Number(b.move === 'travel'))
+      .map((c, i) => ({ ...c, id: ids[i]! })),
+  };
+  const road = `Dash off to ${plan.destination.name}.`;
   const reply = {
     prompt: 'The troll coughs. "Do not laugh," he mutters.',
     choices: [
       { text: 'Ask him how long it has lasted.', result: 'He counts on his fingers.' },
       { text: 'Bring him a big cup of water.', result: 'He drinks it in one gulp.' },
       { text: 'Check the humming bell.', result: 'It hums louder.' },
-      { text: 'Dash off down the road.', result: 'Your boots fly.' },
+      { text: road, result: 'Your boots fly.' },
     ],
     remember: ['The troll has hiccups.', 'b', 'c'],
   };
@@ -315,9 +324,21 @@ describe('sceneFromModel', () => {
   });
 
   test('keeps a scene whose letter cues are missing', () => {
-    const choices = reply.choices.map((c, i) => (i === 3 ? { ...c, text: 'Run off along the road.' } : c));
+    const choices = reply.choices.map((c, i) => (i === 3 ? { ...c, text: `Run to ${plan.destination.name}.` } : c));
     const made = sceneFromModel({ ...reply, choices }, plan);
     expect(made.ok && made.scene.choices.every((c) => c.cue === undefined)).toBe(true);
+  });
+
+  test('does not ask twice', () => {
+    const made = sceneFromModel({ ...reply, prompt: 'The troll coughs. What will you do?' }, plan);
+    expect(made.ok && made.scene.prompt).toBe('The troll coughs. What will you do?');
+  });
+
+  test('a travel choice always says where it goes', () => {
+    const choices = reply.choices.map((c, i) => (i === 3 ? { text: 'Draw a picture.', result: 'It is lovely.' } : c));
+    const made = sceneFromModel({ ...reply, choices }, plan);
+    expect(made.ok && made.scene.choices[3]!.text).toBe(plan.choices[3]!.text);
+    expect(made.ok && made.scene.choices[3]!.result).toBe(plan.choices[3]!.result);
   });
 
   test('says what is wrong with an unusable reply', () => {
