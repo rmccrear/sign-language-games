@@ -8,16 +8,19 @@ import {
   gradeInContext,
   holdStep,
   initialHold,
+  initialMistake,
   initialMotion,
   isMotionLetter,
   makeHand,
   makeMotionHand,
+  mistakeStep,
   motionStep,
   rankInContext,
   type ContextGrade,
   type HandLandmarks,
   type HoldState,
   type LetterScore,
+  type MistakeState,
   type MotionLetter,
   type MotionState,
   type ScoreSmoother,
@@ -100,6 +103,8 @@ export type UseSignInputResult = {
   simulated: SignLetter | null;
   /** True while waiting for the hand to be released after a requireRelease reset. */
   waitingForRelease: boolean;
+  /** True once a hand stayed in view without matching for MISTAKE_MS since the last confirm or reset. */
+  mistake: boolean;
   reset: (opts?: UseSignInputResetOptions) => void;
 };
 
@@ -175,6 +180,8 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
   const lastGradesRef = useRef<ContextGrade[]>([]);
   /** One MotionState per motion letter currently asked for. */
   const motionStatesRef = useRef<Map<MotionLetter, MotionState>>(new Map());
+  /** Mistake detection state: a hand in view that does not match for MISTAKE_MS. */
+  const mistakeRef = useRef<MistakeState>(initialMistake());
 
   // --- release gate state (used after reset({ requireRelease: true })) -----
   const waitingRef = useRef(false);
@@ -201,6 +208,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
   const [motion, setMotion] = useState<MotionState | null>(null);
   const [simulated, setSimulated] = useState<SignLetter | null>(null);
   const [waitingForRelease, setWaitingForRelease] = useState(false);
+  const [mistake, setMistake] = useState(false);
 
   // --- release-gate watchdog helpers ---------------------------------------
   const clearReleaseTimer = useCallback(() => {
@@ -263,6 +271,12 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
         // A moving hand is not holding a still letter: with J also possible, I
         // only counts while the hand stays put.
         if (done || drawing) {
+          mistakeRef.current = mistakeStep(mistakeRef.current, {
+            handSeen: hand !== null,
+            matching: true,
+            now,
+          });
+          setMistake(mistakeRef.current.mistake);
           smoother.reset();
           holdRef.current = initialHold();
           lastConfirmedRef.current = null;
@@ -277,6 +291,8 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
             const start = attemptStartRef.current;
             attemptStartRef.current = null;
             motionStatesRef.current = new Map();
+            mistakeRef.current = initialMistake();
+            setMistake(false);
             onConfirmRef.current?.(done.letter, done.strokeMs, start !== null ? now - start : 0, {
               letter: done.letter,
               tier: 'exact',
@@ -388,6 +404,18 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
         attemptStartRef.current = null;
       }
 
+      // --- mistake detection -------------------------------------------------
+      // Only frames that got past the release gate count: a held hand while
+      // waiting for release is not the player being stuck.
+      mistakeRef.current = mistakeStep(mistakeRef.current, {
+        handSeen: hand !== null,
+        matching:
+          (topLetter !== null && topScore >= MATCH_THRESHOLD) ||
+          shown?.phase === 'drawing',
+        now,
+      });
+      setMistake(mistakeRef.current.mistake);
+
       // attemptStart = first non-null hand frame after enable/reset/confirm.
       if (hand && attemptStartRef.current === null) {
         attemptStartRef.current = now;
@@ -427,6 +455,8 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
               : latestGrade.tier === 'miss'
                 ? { ...latestGrade, tier: 'close' }
                 : latestGrade;
+          mistakeRef.current = initialMistake();
+          setMistake(false);
           onConfirmRef.current?.(next.confirmed, holdMs, totalMs, confirmGrade);
           lastConfirmedRef.current = next.confirmed;
           lastFireAtRef.current = now;
@@ -448,6 +478,8 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
               : latestGrade.tier === 'miss'
                 ? { ...latestGrade, tier: 'close' }
                 : latestGrade;
+          mistakeRef.current = initialMistake();
+          setMistake(false);
           onConfirmRef.current?.(next.confirmed, holdMs, undefined, confirmGrade);
           lastFireAtRef.current = now;
         }
@@ -474,6 +506,8 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
       releaseStartRef.current = null;
       lastGradesRef.current = [];
       motionStatesRef.current.clear();
+      mistakeRef.current = initialMistake();
+      setMistake(false);
 
       smootherRef.current?.reset();
       setScores([]);
@@ -588,6 +622,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
     motion,
     simulated,
     waitingForRelease,
+    mistake,
     reset,
   };
 }

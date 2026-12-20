@@ -1,5 +1,6 @@
 import { genreScenes, getGenre, type GenreId } from './genres';
 import { SIGN_LETTERS, type SignLetter } from './hand';
+import { spellingScenes } from './spelling-story';
 
 export type StoryChoiceId = 'A' | 'B' | 'C' | 'D';
 
@@ -164,7 +165,7 @@ const SCENES: Record<string, StoryScene> = {
 export const scenes: readonly StoryScene[] = Object.values(SCENES);
 
 export function getScene(id: string): StoryScene | undefined {
-  return SCENES[id];
+  return SCENES[id] ?? spellingScenes.find((scene) => scene.id === id);
 }
 
 /** Ids of a genre's collectible endings: the scenes its opening choices lead to. */

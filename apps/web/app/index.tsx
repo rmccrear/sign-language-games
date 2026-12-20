@@ -232,6 +232,16 @@ export default function Home() {
             <Text style={styles.modeArrow}>→</Text>
           </Pressable>
         </Link>
+        <Link href="/story?story=spelling" asChild>
+          <Pressable style={StyleSheet.flatten([styles.card, styles.modeCard])} accessibilityRole="link">
+            <Text style={styles.modeEmoji}>🔤</Text>
+            <View style={styles.modeText}>
+              <Text style={styles.modeTitle}>Spelling Stories</Text>
+              <Text style={styles.modeDesc}>Advanced: spell a word to choose</Text>
+            </View>
+            <Text style={styles.modeArrow}>→</Text>
+          </Pressable>
+        </Link>
       </View>
 
       <Text style={styles.endings}>🏁 Endings collected: {progress.endings.length}</Text>
