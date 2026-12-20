@@ -31,7 +31,6 @@ import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -45,7 +44,8 @@ import { HandCamera } from '../../src/hand/HandCamera';
 import { motionCue, motionTrail } from '../../src/hand/motionCue';
 import { useSignInput } from '../../src/hand/useSignInput';
 import { postJSON } from '../../src/lib/api';
-import { SIGN_ASPECT, SIGN_IMAGES, fitSign } from '../../src/lib/signImages';
+import { SignImage } from '../../src/lib/SignImage';
+import { SIGN_ASPECT, fitSign } from '../../src/lib/signImages';
 import { useProgress } from '../../src/progress/ProgressProvider';
 import XpToast from '../../src/progress/XpToast';
 import { SpellHint } from '../../src/spell/SpellHint';
@@ -485,7 +485,7 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
     const nextLetter = word[spell.typed.length];
     if (nextLetter === undefined || !isSignLetter(nextLetter)) return null;
     if (signPhase(progress.deck[nextLetter]) !== 1) return null;
-    return { letter: nextLetter, source: SIGN_IMAGES[nextLetter], ...fitSign(nextLetter, 40, 40) };
+    return { letter: nextLetter, ...fitSign(nextLetter, 40, 40) };
   };
 
   /**
@@ -825,11 +825,10 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
                               ]}
                             >
                               {showPicture ? (
-                                <Image
-                                  source={SIGN_IMAGES[id]}
-                                  style={pictureSize}
-                                  resizeMode="contain"
-                                  accessibilityLabel={`ASL letter ${id} handshape`}
+                                <SignImage
+                                  letter={id}
+                                  width={pictureSize.width}
+                                  height={pictureSize.height}
                                 />
                               ) : (
                                 <View
