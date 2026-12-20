@@ -14,7 +14,7 @@ export const CHATTY_TIME = { attemptMs: 6000, totalMs: 12000 };
 const PART_GOALS = {
   beginning: "Make the player curious. Do not say why things are happening.",
   middle: "Add a hitch or turn the truth over. Do not solve it.",
-  end: "This is the big moment. Stop just before it is settled.",
+  end: "This is the big moment. The prompt stops just before it is settled, and this time the result of each choice that deals with the plot shows it working.",
 } as const;
 
 const MAX_ATTEMPTS = 2;
@@ -35,7 +35,7 @@ Rules:
 - When there is a problem in the story material, the prompt is about that problem, and says plainly what is going on. The odd thing belongs only in its own choice.
 - "choices": exactly 4, in the order A, B, C, D, each doing the job given for it.
 - "text": one short instruction of 4 to 12 words, such as "Bring the troll a cup of water." Choice A must contain a vivid word starting with A, choice B one starting with B, choice C one starting with C, and choice D one starting with D. Starting the sentence with that word is easiest: Ask, Answer, Aim, Admire / Bring, Borrow, Build, Bow / Check, Call, Climb, Copy / Dash, Dance, Draw, Drop, Dig.
-- "result": one sentence saying what happens at once. It must not solve the whole problem, and it must not skip ahead.
+- "result": one sentence saying what happens at once. Unless the story part says otherwise, it must not solve the whole problem or skip ahead.
 - The choice that leaves must name the place it goes to, and its result shows the player happily setting off.
 - "remember": 0 to 2 new facts worth keeping, each under 12 words, or an empty list.
 - Use the story material in your own words. Never go past it or reveal what might come later.

@@ -41,6 +41,7 @@ out `genre` to open that mode's genre picker.
 | 🎯 **Hold It!** | Make the sign on webcam and hold it for 1 second, or draw it for J and Z. Each attempt lasts 10 seconds (20 for J and Z), with a hint and a retry if it doesn't match. |
 | 🧠 **From Memory** | Sign letters you've learned with the picture hidden. They come back after 1, 3, 7, 14 and 30 days. |
 | 📖 **Sign Stories** | Choose what happens in a story by signing. One letter per choice. Five genres: Fantasy, Space, Mystery, Spooky and Everyday. |
+| 💬 **Chatty Stories** | Wander an open-ended fantasy or space world that a Fireworks model writes as you go. It remembers what you did, and small plots begin, end and make way for new ones. |
 | 🔤 **Spelling Stories** | Advanced: fingerspell a whole word to choose. Six genres, each a branching story in eight chapters with four endings. |
 
 - **All 26 letters in eight packs:** A B C D → O L I Y F G → T S E → U H W →
@@ -120,7 +121,7 @@ To reproduce this, follow [docs/calibration.md](docs/calibration.md), then run
 
 ## How it uses Fireworks Nexus
 
-**Model setting:** `auto` (Nexus Auto) for both uses below.
+**Model setting:** `auto` (Nexus Auto) for every use below.
 
 1. **In the game.** Sign Stories asks Nexus Auto to write new story scenes. The
    Worker checks each scene before a player sees it: four choices with
@@ -129,7 +130,12 @@ To reproduce this, follow [docs/calibration.md](docs/calibration.md), then run
    so they start without waiting and don't depend on the model. Spelling Stories
    is fully bundled: Fireworks wrote it ahead of time, and tests check that every
    word uses only its chapter's letters.
-2. **Building it.** Claude Code sent scoped coding tasks to Nexus Auto with
+2. **In Chatty Stories.** Nexus Auto writes every scene. Our code picks the place,
+   the plot and which part of it (beginning, middle or end) the model may see. In
+   a 30-turn live test on Dec 19, all 30 were usable, at a median of 1.8 seconds. Calls
+   that hang are cut off, and a ready-written scene takes over. See
+   [docs/chatty-stories.md](docs/chatty-stories.md).
+3. **Building it.** Claude Code sent scoped coding tasks to Nexus Auto with
    [`scripts/fw-task.ts`](scripts/fw-task.ts), which runs a spec → generate →
    typecheck and test → feedback loop. Nexus routed them to DeepSeek and GLM
    models.

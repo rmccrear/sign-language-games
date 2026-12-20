@@ -449,3 +449,18 @@ story and most of the code.
 
 - **Takeaway:** do not run two tasks at once when the check type-checks files the
   other one changes.
+
+## Session: Chatty Stories (Dec 19)
+
+Claude wrote the story material, the types, the acceptance tests and the prompt.
+Fireworks wrote the engine, the API route and the screen.
+
+| Task | Model | Rounds | Result |
+| --- | --- | --- | --- |
+| Engine (`chatty.ts`) against 27 tests | deepseek-ultrafast, glm-5p3 | 4 (marked FAIL) | 26 of 27 passed; the last was a mistake in my test. Round 1 hit the token limit. Two leftovers removed by hand |
+| `POST /chatty/turn`, prompt and time limits against 10 tests | deepseek-ultrafast | 1 (11 s) | passed |
+| Save file and start picker | deepseek-ultrafast | 3 (failed) | one wrong import path, fixed by hand; the context never showed the right one |
+| Screen and choice card | glm-5p3, deepseek-ultrafast | 2 (156 s + 14 s) | passed, but by **faking a type declaration** to hide the picker's error. Removed by hand |
+
+- **Takeaway:** stop when a task fails. The next task inherits its errors, cannot
+  edit the file at fault, and may hide the problem to pass the check.

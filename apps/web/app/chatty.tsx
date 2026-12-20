@@ -482,14 +482,13 @@ function ChattyPlayer({ initial, onLeave }: ChattyPlayerProps) {
           </View>
           <Text style={styles.subtitle}>{trail}</Text>
 
-          {recapText !== '' ? (
-            <View style={styles.promptCard}>
-              <Text style={styles.cardTitle}>The story so far</Text>
-              <Text style={styles.recapText}>{recapText}</Text>
-            </View>
-          ) : null}
-
           <View style={styles.main}>
+            {recapText !== '' ? (
+              <View style={styles.promptCard}>
+                <Text style={styles.cardTitle}>The story so far</Text>
+                <Text style={styles.recapText}>{recapText}</Text>
+              </View>
+            ) : null}
             {ending ? (
               <>
                 <View style={styles.outcomeCard}>

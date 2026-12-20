@@ -1,6 +1,35 @@
-# Chatty Stories: plan for an open-ended mode
+# Chatty Stories: an open-ended mode
 
-**Status: plan only, nothing is built.** Written Dec 19, 2026 on branch `open-world`.
+**Status: steps 1–4 are built** (Dec 19, 2026). Step 5 is not. This began as the
+plan; where the build differs, "As built" below is right.
+
+## As built
+
+- **Endings never reach the model.** The climax is the last scene it writes. The
+  ending is our own text from the plot, so it cannot be given away early.
+- **Code finds the letter cues** ("B for Boo") in the model's sentences instead of
+  asking for them. A scene without all four simply shows none.
+- **Wandering scenes** offer one way back to the plot, one chat, one odd thing and
+  one trip. Plot scenes offer two plot moves instead of a chat.
+- **Signing A continues** after an ending, and a new plot opens in the same place.
+- **A travel choice that does not name its place** is replaced with our own wording,
+  because the game really does move the player.
+- **Time limits** are 6 s per try and 12 s in total. The rate limit is 12 a minute.
+- **A shared link never wipes a saved story.** `?world=space&part=middle` starts
+  there only if that world has no save; otherwise the start screen opens.
+- **Items held** were left out; facts cover them.
+
+Live runs with `bun scripts/chatty-eval.ts`, each playing real games:
+
+| Run | Written live | Median | Slowest | Change before it |
+| --- | --- | --- | --- | --- |
+| 1 | 16 of 18 | 3.4 s | 12.0 s | first version |
+| 2 | 16 of 18 | 2.1 s | 12.0 s | shorter tries, clearer travel and openings |
+| 3 | 30 of 30 | 1.8 s | 4.1 s | wording only |
+
+The turns that failed in runs 1 and 2 were slow calls that were cut off, and the
+ready scene was used. Run 3's perfect score is probably partly a quieter service.
+The runs check the rules, not how good the writing is.
 
 ## The idea
 
@@ -155,6 +184,8 @@ needs. `callFireworks` gains a timeout, which would also help Sign Stories.
 
 ## Build order
 
+Steps 1–4 are done.
+
 1. **Material:** the two world packs and a checker. Every exit leads somewhere,
    every entry has three parts, and nothing is scary or cruel.
 2. **Engine:** state, selector, pacing and fallback. At this point the mode can be
@@ -180,7 +211,7 @@ the specs and reviews, and the work lands as a PR with a "What Fireworks did" se
 - **Sameness.** Four plots per world will repeat. Places, oddities and memory hide
   that for a while; more plots are the real fix.
 
-## Assumptions to confirm
+## Assumptions made
 
 - "Select beginning, middle or end" means both automatic pacing and a choice for
   the player at the start.
