@@ -1,7 +1,8 @@
 import type { JSX } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LESSONS, type SignLetter } from '@sign-language-games/shared';
-import { SIGN_IMAGES, fitSign } from '../lib/signImages';
+import { SignImage } from '../lib/SignImage';
+import { fitSign } from '../lib/signImages';
 
 const INK = '#2B2D42';
 const MUTED = '#8A7F70';
@@ -53,12 +54,7 @@ export function SpellHint({ letters, open, onOpen }: SpellHintProps): JSX.Elemen
       <View style={styles.card}>
         <View style={styles.row}>
           <View style={styles.pictureBox}>
-            <Image
-              source={SIGN_IMAGES[first]}
-              style={{ width: size.width, height: size.height }}
-              resizeMode="contain"
-              accessibilityLabel={`ASL letter ${first} handshape`}
-            />
+            <SignImage letter={first} width={size.width} height={size.height} />
           </View>
           <View style={styles.textColumn}>
             <Text style={styles.letterTitle}>{`Sign ${first}`}</Text>
@@ -80,12 +76,7 @@ export function SpellHint({ letters, open, onOpen }: SpellHintProps): JSX.Elemen
           return (
             <View key={letter} style={styles.tile}>
               <View style={styles.tilePictureBox}>
-                <Image
-                  source={SIGN_IMAGES[letter]}
-                  style={{ width: size.width, height: size.height }}
-                  resizeMode="contain"
-                  accessibilityLabel={`ASL letter ${letter} handshape`}
-                />
+                <SignImage letter={letter} width={size.width} height={size.height} />
               </View>
               <Text style={styles.tileLetter}>{letter}</Text>
             </View>

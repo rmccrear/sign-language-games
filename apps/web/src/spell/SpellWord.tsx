@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
-import type { ImageSourcePropType } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { SignLetter } from '@sign-language-games/shared';
+import { SignImage } from '../lib/SignImage';
 
 export type SpellWordProps = {
   word: string;
@@ -12,7 +12,7 @@ export type SpellWordProps = {
   active: boolean;
   accent: string;
   /** Optional picture hint for this word's NEXT letter (when the player has not learned it from memory yet). */
-  nextHint?: { letter: SignLetter; source: ImageSourcePropType; width: number; height: number } | null;
+  nextHint?: { letter: SignLetter; width: number; height: number } | null;
   compact?: boolean;
 };
 
@@ -79,12 +79,7 @@ export function SpellWord({
       })}
       {active && nextHint ? (
         <View style={styles.hintColumn}>
-          <Image
-            source={nextHint.source}
-            style={{ width: nextHint.width, height: nextHint.height }}
-            resizeMode="contain"
-            accessibilityLabel={`ASL letter ${nextHint.letter} handshape`}
-          />
+          <SignImage letter={nextHint.letter} width={nextHint.width} height={nextHint.height} />
           <Text style={styles.hintCaption}>{`next: ${nextHint.letter}`}</Text>
         </View>
       ) : null}
