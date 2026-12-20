@@ -48,6 +48,7 @@ import { SignImage } from '../../src/lib/SignImage';
 import { SIGN_ASPECT, fitSign } from '../../src/lib/signImages';
 import { useProgress } from '../../src/progress/ProgressProvider';
 import XpToast from '../../src/progress/XpToast';
+import { LetterBurst, type Burst } from '../../src/spell/LetterBurst';
 import { SpellHint } from '../../src/spell/SpellHint';
 import { SpellWord, type SpellWordProps } from '../../src/spell/SpellWord';
 import { GenrePicker } from '../../src/story/GenrePicker';
@@ -168,6 +169,7 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
   const [peeked, setPeeked] = useState<ReadonlySet<StoryChoiceId>>(new Set());
   const [spell, setSpell] = useState<SpellState | null>(null);
   const [spellTiers, setSpellTiers] = useState<('exact' | 'close')[]>([]);
+  const [burst, setBurst] = useState<Burst | null>(null);
   const [coach, setCoach] = useState<string | null>(null);
   const [ended, setEnded] = useState<string | null>(null);
   const [spelled, setSpelled] = useState<string[]>([]);
@@ -411,6 +413,9 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
       dispatch({ type: 'sign-confirmed', letter, ms: 0, source: 'spell', exact: tier === 'exact' });
       setSpell(next);
       setSpellTiers((t) => [...t, tier]);
+      // Celebrate the accepted letter: a burst grows out of the centre of
+      // the screen (a fresh id replays it, even for the same letter twice).
+      setBurst((b) => ({ id: (b?.id ?? 0) + 1, letter, tier }));
 
       if (tier === 'close') {
         const hint0 = grade?.hints[0];
@@ -456,6 +461,7 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
     setEnded(null);
     setStoryBreak(null);
     setSpelled([]);
+    setBurst(null);
     setStep(1);
     setPeeked(new Set());
     setScene(getScene(introSceneId) ?? null);
@@ -998,6 +1004,7 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
       ) : null}
 
       <XpToast amount={xpToast ? xpToast.xp : 0} visible={xpToast !== null} />
+      {spellMode ? <LetterBurst burst={burst} /> : null}
     </View>
   );
 }
