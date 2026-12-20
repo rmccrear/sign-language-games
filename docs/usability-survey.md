@@ -57,7 +57,7 @@ Sizes: phone 375x812, tablet upright 768x1024, tablet sideways 1024x768, laptop
 | Home: games | Sign Cards, Hold It!, Sign Stories, Spelling Stories | Before | 0 of 4 | 0 of 4 | 0 of 4 | 0 of 4 |
 | | | After | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 |
 | Home: open letters, packs 1 and 2 open | 10 letters | Before | 4 of 10 | 10 of 10 | 4 of 10 | 4 of 10 |
-| | | After | **0 of 10** | **8 of 10** | **0 of 10** | **0 of 10** |
+| | | After | **0 of 10** | **4 of 10** | **0 of 10** | **0 of 10** |
 | Sign Cards | Previous, Practice, Next | Before | Practice hidden | All | Practice hidden | Practice hidden |
 | | | After | All | All | All | All |
 | Sign Cards, unknown letter | 26 letters | Before | 6 of 26 | 12 of 26 | 16 of 26 | 16 of 26 |
@@ -82,10 +82,17 @@ Sizes: phone 375x812, tablet upright 768x1024, tablet sideways 1024x768, laptop
 | | | After | All | All | All | All |
 | Contribute: form | 5 answers, consent, Start | Before | Start hidden | All | All | All |
 | | | After | All | All | All | All |
+| Sign Stories: first scene | Generate new scene | Before | Hidden | Hidden | Hidden | Hidden |
+| | | After | Visible | Visible | Visible | Visible |
 | Contribute: recording | 26 letters, 3 kinds, Record | Before | Record hidden | All | Record hidden | Record hidden |
 | | | After | All | All | All | All |
+| Contribute: recording, other states (Common mistake, Not a sign, J, message after a take) | Record | Before | Not measured | Not measured | Not measured | Not measured |
+| | | After | Visible | Visible | Visible | Visible |
 | Contribute: reviewing a take | Save, Discard | Before | Not measured | Not measured | Not measured | Not measured |
 | | | After | All | All | All | All |
+
+The "More below" button has its own strip under the page, so it never covers
+anything.
 
 What is still hidden, and why:
 
@@ -94,17 +101,30 @@ What is still hidden, and why:
   letter.
 - **Spelling Stories, chapters 6 and 7, phone:** the longer story text pushes the
   last choice down. A "More choices" button shows.
+- **Spelling Stories with the hint showing, phone:** the hint takes room beside
+  the camera, which pushes one or two choices down. The "More choices" button
+  shows.
 - **Contribute:** Download and Clear are below the fold at every size. They are
   extras, not choices needed to record.
 
 Spelling Stories was measured in the Spooky story. Other stories have different
 text lengths. Letters A to D were set as already practiced.
 
+**Corrected Dec 20, after review.** An earlier version of this page was wrong in
+four places, all now fixed in the app:
+
+- Contribute showed Record on every size only in the default state. With "Not a
+  sign" chosen on a phone, the "More below" button covered it.
+- "Generate new scene" was hidden in Sign Stories but not listed.
+- The Hint button (about 36 px) and the note box (about 41 px) were smaller than
+  the 44 px claimed.
+- On a phone, the "More choices" button did not show in chapters 6 and 7.
+
 ## 3. Everything found
 
-- 24 findings fixed in this PR. One high-severity finding is left: on a phone
+- 27 findings fixed in this PR. One high-severity finding is left: on a phone
   without a camera, three games cannot be played (24).
-- 10 findings left for later, ranked in the second table.
+- 11 findings left for later, ranked in the second table.
 
 ## Fixed in this PR
 
@@ -128,12 +148,15 @@ text lengths. Letters A to D were set as already practiced.
 | 16 | Stories, server unreachable | all | Showed the raw text "Failed to fetch". | Means nothing to a player. | Plain message with what to do. | Medium | S |
 | 17 | Contribute, first page | phone | Start was below the bottom, with no hint (872 in 748). | Looks like a dead end. | Tighter form that fits one screen. | Medium | S |
 | 18 | Result after a hold | all | The buttons had no button role. | Screen readers did not announce them as buttons. | Role added. | Medium | S |
-| 19 | Various | phone | Small targets: "or tap" 96x14, peek 49x19, Change story 102x29, "I'm ready" 88x27, close feedback 14x22, Try again 25 to 33 high. | Easy to miss with a thumb. | At least 44 px. | Medium | S |
+| 19 | Various | phone | Small targets: "or tap" 96x14, peek 49x19, Change story 102x29, "I'm ready" 88x27, close feedback 14x22, Try again 25 to 33 high. | Easy to miss with a thumb. | At least 44 px, apart from the header back arrow (30). Includes the Hint button and the note box. | Medium | S |
 | 20 | Home, locked packs | all | Each locked pack took as much room as an open one. | Made the page long. | One row each. Trade-off: locked packs no longer show hand pictures. | Low | S |
 | 21 | Home tips, taglines, small labels | all | Pale text, contrast as low as 1.91 (4.5 is the usual minimum). | Hard to read. | Darker text on the pages changed here. | Low | S |
 | 22 | Stories | all | The page title was repeated under the header. | Used space the choices needed. | Title only in the header. | Low | S |
 | 23 | Contribute, camera blocked | phone | The message ran into the frame-rate badge. | Untidy. | Message starts below it. | Low | S |
 | 27 | Contribute, recording and reviewing | all but tablet upright | Record was far below the letters (958 px down on a phone). | Every take needed scrolling. | Letters, camera and Record fit one screen, side by side when wide. Save takes Record's place after a take. | Medium | M |
+| 35 | Any page with "More below" | all | The button floated over the page and could cover a control, such as Record. This PR had introduced it. | A tap hit the wrong thing. | It has its own strip under the page. | High | S |
+| 36 | Hold It! and From Memory | tablet | Turning the tablet restarted the camera while the clock ran. This PR had introduced it. | Lost time and tracking. | One layout that only changes styles, so the camera stays. | High | S |
+| 37 | Sign Stories | all | "Generate new scene" was below the choices, off screen, with no hint. | Easy to miss. | Moved to the top of the story card. A failure message now shows at the top too. | Medium | S |
 
 ## Left for later
 
@@ -142,6 +165,7 @@ text lengths. Letters A to D were set as already practiced.
 | 24 | Hold It!, From Memory, Spelling Stories | phone | Without a camera there is nothing to do. The tip says to hold a key, but phones have no keyboard. (Letter stories can be tapped.) | A player who blocks the camera is stuck, with misleading advice. | Decide on a no-camera mode, and hide the keyboard tip on phones. | High | L |
 | 25 | Buttons and badges | all | White text on teal is 2.17, on coral 2.78, on blue 3.48. | Below the usual 4.5 minimum. | Darken the palette in one go. | Medium | M |
 | 26 | Spelling Stories, chapters 6 and 7 | phone | The fourth choice still needs a short scroll. | Less quick to compare. | Shorter story text, or smaller cards. | Low | S |
+| 38 | Spelling Stories, hint showing | phone | The hint pushes one or two choices down, with the "More choices" button. | Harder to compare while stuck. | Show the hint over the camera instead. | Low | M |
 | 28 | Camera games, camera blocked | all | Still says "Show your hand". | Contradicts the camera message. | Pause the prompt until the camera works. | Medium | S |
 | 29 | Result after a hold | all | Keyboard focus stays behind the overlay. | Keyboard and screen-reader players lose their place. | Move focus to the overlay. | Medium | S |
 | 30 | Header back arrow | all | 30x30 target. | Small for a thumb; Home now sits beside it. | Custom back button. | Low | S |
@@ -158,3 +182,6 @@ shows a focus ring.
 - A real camera, a real hand, a real phone or tablet, or a screen reader.
 - Pages while the hand tracker is still loading.
 - A live AI scene past the opening ones, since no story server was running.
+  "Generate new scene" was tested with a stand-in reply and with a failure.
+- The camera surviving a turn of the tablet was checked by the video element
+  staying the same, with the camera blocked, not with a live picture.
