@@ -39,7 +39,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     if (status !== 'sending') setStatus('editing');
   };
 
-  const toggle = () => setOpen((o) => !o);
+  const toggle = () => (open ? close() : setOpen(true));
 
   return (
     <FeedbackContext.Provider value={{ toggle }}>

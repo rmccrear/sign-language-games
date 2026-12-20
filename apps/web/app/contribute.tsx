@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -20,6 +19,7 @@ import {
   type SignerFluency,
 } from '@sign-language-games/shared';
 import HandCamera from '../src/hand/HandCamera';
+import { PageScroll } from '../src/nav/PageScroll';
 import useTakeRecorder from '../src/contribute/useTakeRecorder';
 import {
   addLocalTake,
@@ -181,13 +181,13 @@ export default function ContributeScreen() {
 
   if (profile === null) {
     return (
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+      <PageScroll contentContainerStyle={styles.scrollContent}>
         <View style={styles.page}>
           <View style={styles.card}>
             <Text style={styles.title}>Loading…</Text>
           </View>
         </View>
-      </ScrollView>
+      </PageScroll>
     );
   }
 
@@ -213,7 +213,7 @@ export default function ContributeScreen() {
   const sessionTotal = sessionEntries.reduce((sum, [, count]) => sum + count, 0);
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+    <PageScroll contentContainerStyle={styles.scrollContent}>
       <View style={styles.page}>
         {step === 'intro' ? (
           <View style={styles.card}>
@@ -533,16 +533,15 @@ export default function ContributeScreen() {
           </View>
         )}
       </View>
-    </ScrollView>
+    </PageScroll>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { backgroundColor: '#FFF9EC', flex: 1 },
   scrollContent: {
     alignItems: 'center',
     padding: 20,
-    paddingBottom: 48,
+    paddingBottom: 32,
   },
   page: { width: '100%', maxWidth: 720, gap: 16 },
   card: {
@@ -576,7 +575,7 @@ const styles = StyleSheet.create({
   privacyLine: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#2EC4B6',
+    color: '#17746C',
     marginTop: 8,
   },
   question: {
@@ -592,7 +591,8 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#F0E6D2',
     backgroundColor: '#FFF9EC',
-    paddingVertical: 8,
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 14,
   },
   pillSelected: { backgroundColor: '#3A86FF', borderColor: '#3A86FF' },
@@ -601,7 +601,8 @@ const styles = StyleSheet.create({
   consentRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 20,
+    marginTop: 14,
+    minHeight: 44,
     gap: 10,
   },
   checkbox: {
@@ -654,7 +655,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   headerTitle: { flex: 1, fontSize: 18, fontWeight: '900', color: '#2B2D42' },
-  linkButtonWrap: { paddingVertical: 4, paddingHorizontal: 4 },
+  linkButtonWrap: { paddingVertical: 14, marginVertical: -10, paddingHorizontal: 4 },
   linkButton: {
     fontSize: 14,
     fontWeight: '800',

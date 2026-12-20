@@ -1,4 +1,4 @@
-import { useImperativeHandle, useRef, useState, type ComponentRef, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type ComponentRef, type Ref } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -12,19 +12,26 @@ import {
 } from 'react-native';
 
 export type PageScrollHandle = { scrollToTop: () => void };
-export type PageScrollProps = ScrollViewProps & { ref?: Ref<PageScrollHandle> };
+export type PageScrollProps = ScrollViewProps & {
+  ref?: Ref<PageScrollHandle>;
+  moreLabel?: string;
+  /** Height at the end of the page that is not worth the pill (help text, for example). */
+  extraBelow?: number;
+};
 
 type ScrollViewInstance = ComponentRef<typeof ScrollView>;
 
 const MORE_THRESHOLD = 40;
 
 /**
- * ScrollView wrapper that shows a "More below" pill while more than 40px of
- * content is hidden below the viewport, and exposes scrollToTop via ref.
+ * ScrollView wrapper that shows a "More below" pill at the top of a page whose
+ * content runs past the bottom of the screen, and exposes scrollToTop via ref.
  */
 export function PageScroll({
   ref,
   children,
+  moreLabel = 'More below',
+  extraBelow = 0,
   onLayout,
   onContentSizeChange,
   onScroll,
@@ -38,9 +45,14 @@ export function PageScroll({
 
   const update = () => {
     const hidden = contentH.current - viewportH.current - offsetY.current;
-    const next = hidden > MORE_THRESHOLD;
+    // Once the player has scrolled they know there is more, so the pill gets out of the way.
+    const atTop = offsetY.current < MORE_THRESHOLD;
+    const next = atTop && hidden > extraBelow + MORE_THRESHOLD;
     setMore((prev) => (prev === next ? prev : next));
   };
+
+  // The extras are measured after the page is laid out.
+  useEffect(update, [extraBelow]);
 
   useImperativeHandle(
     ref,
@@ -91,7 +103,7 @@ export function PageScroll({
             }
             style={styles.pill}
           >
-            <Text style={styles.pillText}>↓ More below</Text>
+            <Text style={styles.pillText}>↓ {moreLabel}</Text>
           </Pressable>
         </View>
       ) : null}

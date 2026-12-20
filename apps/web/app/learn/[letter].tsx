@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 16,
-    paddingBottom: 72,
+    paddingBottom: 32,
     alignItems: 'center',
   },
   card: {

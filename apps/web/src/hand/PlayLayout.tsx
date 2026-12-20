@@ -31,7 +31,8 @@ export function PlayLayout({ lead, camera, extra }: PlayLayoutProps) {
 
   return (
     <View style={styles.page}>
-      <PageScroll contentContainerStyle={styles.scrollContent}>
+      {/* No "more below" pill: only hints are ever below, and it would pop up mid-sign. */}
+      <PageScroll contentContainerStyle={styles.scrollContent} extraBelow={Infinity}>
         {beside ? (
           <View style={styles.row}>
             <View style={{ width: besideCameraWidth }}>{camera}</View>
@@ -62,7 +63,7 @@ export function PlayLayout({ lead, camera, extra }: PlayLayoutProps) {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#FFF9EC' },
-  scrollContent: { padding: PAD, paddingBottom: 72 },
+  scrollContent: { padding: PAD, paddingBottom: 32 },
   row: {
     flexDirection: 'row',
     gap: GAP,

@@ -207,7 +207,7 @@ export function GenrePicker({ mode, endings, onPick, onMode }: GenrePickerProps)
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { padding: 16, paddingBottom: 72, alignItems: 'center' },
+  scroll: { padding: 16, paddingBottom: 32, alignItems: 'center' },
 
   tablist: { flexDirection: 'row', gap: 8, width: '100%', maxWidth: 760 },
   tab: {
@@ -218,7 +218,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: 8,
     paddingHorizontal: 8,
   },

@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 24,
     paddingTop: 14,
-    paddingBottom: 72,
+    paddingBottom: 32,
     gap: 6,
   },
   emoji: { fontSize: 30, marginBottom: 0 },
@@ -331,7 +331,7 @@ const styles = StyleSheet.create({
   memoryLink: {
     marginTop: 0,
     marginBottom: -8,
-    paddingVertical: 12,
+    paddingVertical: 15,
     fontSize: 13,
     fontWeight: '700',
     color: '#3A86FF',
@@ -422,7 +422,7 @@ const styles = StyleSheet.create({
 
   helpLink: {
     marginTop: 18,
-    paddingVertical: 12,
+    paddingVertical: 14,
     fontSize: 14,
     fontWeight: '700',
     color: '#3A86FF',

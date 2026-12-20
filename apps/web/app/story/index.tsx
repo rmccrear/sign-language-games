@@ -30,12 +30,11 @@ import {
   type StoryScene,
   type StorySoFar,
 } from '@sign-language-games/shared';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -47,6 +46,7 @@ import { HandCamera } from '../../src/hand/HandCamera';
 import { motionCue, motionTrail } from '../../src/hand/motionCue';
 import { useSignInput } from '../../src/hand/useSignInput';
 import { postJSON } from '../../src/lib/api';
+import { PageScroll, type PageScrollHandle } from '../../src/nav/PageScroll';
 import { SignImage } from '../../src/lib/SignImage';
 import { SIGN_ASPECT, fitSign } from '../../src/lib/signImages';
 import { useProgress } from '../../src/progress/ProgressProvider';
@@ -83,8 +83,10 @@ const CAMERA_WIDE_MIN = 220;
 const CAMERA_NARROW = 150;
 /** Height of the floating box that is not camera: padding, border, status and tips. */
 const BOX_CHROME_HEIGHT = 200;
-/** Kept clear at the bottom right for the Feedback button. */
-const FEEDBACK_CLEARANCE = 76;
+/** Below this height the story uses small cards, so all four choices fit on the screen. */
+const COMPACT_HEIGHT = 1000;
+/** Empty space at the end of the story: the page padding and the gap before the help text. */
+const SCROLL_END = 56;
 
 type GenerateResponse = { scene: StoryScene };
 
@@ -174,25 +176,38 @@ export default function Story() {
   if (!playable) {
     const mode: StoryMode = effective ? effective.mode : link.mode;
     return (
-      <GenrePicker
-        mode={mode}
-        endings={progress.endings}
-        onPick={(id: GenreId | SpellingGenreId) => {
-          if (mode === 'letters') saveGenre(id as GenreId);
-          router.setParams({ mode, genre: id, story: undefined });
-        }}
-        onMode={(next) => router.setParams({ mode: next, genre: undefined, story: undefined })}
-      />
+      <>
+        <StoryHeader mode={mode} />
+        <GenrePicker
+          mode={mode}
+          endings={progress.endings}
+          onPick={(id: GenreId | SpellingGenreId) => {
+            if (mode === 'letters') saveGenre(id as GenreId);
+            router.setParams({ mode, genre: id, story: undefined });
+          }}
+          onMode={(next) => router.setParams({ mode: next, genre: undefined, story: undefined })}
+        />
+      </>
     );
   }
   return (
-    <StoryPlayer
-      key={`${playable.mode}-${playable.genre}`}
-      link={playable}
-      onChangeStory={() =>
-        router.setParams({ mode: playable.mode, genre: undefined, story: undefined })
-      }
-    />
+    <>
+      <StoryHeader mode={playable.mode} />
+      <StoryPlayer
+        key={`${playable.mode}-${playable.genre}`}
+        link={playable}
+        onChangeStory={() =>
+          router.setParams({ mode: playable.mode, genre: undefined, story: undefined })
+        }
+      />
+    </>
+  );
+}
+
+/** The page header names the mode, so the page itself does not need a title. */
+function StoryHeader({ mode }: { mode: StoryMode }) {
+  return (
+    <Stack.Screen options={{ title: mode === 'spelling' ? 'Spelling Stories' : 'Sign Stories' }} />
   );
 }
 
@@ -208,6 +223,9 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
   const { width } = useWindowDimensions();
   const narrow = width < NARROW_WIDTH;
   const [rootHeight, setRootHeight] = useState(0);
+  const compact = narrow || rootHeight < COMPACT_HEIGHT;
+  /** Height of everything after the choices, which is not worth a "more below" pill. */
+  const [extrasHeight, setExtrasHeight] = useState(0);
 
   const { debug } = useLocalSearchParams<{ debug?: string }>();
   const showDebug = debug === '1';
@@ -248,8 +266,8 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
   const seenRef = useRef<StorySoFar['seen']>([]);
   /** Bumped whenever the story moves, so a late response cannot replace the current scene. */
   const requestRef = useRef(0);
-  /** Scrolls the story back to the top when a spelling break starts. */
-  const storyScrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
+  /** Scrolls the story back to the top whenever the story moves on. */
+  const storyScrollRef = useRef<PageScrollHandle>(null);
 
   const { dispatch, progress } = useProgress();
 
@@ -270,8 +288,8 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
     },
   });
 
-  // The floating box must fit between the top of the screen and the Feedback button.
-  const roomForCamera = rootHeight - BOX_GAP - FEEDBACK_CLEARANCE - BOX_CHROME_HEIGHT;
+  // The floating box must fit on the screen.
+  const roomForCamera = rootHeight - 2 * BOX_GAP - BOX_CHROME_HEIGHT;
   const cameraSize = narrow
     ? CAMERA_NARROW
     : rootHeight === 0
@@ -349,10 +367,14 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
     return () => clearTimeout(timer);
   }, [coach]);
 
+  // A new scene starts with its prompt: whoever chose from the bottom of the list must not miss it.
+  useEffect(() => {
+    storyScrollRef.current?.scrollToTop();
+  }, [scene, continuing, storyBreak, ended]);
+
   // The spelling break: hold still, then move on to the scene it names.
   useEffect(() => {
     if (!storyBreak) return;
-    storyScrollRef.current?.scrollTo({ y: 0, animated: false });
     const timer = setTimeout(() => {
       setStep((current) => current + 1);
       // The break card stays up until the new scene is in place (see the scene effect).
@@ -392,7 +414,8 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
         input.reset({ requireRelease: true });
       } catch (e) {
         if (request !== requestRef.current) return;
-        setError(e instanceof Error ? e.message : 'Could not reach the story generator.');
+        console.warn('Story scene failed:', e);
+        setError('Could not reach the story writer. Check your connection and try again.');
       } finally {
         if (request === requestRef.current) setGenerating(false);
       }
@@ -720,38 +743,27 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
         )}
       </View>
 
-      <ScrollView
+      <PageScroll
         ref={storyScrollRef}
-        contentContainerStyle={styles.scroll}
-        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.scroll, compact && styles.scrollCompact]}
+        moreLabel="More choices"
+        extraBelow={extrasHeight + SCROLL_END}
       >
         <View style={[styles.column, !narrow && styles.columnWide]}>
-          <Text style={styles.title}>{spellMode ? '🔤 Spelling Stories' : '🗺️ Sign Stories'}</Text>
           <View style={styles.genreBar}>
             <Text style={styles.genreName}>
-              {`${story.emoji} ${story.title} · 🏁 ${endingIds.filter((id) => progress.endings.includes(id)).length}/${endingIds.length} endings`}
+              {`${story.emoji} ${story.title} · 🏁 ${endingIds.filter((id) => progress.endings.includes(id)).length}/${endingIds.length}${narrow ? '' : ' endings'}`}
             </Text>
             <Pressable accessibilityRole="button" onPress={onChangeStory} style={styles.changeStory}>
               <Text style={styles.changeStoryText}>Change story</Text>
             </Pressable>
             {step > 1 || isGenerated ? (
               <Pressable accessibilityRole="button" onPress={backToStart} style={styles.changeStory}>
-                <Text style={styles.changeStoryText}>Back to the start</Text>
+                <Text style={styles.changeStoryText}>Start over</Text>
               </Pressable>
             ) : null}
           </View>
-          <Text style={styles.subtitle}>
-            {spellMode
-              ? 'Fingerspell a word to choose what happens next.'
-              : 'Make a handshape and hold it to choose what happens next.'}
-          </Text>
-          <Text style={styles.phaseLegend}>
-            {spellMode
-              ? 'Letters you are still learning show a picture. Stuck? A hint button appears.'
-              : "Pictures fade away once you've practiced a sign — then it's from memory!"}
-          </Text>
-
-          <View style={styles.main}>
+          <View style={[styles.main, compact && styles.mainCompact]}>
             {loading ? (
               <View style={styles.loadingBox}>
                 <ActivityIndicator size="large" color={COLORS.coral} />
@@ -803,8 +815,8 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                   </View>
                 ) : null}
 
-                <View style={styles.promptCard}>
-                  <View style={styles.promptTop}>
+                <View style={[styles.promptCard, compact && styles.promptCardCompact]}>
+                  <View style={[styles.promptTop, compact && styles.promptTopCompact]}>
                     <Text style={styles.counter}>
                       {spellMode
                         ? `Chapter ${spellingChapter(scene.id)} of ${LETTER_PACKS.length}`
@@ -822,9 +834,11 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                           : 'Sign your answer'}
                     </Text>
                   </View>
-                  <Text style={styles.promptText}>{scene.prompt}</Text>
+                  <Text style={[styles.promptText, compact && styles.promptTextCompact]}>
+                    {scene.prompt}
+                  </Text>
                   {spellMode ? (
-                    <Text style={styles.hint}>
+                    <Text style={[styles.hint, compact && styles.hintCompact]}>
                       {`Letters so far: ${spellingLetters(spellingChapter(scene.id) ?? 1).join(' ')}`}
                     </Text>
                   ) : null}
@@ -859,7 +873,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                     )}
                   </View>
                 ) : (
-                  <View style={styles.choiceList}>
+                  <View style={[styles.choiceList, compact && styles.choiceListCompact]}>
                     {CHOICE_IDS.map((id) => {
                       const choice = scene.choices.find((c) => c.id === id);
                       if (!choice) return null;
@@ -870,8 +884,8 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                       const tagBg = darkBadge ? '#FFF3D0' : `${accent}1A`;
                       const phase = signPhase(progress.deck[id]);
                       const showPicture = phase === 1 || peeked.has(id);
-                      const pictureSize = narrow
-                        ? fitSign(id, 60, 56)
+                      const pictureSize = compact
+                        ? fitSign(id, 52, 48)
                         : { height: 64, width: 64 * SIGN_ASPECT[id] };
                       const word = choice.word ?? '';
                       // "B for Boo": only while the choice is signed with one letter.
@@ -886,6 +900,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                           key={id}
                           style={[
                             styles.choiceCard,
+                            compact && styles.choiceCardCompact,
                             { borderColor: isActive ? accent : COLORS.border },
                             isActive && styles.choiceCardActive,
                             spellMode && !spellActive && styles.choiceCardDim,
@@ -896,7 +911,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                               pointerEvents={reading ? 'none' : 'auto'}
                               style={[
                                 styles.signKey,
-                                narrow && styles.signKeyNarrow,
+                                compact && styles.signKeyCompact,
                                 reading && styles.signHidden,
                               ]}
                             >
@@ -908,7 +923,11 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                                 />
                               ) : (
                                 <View
-                                  style={[styles.memoryBox, { backgroundColor: `${accent}1A` }]}
+                                  style={[
+                                    styles.memoryBox,
+                                    compact && styles.memoryBoxCompact,
+                                    { backgroundColor: `${accent}1A` },
+                                  ]}
                                 >
                                   <Text
                                     style={[
@@ -920,16 +939,18 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                                   </Text>
                                 </View>
                               )}
-                              <View style={[styles.signPill, { backgroundColor: accent }]}>
-                                <Text
-                                  style={[
-                                    styles.signPillText,
-                                    darkBadge && { color: COLORS.ink },
-                                  ]}
-                                >
-                                  Sign {id}
-                                </Text>
-                              </View>
+                              {compact ? null : (
+                                <View style={[styles.signPill, { backgroundColor: accent }]}>
+                                  <Text
+                                    style={[
+                                      styles.signPillText,
+                                      darkBadge && { color: COLORS.ink },
+                                    ]}
+                                  >
+                                    Sign {id}
+                                  </Text>
+                                </View>
+                              )}
                               {phase === 2 && !peeked.has(id) ? (
                                 <Pressable
                                   accessibilityRole="button"
@@ -943,7 +964,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                             </View>
                           )}
 
-                          <View style={styles.choiceBody}>
+                          <View style={[styles.choiceBody, compact && styles.choiceBodyCompact]}>
                             {spellMode ? (
                               <View style={reading && styles.wordWaiting}>
                                 <SpellWord
@@ -958,21 +979,36 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                               </View>
                             ) : null}
 
-                            <Text
-                              style={[
-                                styles.kicker,
-                                { color: darkBadge ? COLORS.ink : accent },
-                                reading && (spellMode ? styles.wordWaiting : styles.signHidden),
-                              ]}
-                            >
-                              {spellMode
-                                ? `✋ Spell ${word} to…`
-                                : phase === 1
-                                  ? `✋ Sign ${id} to…`
-                                  : `🧠 Sign ${id} from memory to…`}
-                            </Text>
+                            <View style={styles.kickerRow}>
+                              <Text
+                                style={[
+                                  styles.kicker,
+                                  narrow && styles.kickerNarrow,
+                                  { color: darkBadge ? COLORS.ink : accent },
+                                  reading && (spellMode ? styles.wordWaiting : styles.signHidden),
+                                ]}
+                              >
+                                {spellMode
+                                  ? `✋ Spell ${word} to…`
+                                  : phase === 1
+                                    ? `✋ Sign ${id} to…`
+                                    : `🧠 Sign ${id} from memory to…`}
+                              </Text>
+                              {spellMode ? null : (
+                                <Pressable
+                                  accessibilityRole="button"
+                                  accessibilityLabel={`Choose ${id} without signing: ${choice.text}`}
+                                  onPress={() => choose(id)}
+                                  style={styles.tapButton}
+                                >
+                                  <Text style={styles.tapLink}>
+                                    {narrow ? 'or tap' : 'or tap to choose'}
+                                  </Text>
+                                </Pressable>
+                              )}
+                            </View>
 
-                            <Text style={styles.choiceText}>
+                            <Text style={[styles.choiceText, compact && styles.choiceTextCompact]}>
                               {cue ? (
                                 <>
                                   {cue.before}
@@ -992,15 +1028,18 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                               )}
                             </Text>
 
-                            <View style={styles.tagRow}>
-                              <View style={[styles.tag, { backgroundColor: tagBg }]}>
-                                <Text style={[styles.tagText, { color: tagColor }]}>
-                                  {cue ? `${id} for ${cue.match}` : choice.intent}
-                                </Text>
+                            {compact ? null : (
+                              <View style={styles.tagRow}>
+                                <View style={[styles.tag, { backgroundColor: tagBg }]}>
+                                  <Text style={[styles.tagText, { color: tagColor }]}>
+                                    {cue ? `${id} for ${cue.match}` : choice.intent}
+                                  </Text>
+                                </View>
                               </View>
-                            </View>
+                            )}
 
-                            {isActive ? (
+                            {/* The small cards leave this to the bar beside the camera, so they do not grow mid-sign. */}
+                            {isActive && !compact ? (
                               <>
                                 <View style={styles.holdTrack}>
                                   <View
@@ -1020,17 +1059,6 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                                 </Text>
                               </>
                             ) : null}
-
-                            {spellMode ? null : (
-                              <Pressable
-                                accessibilityRole="button"
-                                accessibilityLabel={`Choose ${id} without signing: ${choice.text}`}
-                                onPress={() => choose(id)}
-                                style={styles.tapLink}
-                              >
-                                <Text style={styles.tapLink}>or tap to choose</Text>
-                              </Pressable>
-                            )}
                           </View>
                         </View>
                       );
@@ -1042,28 +1070,38 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
 
             {error ? <Text style={styles.error}>{error}</Text> : null}
 
-            {continuing || spellMode ? null : (
-              <Pressable
-                accessibilityRole="button"
-                onPress={generating ? undefined : () => void generateScene(null)}
-                disabled={generating}
-                style={[styles.generateButton, generating && styles.generateButtonDisabled]}
-              >
-                {generating ? <ActivityIndicator color="#FFFFFF" /> : null}
-                <Text style={styles.generateButtonText}>
-                  {generating ? 'Generating… ✨' : 'Generate new scene ✨'}
-                </Text>
-              </Pressable>
-            )}
+            <View
+              style={[styles.main, compact && styles.mainCompact]}
+              onLayout={(e) => setExtrasHeight(e.nativeEvent.layout.height)}
+            >
+              {continuing || spellMode ? null : (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={generating ? undefined : () => void generateScene(null)}
+                  disabled={generating}
+                  style={[styles.generateButton, generating && styles.generateButtonDisabled]}
+                >
+                  {generating ? <ActivityIndicator color="#FFFFFF" /> : null}
+                  <Text style={styles.generateButtonText}>
+                    {generating ? 'Generating… ✨' : 'Generate new scene ✨'}
+                  </Text>
+                </Pressable>
+              )}
 
-            {narrow ? (
-              <Text style={[styles.placementTip, resting && styles.signHidden]}>
-                {PLACEMENT_TIP}
+              <Text style={styles.phaseLegend}>
+                {spellMode
+                  ? 'Fingerspell a word to choose what happens next. Letters you are still learning show a picture. Stuck? A hint button appears.'
+                  : "Make a handshape and hold it to choose what happens next. Pictures fade away once you've practiced a sign — then it's from memory!"}
               </Text>
-            ) : null}
+              {narrow ? (
+                <Text style={[styles.placementTip, resting && styles.signHidden]}>
+                  {PLACEMENT_TIP}
+                </Text>
+              ) : null}
+            </View>
           </View>
         </View>
-      </ScrollView>
+      </PageScroll>
 
       {narrow && showDebug ? (
         <DebugOverlay
@@ -1082,28 +1120,21 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bg },
   scroll: { padding: 20, paddingBottom: 48, alignItems: 'center' },
+  scrollCompact: { paddingTop: 10 },
   column: { width: '100%', maxWidth: 1040, alignItems: 'center' },
   // Leaves the right-hand side free for the floating gesture box.
   columnWide: { paddingRight: BOX_WIDTH + BOX_GAP },
-  title: { fontSize: 30, fontWeight: '900', color: COLORS.ink, marginTop: 8 },
-  subtitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.muted,
-    marginTop: 4,
-    marginBottom: 18,
-    textAlign: 'center',
-  },
   genreBar: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    marginTop: 4,
+    marginBottom: 8,
   },
   genreName: { fontSize: 15, fontWeight: '900', color: COLORS.ink },
-  changeStory: { paddingVertical: 6, paddingHorizontal: 4 },
+  // 44px to hit, without making the line taller.
+  changeStory: { paddingVertical: 14, marginVertical: -8, paddingHorizontal: 4 },
   changeStoryText: {
     fontSize: 14,
     fontWeight: '800',
@@ -1115,7 +1146,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.muted,
     textAlign: 'center',
-    marginBottom: 12,
   },
   cameraBar: {
     flexDirection: 'row',
@@ -1167,6 +1197,7 @@ const styles = StyleSheet.create({
   nextSign: { fontSize: 22, fontWeight: '900', color: COLORS.ink },
   doneLetters: { fontSize: 13, fontWeight: '800', color: '#1B8F84' },
   main: { alignSelf: 'stretch', gap: 14 },
+  mainCompact: { gap: 8 },
   loadingBox: { paddingVertical: 48, alignItems: 'center' },
   readBanner: {
     flexDirection: 'row',
@@ -1181,8 +1212,10 @@ const styles = StyleSheet.create({
   readBannerButton: {
     backgroundColor: COLORS.ink,
     borderRadius: 999,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
+    justifyContent: 'center',
+    minHeight: 44,
+    marginVertical: -6,
+    paddingHorizontal: 16,
   },
   readBannerButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
   promptCard: {
@@ -1220,6 +1253,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     textTransform: 'uppercase',
   },
+  promptCardCompact: { paddingVertical: 10, paddingHorizontal: 14 },
+  promptTopCompact: { marginBottom: 6 },
+  promptTextCompact: { fontSize: 17, lineHeight: 23 },
+  hintCompact: { marginTop: 4, fontSize: 13 },
   promptText: { fontSize: 19, lineHeight: 27, fontWeight: '700', color: COLORS.ink },
   hint: { fontSize: 14, fontWeight: '700', color: COLORS.muted, marginTop: 10 },
   celebrate: {
@@ -1233,6 +1270,7 @@ const styles = StyleSheet.create({
   },
   celebrateText: { fontSize: 16, fontWeight: '900', color: COLORS.ink },
   choiceList: { gap: 12 },
+  choiceListCompact: { gap: 8 },
   choiceCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -1247,10 +1285,11 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     elevation: 2,
   },
+  choiceCardCompact: { paddingVertical: 8, paddingHorizontal: 10, gap: 10, alignItems: 'center' },
   choiceCardActive: { backgroundColor: '#FFFDF6', shadowOpacity: 0.2, elevation: 6 },
   choiceCardDim: { opacity: 0.55 },
   signKey: { alignItems: 'center', gap: 8, width: 88 },
-  signKeyNarrow: { width: 72 },
+  signKeyCompact: { width: 56, gap: 2 },
   // Keeps its space, so the cards do not jump when the signs appear.
   signHidden: { opacity: 0 },
   // Spelling: the word stays faintly visible while reading, so the space never looks unloaded.
@@ -1262,8 +1301,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  memoryBoxCompact: { height: 44, width: 44, borderRadius: 12 },
   memoryLetter: { fontSize: 34, fontWeight: '900' },
-  peekButton: { alignItems: 'center', paddingVertical: 2, paddingHorizontal: 4 },
+  peekButton: { alignItems: 'center', paddingVertical: 15, marginVertical: -13, paddingHorizontal: 4 },
   peekLink: {
     fontSize: 11,
     fontWeight: '600',
@@ -1273,12 +1313,16 @@ const styles = StyleSheet.create({
   signPill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   signPillText: { fontSize: 12, fontWeight: '900', color: '#FFFFFF', letterSpacing: 0.4 },
   choiceBody: { flex: 1, gap: 8 },
+  choiceBodyCompact: { gap: 3 },
+  kickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   kicker: {
     fontSize: 11,
     fontWeight: '900',
     letterSpacing: 0.8,
     textTransform: 'uppercase',
   },
+  kickerNarrow: { letterSpacing: 0.1, flexShrink: 1 },
+  choiceTextCompact: { fontSize: 15, lineHeight: 20 },
   choiceText: { fontSize: 16, lineHeight: 23, fontWeight: '700', color: COLORS.ink },
   cueWord: { fontWeight: '900', borderRadius: 6 },
   cueLetter: { fontSize: 21, textDecorationLine: 'underline' },
@@ -1293,8 +1337,14 @@ const styles = StyleSheet.create({
   },
   holdFill: { height: 12, borderRadius: 999 },
   holdLabel: { fontSize: 12, fontWeight: '900' },
+  // 44px to hit, without making the line taller.
+  tapButton: {
+    paddingVertical: 15,
+    marginVertical: -15,
+    paddingHorizontal: 8,
+    marginRight: -8,
+  },
   tapLink: {
-    alignSelf: 'flex-end',
     fontSize: 12,
     fontWeight: '600',
     color: COLORS.muted,
