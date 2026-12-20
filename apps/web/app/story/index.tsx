@@ -242,6 +242,7 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
 
   useEffect(() => {
     if (!scene) return;
+    setStoryBreak(null);
     setReadSecondsLeft(spellMode ? SPELL_READ_SECONDS : READ_SECONDS);
     const timer = setInterval(() => {
       setReadSecondsLeft((left) => {
@@ -293,8 +294,8 @@ function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
     storyScrollRef.current?.scrollTo({ y: 0, animated: false });
     const timer = setTimeout(() => {
       setStep((current) => current + 1);
+      // The break card stays up until the new scene is in place (see the scene effect).
       setSceneId(storyBreak.nextSceneId);
-      setStoryBreak(null);
     }, BREAK_MS);
     return () => clearTimeout(timer);
   }, [storyBreak]);
