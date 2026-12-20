@@ -305,10 +305,50 @@ describe('spell-peeked', () => {
     expect(second.deck.D).toEqual(first.deck.D);
   });
 
-  test('a letter already due today is unchanged (already due by tomorrow)', () => {
+  test('a letter due today moves one box down, due tomorrow', () => {
     const p = withRecord('E', scheduledRecord(4, TODAY));
     const out = applyProgressEvent(p, { type: 'spell-peeked', letter: 'E' }, TODAY);
-    expect([out.deck.E.box, out.deck.E.due]).toEqual([4, TODAY]);
+    expect([out.deck.E.box, out.deck.E.due]).toEqual([3, addDays(TODAY, 1)]);
+  });
+
+  test('an overdue letter (box 3, due 5 days ago) moves one box down, due tomorrow', () => {
+    const p = withRecord('G', scheduledRecord(3, addDays(TODAY, -5)));
+    const out = applyProgressEvent(p, { type: 'spell-peeked', letter: 'G' }, TODAY);
+    expect([out.deck.G.box, out.deck.G.due]).toEqual([2, addDays(TODAY, 1)]);
+  });
+
+  test('box 1 due today (newly practiced) stays box 1, due tomorrow', () => {
+    const p = withRecord('H', scheduledRecord(1, TODAY));
+    const out = applyProgressEvent(p, { type: 'spell-peeked', letter: 'H' }, TODAY);
+    expect([out.deck.H.box, out.deck.H.due]).toEqual([1, addDays(TODAY, 1)]);
+  });
+
+  test('a letter due exactly tomorrow (box 3) is unchanged', () => {
+    const p = withRecord('I', scheduledRecord(3, addDays(TODAY, 1)));
+    const out = applyProgressEvent(p, { type: 'spell-peeked', letter: 'I' }, TODAY);
+    expect(out.deck.I).toEqual(p.deck.I);
+    expect(out.xp).toBe(p.xp);
+  });
+
+  test('peek then sign on an overdue letter: the sign is not a clean review', () => {
+    const p = withRecord('J', scheduledRecord(3, addDays(TODAY, -5)));
+    const peeked = applyProgressEvent(p, { type: 'spell-peeked', letter: 'J' }, TODAY);
+    expect([peeked.deck.J.box, peeked.deck.J.due]).toEqual([2, addDays(TODAY, 1)]);
+    const signed = applyProgressEvent(
+      peeked,
+      { type: 'sign-confirmed', letter: 'J', ms: 2000, source: 'spell' },
+      TODAY,
+    );
+    // After the peek the letter is due tomorrow, so the sign is not a clean
+    // review: box 2, due tomorrow (not box 4).
+    expect([signed.deck.J.box, signed.deck.J.due]).toEqual([2, addDays(TODAY, 1)]);
+    // Without the peek the same sign counts as a clean review: box 4.
+    const direct = applyProgressEvent(
+      p,
+      { type: 'sign-confirmed', letter: 'J', ms: 2000, source: 'spell' },
+      TODAY,
+    );
+    expect([direct.deck.J.box, direct.deck.J.due]).toEqual([4, addDays(TODAY, 7)]);
   });
 
   test('the input progress is not mutated', () => {

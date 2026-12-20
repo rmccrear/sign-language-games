@@ -15,7 +15,7 @@ describe('spellStart', () => {
     expect(s.closeCount).toBe(0);
     expect(s.misses).toBe(0);
     expect(s.tiers).toEqual([]);
-    expect(s.credited).toBe(0);
+    expect(s.credited).toEqual([]);
   });
 
   test('upper-cases lower-case input words', () => {
@@ -131,18 +131,18 @@ describe('spellStep', () => {
     expect(spellExpected(s2)).toEqual(['L']);
   });
 
-  test("records 'tiers' and 'credited' for accepted letters", () => {
+  test("records 'tiers' and 'credited' keys for accepted letters", () => {
     const s0 = spellStart(UNDO_WORDS);
     expect(s0.tiers).toEqual([]);
-    expect(s0.credited).toBe(0);
+    expect(s0.credited).toEqual([]);
 
     const s1 = spellStep(s0, 'F', 'exact');
     expect(s1.tiers).toEqual(['exact']);
-    expect(s1.credited).toBe(1);
+    expect(s1.credited).toEqual(['0:F']);
 
     const s2 = spellStep(s1, 'O', 'close');
     expect(s2.tiers).toEqual(['exact', 'close']);
-    expect(s2.credited).toBe(2);
+    expect(s2.credited).toEqual(['0:F', '1:O']);
     expect(s2.closeCount).toBe(1);
   });
 });
@@ -178,16 +178,17 @@ describe('spellUndo', () => {
     const s0 = spellStart(UNDO_WORDS);
     const s1 = spellStep(spellStep(s0, 'F', 'exact'), 'O', 'close');
     expect(s1.closeCount).toBe(1);
-    expect(s1.credited).toBe(2);
+    expect(s1.credited).toEqual(['0:F', '1:O']);
 
     const s2 = spellUndo(s1); // removes the close 'O'
     expect(s2.closeCount).toBe(0);
-    expect(s2.credited).toBe(2); // credited stays the same after undo
+    expect(s2.credited).toEqual(['0:F', '1:O']); // credited stays the same after undo
 
     const s3 = spellStep(s2, 'O', 'exact');
+    expect(s3.credited).toEqual(['0:F', '1:O']); // 1:O already credited, not duplicated
     const s4 = spellUndo(s3); // removes the exact 'O'
     expect(s4.closeCount).toBe(0);
-    expect(s4.credited).toBe(2);
+    expect(s4.credited).toEqual(['0:F', '1:O']);
   });
 
   test('undo with nothing typed returns the same object', () => {
@@ -235,28 +236,63 @@ describe('spellUndo', () => {
 });
 
 describe('spellEarns', () => {
-  test('true for a first-time letter; false for refills and misses', () => {
+  test('true for a first-time pair; false for refills and misses', () => {
     const s0 = spellStart(UNDO_WORDS);
     const s1 = spellStep(s0, 'F', 'exact');
-    expect(spellEarns(s0, s1)).toBe(true); // first time at position 1
+    expect(spellEarns(s0, s1)).toBe(true); // 0:F first time
 
-    const back = spellUndo(s1); // credited stays 1
-    expect(back.credited).toBe(1);
+    const back = spellUndo(s1); // credited keeps 0:F
+    expect(back.credited).toEqual(['0:F']);
 
     const refill = spellStep(back, 'F', 'exact'); // same letter again
     expect(refill.typed).toBe('F');
     expect(spellEarns(back, refill)).toBe(false);
 
-    const other = spellStep(back, 'D', 'exact'); // different letter, same position
+    const other = spellStep(back, 'D', 'exact'); // different letter, same position: earns
     expect(other.typed).toBe('D');
-    expect(spellEarns(back, other)).toBe(false);
+    expect(spellEarns(back, other)).toBe(true);
 
-    const next = spellStep(refill, 'O', 'exact'); // a genuinely new position
+    const next = spellStep(refill, 'O', 'exact'); // a genuinely new pair 1:O
     expect(spellEarns(refill, next)).toBe(true);
 
     const missed = spellStep(next, 'B', 'exact'); // a miss earns nothing
     expect(missed.misses).toBe(1);
     expect(spellEarns(next, missed)).toBe(false);
+  });
+
+  test('DOG/FOG offer: D, undo, F — the corrected F at position 0 earns', () => {
+    const s0 = spellStart(UNDO_WORDS);
+    const d = spellStep(s0, 'D', 'exact');
+    expect(d.typed).toBe('D');
+    const undone = spellUndo(d);
+    const afterF = spellStep(undone, 'F', 'exact');
+    expect(afterF.typed).toBe('F');
+    expect(afterF.credited).toEqual(['0:D', '0:F']);
+    expect(spellEarns(undone, afterF)).toBe(true);
+  });
+
+  test('D, undo, D again earns nothing', () => {
+    const s0 = spellStart(UNDO_WORDS);
+    const d = spellStep(s0, 'D', 'exact');
+    const undone = spellUndo(d);
+    const again = spellStep(undone, 'D', 'exact');
+    expect(again.credited).toEqual(['0:D']);
+    expect(spellEarns(undone, again)).toBe(false);
+  });
+
+  test('D, undo, F, undo, D earns nothing; O after that D earns', () => {
+    const s0 = spellStart(UNDO_WORDS);
+    const d = spellStep(s0, 'D', 'exact');
+    const afterF = spellStep(spellUndo(d), 'F', 'exact');
+    const undone = spellUndo(afterF);
+    expect(undone.credited).toEqual(['0:D', '0:F']);
+
+    const againD = spellStep(undone, 'D', 'exact');
+    expect(spellEarns(undone, againD)).toBe(false); // 0:D already credited
+
+    const afterO = spellStep(againD, 'O', 'exact'); // 1:O was never credited
+    expect(afterO.typed).toBe('DO');
+    expect(spellEarns(againD, afterO)).toBe(true);
   });
 });
 
@@ -275,7 +311,7 @@ describe('purity', () => {
       closeCount: s0.closeCount,
       misses: s0.misses,
       tiers: [...s0.tiers],
-      credited: s0.credited,
+      credited: [...s0.credited],
     };
 
     const s1 = spellStep(s0, 'C', 'close');
@@ -290,7 +326,7 @@ describe('purity', () => {
       closeCount: s1.closeCount,
       misses: s1.misses,
       tiers: [...s1.tiers],
-      credited: s1.credited,
+      credited: [...s1.credited],
     };
     const expectedBefore = spellExpected(s1);
     const expectedAgain = spellExpected(s1);

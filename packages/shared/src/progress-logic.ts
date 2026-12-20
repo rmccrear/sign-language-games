@@ -238,14 +238,20 @@ export const applyProgressEvent: ApplyProgressEvent = (p, e, today) => {
     }
     case 'spell-peeked': {
       // The handshape picture shown while spelling, after the hint. Counts
-      // like a From Memory peek, but at most once a day per letter: after the
-      // first peek the letter is due by tomorrow, so another peek that day
-      // changes nothing. No XP, and box 0 (not scheduled) is ignored.
+      // like a From Memory peek: one box down (never below 1), due tomorrow.
+      // Box 0 (not scheduled) is ignored, and a letter due exactly tomorrow
+      // (the state right after a peek) is unchanged, so a second peek the
+      // same day does nothing. Every other scheduled letter (due null,
+      // overdue, due today, or due after tomorrow) moves down. Because the
+      // peek leaves the letter due tomorrow, an exact spell sign of that
+      // letter later the same day is no longer due and does not count as a
+      // clean review. No XP.
       const prev = deck[e.letter];
       if (prev.box === 0) {
         // Not in the review schedule.
-      } else if (prev.due !== null && prev.due <= addDays(today, 1)) {
-        // Already due by tomorrow: a second peek the same day changes nothing.
+      } else if (prev.due === addDays(today, 1)) {
+        // Due exactly tomorrow: the state right after a peek, so a second
+        // peek the same day changes nothing.
       } else {
         applyReviewOutcome(prev, 'peeked', today);
       }
