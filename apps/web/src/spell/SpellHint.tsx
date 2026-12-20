@@ -12,6 +12,8 @@ const BUTTON_BG = '#3A86FF';
 
 const PICTURE_BOX_WIDTH = 76;
 const PICTURE_MAX = 72;
+/** Smaller picture for the hint in the phone camera bar. */
+const BARE_PICTURE_MAX = 56;
 
 const TILE_PICTURE_BOX_WIDTH = 52;
 const TILE_PICTURE_BOX_HEIGHT = 46;
@@ -22,10 +24,16 @@ export type SpellHintProps = {
   letters: readonly SignLetter[];
   open: boolean;
   onOpen: () => void;
+  /**
+   * 'card' (default) is a framed card. 'bar' fits the phone camera bar: no
+   * frame, a smaller picture and no "Avoid" line, so it never grows the bar.
+   */
+  variant?: 'card' | 'bar';
 };
 
-export function SpellHint({ letters, open, onOpen }: SpellHintProps): JSX.Element | null {
+export function SpellHint({ letters, open, onOpen, variant = 'card' }: SpellHintProps): JSX.Element | null {
   if (letters.length === 0) return null;
+  const bare = variant === 'bar';
 
   const single = letters.length === 1;
   const first = letters[0];
@@ -49,17 +57,18 @@ export function SpellHint({ letters, open, onOpen }: SpellHintProps): JSX.Elemen
 
   if (single && first !== undefined) {
     const lesson = LESSONS.find((l) => l.letter === first);
-    const size = fitSign(first, PICTURE_MAX, PICTURE_MAX);
+    const max = bare ? BARE_PICTURE_MAX : PICTURE_MAX;
+    const size = fitSign(first, max, max);
     return (
-      <View style={styles.card}>
+      <View style={bare ? styles.bare : styles.card}>
         <View style={styles.row}>
-          <View style={styles.pictureBox}>
+          <View style={[styles.pictureBox, bare && styles.pictureBoxBare]}>
             <SignImage letter={first} width={size.width} height={size.height} />
           </View>
           <View style={styles.textColumn}>
             <Text style={styles.letterTitle}>{`Sign ${first}`}</Text>
-            {lesson?.tip ? <Text style={styles.tip}>{lesson.tip}</Text> : null}
-            {lesson?.mistake ? (
+            {lesson?.tip ? <Text style={[styles.tip, bare && styles.tipBare]}>{lesson.tip}</Text> : null}
+            {lesson?.mistake && !bare ? (
               <Text style={styles.mistake}>{`Avoid: ${lesson.mistake}`}</Text>
             ) : null}
           </View>
@@ -69,7 +78,7 @@ export function SpellHint({ letters, open, onOpen }: SpellHintProps): JSX.Elemen
   }
 
   return (
-    <View style={styles.card}>
+    <View style={bare ? styles.bare : styles.card}>
       <View style={styles.tiles}>
         {letters.map((letter) => {
           const size = fitSign(letter, TILE_PICTURE_MAX, TILE_PICTURE_MAX);
@@ -94,6 +103,9 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderRadius: 20,
     padding: 12,
+    gap: 10,
+  },
+  bare: {
     gap: 10,
   },
   closedCard: {
@@ -131,6 +143,12 @@ const styles = StyleSheet.create({
     width: PICTURE_BOX_WIDTH,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  pictureBoxBare: {
+    width: BARE_PICTURE_MAX + 4,
+  },
+  tipBare: {
+    lineHeight: 17,
   },
   textColumn: {
     flex: 1,
