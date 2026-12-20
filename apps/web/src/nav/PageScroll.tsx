@@ -22,6 +22,7 @@ export type PageScrollProps = ScrollViewProps & {
 type ScrollViewInstance = ComponentRef<typeof ScrollView>;
 
 const MORE_THRESHOLD = 40;
+const EXTRA_MARGIN = 8;
 
 /**
  * ScrollView wrapper that shows a "More below" pill in its own strip below the
@@ -52,7 +53,8 @@ export function PageScroll({
     const hidden = contentH.current - rootH.current - offsetY.current;
     // Once the player has scrolled they know there is more, so the pill gets out of the way.
     const atTop = offsetY.current < MORE_THRESHOLD;
-    const next = atTop && hidden > extraBelow + MORE_THRESHOLD;
+    // With measured extras, anything past them is real content, so cue it at once.
+    const next = atTop && hidden > Math.max(MORE_THRESHOLD, extraBelow + EXTRA_MARGIN);
     setMore((prev) => (prev === next ? prev : next));
   };
 

@@ -766,6 +766,8 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
             ) : null}
           </View>
           <View style={[styles.main, compact && styles.mainCompact]}>
+            {/* By the button that failed, not below the choices. */}
+            {error && !continuing ? <Text style={styles.error}>{error}</Text> : null}
             {loading ? (
               <View style={styles.loadingBox}>
                 <ActivityIndicator size="large" color={COLORS.coral} />
@@ -773,7 +775,18 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
             ) : !scene ? (
               <View style={styles.promptCard}>
                 <Text style={styles.promptText}>The adventure needs a fresh start…</Text>
-                <Text style={styles.hint}>Try generating a new scene below! ✨</Text>
+                {spellMode ? null : (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => void generateScene(null)}
+                    disabled={generating}
+                    style={[styles.backButton, generating && styles.generateButtonDisabled]}
+                  >
+                    <Text style={styles.backButtonText}>
+                      {generating ? 'Generating… ✨' : 'Generate new scene ✨'}
+                    </Text>
+                  </Pressable>
+                )}
               </View>
             ) : ended !== null ? (
               <View style={styles.outcomeCard}>
@@ -836,16 +849,23 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                           <Text style={styles.readyButtonText}>{`I'm ready · ${readSecondsLeft}`}</Text>
                         </View>
                       </Pressable>
-                    ) : (
+                    ) : spellMode ? (
                       <Text style={styles.counterHint}>
-                        {reading
-                          ? spellMode
-                            ? 'Read the story'
-                            : `📖 Read first… ${readSecondsLeft}`
-                          : spellMode
-                            ? 'Spell your answer'
-                            : 'Sign your answer'}
+                        {reading ? 'Read the story' : 'Spell your answer'}
                       </Text>
+                    ) : continuing ? null : (
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => void generateScene(null)}
+                        disabled={generating}
+                        style={[styles.readyButton, generating && styles.generateButtonDisabled]}
+                      >
+                        <View style={[styles.readyPill, styles.generatePill]}>
+                          <Text style={styles.readyButtonText}>
+                            {generating ? 'Generating… ✨' : 'Generate new scene ✨'}
+                          </Text>
+                        </View>
+                      </Pressable>
                     )}
                   </View>
                   <Text style={[styles.promptText, compact && styles.promptTextCompact]}>
@@ -1082,26 +1102,12 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
               </>
             )}
 
-            {error ? <Text style={styles.error}>{error}</Text> : null}
+            {error && continuing ? <Text style={styles.error}>{error}</Text> : null}
 
             <View
               style={[styles.main, compact && styles.mainCompact]}
               onLayout={(e) => setExtrasHeight(e.nativeEvent.layout.height)}
             >
-              {continuing || spellMode ? null : (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={generating ? undefined : () => void generateScene(null)}
-                  disabled={generating}
-                  style={[styles.generateButton, generating && styles.generateButtonDisabled]}
-                >
-                  {generating ? <ActivityIndicator color="#FFFFFF" /> : null}
-                  <Text style={styles.generateButtonText}>
-                    {generating ? 'Generating… ✨' : 'Generate new scene ✨'}
-                  </Text>
-                </Pressable>
-              )}
-
               {spellMode && compact && !resting ? (
                 <Text style={styles.phaseLegend}>{lettersSoFar}</Text>
               ) : null}
@@ -1408,19 +1414,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   backButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '900' },
-  generateButton: {
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
-    backgroundColor: COLORS.blue,
-    borderRadius: 20,
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-  },
+  generatePill: { backgroundColor: COLORS.blue },
   generateButtonDisabled: { opacity: 0.6 },
-  generateButtonText: { color: '#FFFFFF', fontSize: 17, fontWeight: '900' },
   error: { color: COLORS.coral, fontWeight: '800', textAlign: 'center' },
   cameraHoldFill: {
     height: 12,
