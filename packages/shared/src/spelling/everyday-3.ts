@@ -8,7 +8,7 @@ export const everyday3: readonly StoryScene[] = [
       { id: 'A', intent: 'smile and say thanks', text: 'Grin at the seller and say a big thank you.', nextSceneId: 'everyday-spell-6a', word: 'GRIN' },
       { id: 'B', intent: 'race for the train', text: 'Run down the platform to the waiting train.', nextSceneId: 'everyday-spell-6b', word: 'RUN' },
       { id: 'C', intent: 'write a quick note', text: 'Leave a quick note for your neighbor at the window.', nextSceneId: 'everyday-spell-6c', word: 'LEAVE' },
-      { id: 'D', intent: 'greet from far away', text: 'Wave to the seller and hop onto the train.', nextSceneId: 'everyday-spell-6d', word: 'WAVE' },
+      { id: 'D', intent: 'say goodbye', text: 'Wave to the seller and hop onto the train.', nextSceneId: 'everyday-spell-6d', word: 'WAVE' },
     ],
   },
   {
@@ -23,7 +23,7 @@ export const everyday3: readonly StoryScene[] = [
   },
   {
     id: 'everyday-spell-6b',
-    prompt: 'You run for the train and jump on just as the doors slide shut. The carriage is packed with people and big baskets. What do you do?',
+    prompt: 'You run down the platform and hop on with a minute to spare. The carriage is packed with people and big baskets. What do you do?',
     choices: [
       { id: 'A', intent: 'count boats from window', text: 'Look out of the window and count the boats.', nextSceneId: 'everyday-spell-7', word: 'LOOK' },
       { id: 'B', intent: 'parcel onto your lap', text: 'Pull the parcel onto your lap and hold it tight.', nextSceneId: 'everyday-spell-7', word: 'PULL' },

@@ -62,8 +62,8 @@ export const fantasy2: readonly StoryScene[] = [
       },
       {
         id: 'D',
-        intent: 'pull dragon tail',
-        text: 'Tug the dragon by the tail to show the guard.',
+        intent: 'pull the rope',
+        text: 'Tug the old bell rope beside the hatch.',
         nextSceneId: 'fantasy-spell-5',
         word: 'TUG',
       },

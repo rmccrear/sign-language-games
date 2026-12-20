@@ -73,8 +73,7 @@ export const everyday4: readonly StoryScene[] = [
   },
   {
     id: 'everyday-spell-8b',
-    prompt:
-      'The icing you mix turns the cakes pink, and they sell out fast. Then she opens the parcel. Inside is a tiny pizza oven, warm and ready! What do you do?',
+    prompt: 'The icing you mix turns the cakes pink, and they sell out fast. Then she opens the parcel. Inside is a tiny new pizza oven! What do you do?',
     choices: [
       {
         id: 'A',

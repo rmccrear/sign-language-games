@@ -3,8 +3,7 @@ import type { StoryScene } from '../story';
 export const spooky2: readonly StoryScene[] = [
   {
     id: 'spooky-spell-3',
-    prompt:
-      'The old house leans a little, as if it is listening. The door is shut tight, and something inside goes bump. What do you do?',
+    prompt: 'You and the ghost reach the old house. It leans a little, as if it is listening. The door is shut tight, and something inside goes bump. What do you do?',
     choices: [
       {
         id: 'A',
@@ -130,8 +129,8 @@ export const spooky2: readonly StoryScene[] = [
       },
       {
         id: 'C',
-        intent: 'wiggle your fingers',
-        text: 'Let your fingers wag at the dancing sheet.',
+        intent: 'scold the sheet',
+        text: 'Wag your finger at the dancing sheet.',
         nextSceneId: 'spooky-spell-5',
         word: 'WAG',
       },

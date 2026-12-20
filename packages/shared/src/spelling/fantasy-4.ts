@@ -151,7 +151,7 @@ export const fantasy4: readonly StoryScene[] = [
       {
         id: 'B',
         intent: 'spot cloud shapes',
-        text: 'Spot the zebra hiding in the clouds.',
+        text: 'Spot a cloud shaped like a zebra.',
         nextSceneId: 'spell-end',
         word: 'ZEBRA',
       },

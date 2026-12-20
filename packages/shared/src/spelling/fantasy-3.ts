@@ -3,8 +3,7 @@ import type { StoryScene } from '../story';
 export const fantasy3: readonly StoryScene[] = [
   {
     id: 'fantasy-spell-5',
-    prompt:
-      "The queen claps her hands. She says only a fire flower on Cloud Mountain can bring back a dragon's fire, and she lends you her flying rug. What do you do?",
+    prompt: "You meet the cheerful queen. She says only a fire flower on Cloud Mountain can bring back a dragon's fire, and she lends you her flying rug. What do you do?",
     choices: [
       {
         id: 'A',

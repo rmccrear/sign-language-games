@@ -43,10 +43,10 @@ export const mystery3: readonly StoryScene[] = [
   },
   {
     id: 'mystery-spell-6d',
-    prompt: 'You find the station clock and spot a black feather tucked under its rim. The night train toots and starts to roll. What do you do?',
+    prompt: 'You find the station clock and spot a black feather tucked under its rim. The night train toots, almost ready to go. What do you do?',
     choices: [
       { id: 'A', intent: 'open gate fast', text: 'Push through the gate and call to the driver.', nextSceneId: 'mystery-spell-7', word: 'PUSH' },
-      { id: 'B', intent: 'hop onto train', text: 'Leap onto the train steps and grab the rail.', nextSceneId: 'mystery-spell-7', word: 'LEAP' },
+      { id: 'B', intent: 'hop aboard', text: 'Leap up the train steps and find a seat.', nextSceneId: 'mystery-spell-7', word: 'LEAP' },
       { id: 'C', intent: 'hold the feather', text: 'Keep the feather and hop aboard.', nextSceneId: 'mystery-spell-7', word: 'KEEP' },
       { id: 'D', intent: 'wish and dash', text: 'Make a wish and dash for the last carriage.', nextSceneId: 'mystery-spell-7', word: 'MAKE' },
     ],

@@ -22,8 +22,8 @@ export const everyday2: readonly StoryScene[] = [
       },
       {
         id: 'C',
-        intent: 'rest on parcel',
-        text: 'Sit down on your parcel and wait a bit.',
+        intent: 'rest and wait',
+        text: 'Sit down beside your parcel and wait a bit.',
         nextSceneId: 'everyday-spell-4c',
         word: 'SIT',
       },
@@ -108,8 +108,7 @@ export const everyday2: readonly StoryScene[] = [
   },
   {
     id: 'everyday-spell-4c',
-    prompt:
-      'You sit down on your parcel and wait. Then a small door beside the ticket window creaks open, and the blue cap peeks out. What do you do?',
+    prompt: 'You sit down beside your parcel and wait. Then a small door by the ticket window creaks open, and someone in a blue cap peeks out. What do you do?',
     choices: [
       {
         id: 'A',

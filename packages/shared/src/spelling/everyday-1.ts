@@ -3,8 +3,7 @@ import type { StoryScene } from '../story';
 export const everyday1: readonly StoryScene[] = [
   {
     id: 'everyday-spell-1',
-    prompt:
-      'A big paper bag sits on your step. It is for the old lady next door who bakes bread. A tag says OPEN TODAY, but her house is dark and still. What do you do?',
+    prompt: 'A big parcel sits on your step, but it is for the old lady next door who bakes. A tag says OPEN TODAY, and her house is dark and still. What do you do?',
     choices: [
       {
         id: 'A',
@@ -38,8 +37,7 @@ export const everyday1: readonly StoryScene[] = [
   },
   {
     id: 'everyday-spell-2a',
-    prompt:
-      'You call her name and knock, but her house stays quiet. Then you see a thin line of flour running down her path toward the corner. What do you do?',
+    prompt: 'You call her name and knock, but her house stays quiet. Then you see a thin line of flour running down her path toward the train station. What do you do?',
     choices: [
       {
         id: 'A',
@@ -65,7 +63,7 @@ export const everyday1: readonly StoryScene[] = [
       {
         id: 'D',
         intent: 'check the igloo',
-        text: 'Look inside the little igloo hut in her yard.',
+        text: 'Look inside the play igloo in her yard.',
         nextSceneId: 'everyday-spell-3',
         word: 'IGLOO',
       },
@@ -73,8 +71,7 @@ export const everyday1: readonly StoryScene[] = [
   },
   {
     id: 'everyday-spell-2b',
-    prompt:
-      'The boy on the bike helps you carry the bag down the block, but every door is shut. Then you spot floury footprints heading for the train station. What do you do?',
+    prompt: 'The boy on the bike helps you carry the parcel down the block, but every door is shut. Then you spot floury footprints heading for the train station. What do you do?',
     choices: [
       {
         id: 'A',
@@ -85,15 +82,15 @@ export const everyday1: readonly StoryScene[] = [
       },
       {
         id: 'B',
-        intent: 'wave a cab',
-        text: 'Wave down a cab and ask the driver to help.',
+        intent: 'ask a driver',
+        text: 'Ask a cab driver by the road if she passed by.',
         nextSceneId: 'everyday-spell-3',
         word: 'CAB',
       },
       {
         id: 'C',
         intent: 'pull wagon',
-        text: 'Load the bag in your wagon and pull it along.',
+        text: 'Load the parcel in your wagon and pull it along.',
         nextSceneId: 'everyday-spell-3',
         word: 'LOAD',
       },
@@ -108,8 +105,7 @@ export const everyday1: readonly StoryScene[] = [
   },
   {
     id: 'everyday-spell-2c',
-    prompt:
-      'You dig in the yard where the dog is scratching and find a small tin with a note inside. The note says GONE TO THE FAIR, and the dog trots off toward the train station. What do you do?',
+    prompt: 'You dig in the yard where the dog is scratching and find a small tin with a note inside. The note says GONE TO THE STATION. What do you do?',
     choices: [
       {
         id: 'A',
@@ -143,34 +139,33 @@ export const everyday1: readonly StoryScene[] = [
   },
   {
     id: 'everyday-spell-2d',
-    prompt:
-      'The mail van stops with a squeak. The driver says she took a big cake to the train station this morning. What do you do?',
+    prompt: 'The mail van stops with a squeak. The driver says she saw your neighbor carry a big cake to the train station this morning. What do you do?',
     choices: [
       {
         id: 'A',
-        intent: 'ask for a ride',
-        text: 'Say you are glad of a ride and hop in the van.',
+        intent: 'say thanks',
+        text: 'Say you are glad of the news and walk to the station.',
         nextSceneId: 'everyday-spell-3',
         word: 'GLAD',
       },
       {
         id: 'B',
-        intent: 'peek at loaf',
-        text: 'Peek in the bag at the warm loaf, then walk to the station.',
+        intent: 'share some bread',
+        text: 'Give the driver a small loaf to say thank you.',
         nextSceneId: 'everyday-spell-3',
         word: 'LOAF',
       },
       {
         id: 'C',
-        intent: 'keep bag cool',
-        text: 'Ask the driver to keep the bag cool in his van.',
+        intent: 'take a short rest',
+        text: 'Rest in the cool shade, then walk to the station.',
         nextSceneId: 'everyday-spell-3',
         word: 'COOL',
       },
       {
         id: 'D',
-        intent: 'run with bag',
-        text: 'Grab the bag and run all the way to the station.',
+        intent: 'carry it and run',
+        text: 'Pop the parcel in a big bag and run to the station.',
         nextSceneId: 'everyday-spell-3',
         word: 'BAG',
       },

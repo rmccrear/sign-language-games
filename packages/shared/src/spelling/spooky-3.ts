@@ -3,8 +3,7 @@ import type { StoryScene } from '../story';
 export const spooky3: readonly StoryScene[] = [
   {
     id: 'spooky-spell-5',
-    prompt:
-      "The cook is a jolly skeleton in a spotty apron with a tiny bell on it. She says the lost boo is in a jar deep in the foggy woods, and hands you a lantern. What do you do?",
+    prompt: 'In the kitchen you meet the cook, a jolly skeleton with a tiny bell on her apron. She says the lost boo is in a jar deep in the foggy woods, and hands you a lantern. What do you do?',
     choices: [
       {
         id: 'A',

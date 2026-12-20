@@ -5,7 +5,7 @@ export const space2: readonly StoryScene[] = [
     id: 'space-spell-3',
     prompt: 'You and the little robot reach the tall silver rocket. The hatch is shut tight, and something hums inside. What do you do?',
     choices: [
-      { id: 'A', intent: 'pretend to row', text: 'Pretend to row a boat up to the hatch.', nextSceneId: 'space-spell-4a', word: 'BOAT' },
+      { id: 'A', intent: 'ring for attention', text: 'Ring the little bell beside the hatch.', nextSceneId: 'space-spell-4a', word: 'BELL' },
       { id: 'B', intent: 'tap on keypad', text: 'Tap the code on the little keypad.', nextSceneId: 'space-spell-4b', word: 'CODE' },
       { id: 'C', intent: 'offer a present', text: 'Offer the robot a gift of a shiny bolt.', nextSceneId: 'space-spell-4c', word: 'GIFT' },
       { id: 'D', intent: 'make funny face', text: 'Make a silly face at the hatch.', nextSceneId: 'space-spell-4d', word: 'SILLY' },
@@ -13,7 +13,7 @@ export const space2: readonly StoryScene[] = [
   },
   {
     id: 'space-spell-4a',
-    prompt: 'You pretend to row a boat up to the hatch. The hatch clicks and swings open a little, and warm light shines out. What do you do?',
+    prompt: 'You ring the little bell. The hatch clicks and swings open a little, and warm light shines out. What do you do?',
     choices: [
       { id: 'A', intent: 'greet the hatch', text: 'Say hello into the open hatch.', nextSceneId: 'space-spell-5', word: 'HELLO' },
       { id: 'B', intent: 'send a hope', text: 'Make a wish on the warm light.', nextSceneId: 'space-spell-5', word: 'WISH' },

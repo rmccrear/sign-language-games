@@ -3,8 +3,7 @@ import type { StoryScene } from '../story';
 export const space4: readonly StoryScene[] = [
   {
     id: 'space-spell-7',
-    prompt:
-      'In the crystal cave a huge purple alien sits right on the star map. It smiles and taps its chin. What do you do?',
+    prompt: 'You land on the ringed planet and find a crystal cave. A huge purple alien is sitting on the star map, and will give it to you if you please it. What do you do?',
     choices: [
       {
         id: 'A',
@@ -38,8 +37,7 @@ export const space4: readonly StoryScene[] = [
   },
   {
     id: 'space-spell-8a',
-    prompt:
-      'You sat down and were quiet, so the purple alien grins wide. It lifts the star map off its seat and hands it to you. What do you do?',
+    prompt: 'You sat down and were quiet, so the purple alien grins wide and hands you the star map. Now the robot can go home! What do you do?',
     choices: [
       {
         id: 'A',
@@ -73,8 +71,7 @@ export const space4: readonly StoryScene[] = [
   },
   {
     id: 'space-spell-8b',
-    prompt:
-      'You open the box, and the purple alien claps its huge hands. It rolls off the star map and pushes it to you. What do you do?',
+    prompt: 'You open the box, and the purple alien claps its huge hands. It gives you the star map, and now the robot can go home! What do you do?',
     choices: [
       {
         id: 'A',
@@ -108,8 +105,7 @@ export const space4: readonly StoryScene[] = [
   },
   {
     id: 'space-spell-8c',
-    prompt:
-      'You drew a taxi in the cave dust, and the alien giggles. It hops off the star map and nudges it toward you. What do you do?',
+    prompt: 'You drew a taxi in the cave dust, and the alien giggles. It nudges the star map toward you, and now the robot can go home! What do you do?',
     choices: [
       {
         id: 'A',
@@ -143,8 +139,7 @@ export const space4: readonly StoryScene[] = [
   },
   {
     id: 'space-spell-8d',
-    prompt:
-      'You mixed a silly song, and the alien dances right off the map. It hands the map to you with a bow. What do you do?',
+    prompt: 'You mixed a silly song, and the alien dances right off the map. It hands you the map with a bow, and now the robot can go home! What do you do?',
     choices: [
       {
         id: 'A',

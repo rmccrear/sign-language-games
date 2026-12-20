@@ -30,7 +30,7 @@ export const spooky4: readonly StoryScene[] = [
       {
         id: 'D',
         intent: 'climb up fast',
-        text: 'Climb the tree quick and wave at the owl.',
+        text: 'Be quick and climb up to wave at the owl.',
         nextSceneId: 'spooky-spell-8d',
         word: 'QUICK',
       },
