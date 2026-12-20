@@ -1,24 +1,29 @@
 import {
   CHOICE_IDS,
+  LETTER_PACKS,
   MAX_SEEN_OPTIONS,
   SIGN_LETTERS,
+  SPELLING_END_ID,
+  SPELLING_STORY,
   genreEndingIds,
   getGenre,
   getScene,
   holdCue,
-  isPackUnlocked,
+  newSpellingLetters,
   signPhase,
   spellExpected,
   spellStart,
   spellStep,
+  spellingChapter,
+  spellingEndingIds,
+  spellingLetters,
   splitCue,
-  unlockedLetters,
   type ContextGrade,
-  type GenreId,
   type SignLetter,
   type SpellState,
   type StoryChoice,
   type StoryChoiceId,
+  type StoryId,
   type StoryScene,
   type StorySoFar,
 } from '@sign-language-games/shared';
@@ -43,6 +48,7 @@ import { postJSON } from '../../src/lib/api';
 import { SIGN_ASPECT, SIGN_IMAGES, fitSign } from '../../src/lib/signImages';
 import { useProgress } from '../../src/progress/ProgressProvider';
 import XpToast from '../../src/progress/XpToast';
+import { SpellHint } from '../../src/spell/SpellHint';
 import { SpellWord, type SpellWordProps } from '../../src/spell/SpellWord';
 import { GenrePicker } from '../../src/story/GenrePicker';
 import { loadGenre, saveGenre } from '../../src/story/genreStore';
@@ -102,33 +108,43 @@ function isSignLetter(value: string): value is SignLetter {
 /** Sign Stories: pick a genre (the last one is remembered), then play its story. */
 export default function Story() {
   const { progress } = useProgress();
-  const [genreId, setGenreId] = useState<GenreId | null>(loadGenre);
+  const { story } = useLocalSearchParams<{ story?: string }>();
+  const [storyId, setStoryId] = useState<StoryId | null>(() =>
+    story === 'spelling' ? 'spelling' : loadGenre(),
+  );
 
-  if (genreId === null) {
+  if (storyId === null) {
     return (
       <GenrePicker
         endings={progress.endings}
-        onPick={(id) => {
-          saveGenre(id);
-          setGenreId(id);
+        onPick={(id: StoryId) => {
+          if (id !== 'spelling') saveGenre(id);
+          setStoryId(id);
         }}
       />
     );
   }
-  return <StoryPlayer genreId={genreId} onChangeStory={() => setGenreId(null)} />;
+  return (
+    <StoryPlayer
+      key={storyId}
+      storyId={storyId}
+      onChangeStory={() => setStoryId(null)}
+    />
+  );
 }
 
-type StoryPlayerProps = { genreId: GenreId; onChangeStory: () => void };
+type StoryPlayerProps = { storyId: StoryId; onChangeStory: () => void };
 
-function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
-  const genre = getGenre(genreId);
-  const { introSceneId } = genre;
-  const endingIds = genreEndingIds(genreId);
+function StoryPlayer({ storyId, onChangeStory }: StoryPlayerProps) {
+  const spellMode = storyId === 'spelling';
+  const story = storyId === 'spelling' ? SPELLING_STORY : getGenre(storyId);
+  const { introSceneId } = story;
+  const endingIds = storyId === 'spelling' ? spellingEndingIds : genreEndingIds(storyId);
   const { width } = useWindowDimensions();
   const narrow = width < NARROW_WIDTH;
   const [rootHeight, setRootHeight] = useState(0);
 
-  const { debug, spell: spellParam } = useLocalSearchParams<{ debug?: string; spell?: string }>();
+  const { debug } = useLocalSearchParams<{ debug?: string }>();
   const showDebug = debug === '1';
 
   const [sceneId, setSceneId] = useState<string>(introSceneId);
@@ -146,6 +162,9 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
   const [spell, setSpell] = useState<SpellState | null>(null);
   const [spellTiers, setSpellTiers] = useState<('exact' | 'close')[]>([]);
   const [coach, setCoach] = useState<string | null>(null);
+  const [ended, setEnded] = useState<string | null>(null);
+  const [spelled, setSpelled] = useState<string[]>([]);
+  const [hintOpen, setHintOpen] = useState(false);
   const [readSecondsLeft, setReadSecondsLeft] = useState(READ_SECONDS);
   const reading = readSecondsLeft > 0;
 
@@ -156,23 +175,13 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
 
   const { dispatch, progress } = useProgress();
 
-  // Phase 3 (spelling) opens once every pack-1 letter (A-D) is signed from
-  // memory; ?spell=1 forces it on for demos. Generated scenes spell too when
-  // the API supplied a valid word for all four choices (otherwise the API
-  // drops the words and the scene falls back to single-letter mode).
-  const spellMode =
-    !!scene &&
-    scene.choices.length === 4 &&
-    scene.choices.every((c) => !!c.word) &&
-    (spellParam === '1' || isPackUnlocked(progress, 1));
-
   // The confirm handler is created after `useSignInput` (it needs `input.reset`),
   // so we route the callback through a ref to avoid a cycle.
   const confirmRef = useRef<(letter: SignLetter, grade?: ContextGrade) => void>(() => {});
 
   const input = useSignInput({
     mode: 'choose',
-    enabled: !reading,
+    enabled: !reading && ended === null,
     // A look-alike (e.g. S when A is a choice) is a hint, never an answer.
     exactOnly: true,
     candidates: spellMode && spell ? spellExpected(spell) : CHOICE_IDS,
@@ -210,7 +219,7 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
 
   useEffect(() => {
     if (!scene) return;
-    const shown = scene.choices.map(({ text, word }) => ({ text, word }));
+    const shown = scene.choices.map(({ text }) => ({ text }));
     seenRef.current = [...seenRef.current, ...shown].slice(-MAX_SEEN_OPTIONS);
   }, [scene]);
 
@@ -234,6 +243,11 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
     setSpellTiers([]);
     setCoach(null);
   }, [scene, spellMode]);
+
+  // A new scene or a new typed letter closes the hint, so it never lingers.
+  useEffect(() => {
+    setHintOpen(false);
+  }, [scene, spell?.typed]);
 
   useEffect(() => {
     if (!xpToast) return;
@@ -260,6 +274,7 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
   /** Fetches a scene with all-new options; `previous` makes it follow on from that turn. */
   const generateScene = useCallback(
     async (previous: StorySoFar['previous'] | null) => {
+      if (storyId === 'spelling') return;
       requestRef.current += 1;
       const request = requestRef.current;
       setGenerating(true);
@@ -268,9 +283,8 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
         const soFar: StorySoFar = {
           previous: previous ?? undefined,
           seen: seenRef.current,
-          ...(isPackUnlocked(progress, 1) ? { letters: unlockedLetters(progress) } : {}),
         };
-        const data = await postJSON<GenerateResponse>('/story/generate', { genre: genreId, ...soFar });
+        const data = await postJSON<GenerateResponse>('/story/generate', { genre: storyId, ...soFar });
         if (request !== requestRef.current) return;
         setScene(data.scene);
         setIsGenerated(true);
@@ -286,12 +300,12 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
         if (request === requestRef.current) setGenerating(false);
       }
     },
-    [genreId, input, progress],
+    [storyId, input],
   );
 
   const choose = useCallback(
     (letter: StoryChoiceId) => {
-      if (!scene || continuing) return;
+      if (!scene || continuing || ended !== null) return;
       const choice = scene.choices.find((c) => c.id === letter);
       if (!choice) return;
 
@@ -302,9 +316,23 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
       // we do not instantly confirm the next scene's choice too.
       input.reset({ requireRelease: true });
 
+      const { nextSceneId } = choice;
+
+      if (spellMode) {
+        if (nextSceneId === SPELLING_END_ID) {
+          dispatch({ type: 'ending-reached', sceneId: scene.id });
+          setEnded(choice.text);
+          return;
+        }
+        const letters = newSpellingLetters(spellingChapter(nextSceneId) ?? 1);
+        if (letters.length > 0) setCelebrate(`🎉 New letters: ${letters.join(' ')}`);
+        setStep((current) => current + 1);
+        setSceneId(nextSceneId);
+        return;
+      }
+
       // Past the bundled scenes, the story is written as it goes: looping back
       // to the opening would offer the same four options again.
-      const { nextSceneId } = choice;
       if (isGenerated || nextSceneId === introSceneId) {
         const previous = { prompt: scene.prompt, choice: choice.text };
         setContinuing(previous);
@@ -320,7 +348,18 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
       setStep((current) => current + 1);
       setSceneId(nextSceneId);
     },
-    [scene, continuing, isGenerated, introSceneId, dispatch, awardXp, input, generateScene],
+    [
+      scene,
+      continuing,
+      ended,
+      spellMode,
+      isGenerated,
+      introSceneId,
+      dispatch,
+      awardXp,
+      input,
+      generateScene,
+    ],
   );
 
   const handleConfirm = useCallback(
@@ -349,6 +388,7 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
 
       if (next.done !== null) {
         const doneWord = next.done;
+        setSpelled((prev) => [...prev, doneWord]);
         const wordRes = dispatch({
           type: 'word-spelled',
           word: doneWord,
@@ -381,6 +421,8 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
     setContinuing(null);
     setIsGenerated(false);
     setCelebrate(null);
+    setEnded(null);
+    setSpelled([]);
     setStep(1);
     setPeeked(new Set());
     setScene(getScene(introSceneId) ?? null);
@@ -435,6 +477,10 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
       spellExpected(spell).some((l) => l === lastTyped) ? (
         <Text style={coachStyle}>Double letter — keep holding {lastTyped}</Text>
       ) : null;
+
+    if (ended !== null) {
+      return <Text style={textStyle}>Well done! 🎉</Text>;
+    }
 
     if (reading) {
       return <Text style={textStyle}>📖 Read first — sign in {readSecondsLeft}…</Text>;
@@ -533,10 +579,19 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
           size={cameraSize}
           highlight={cameraHighlight}
           debug={showDebug}
-          idle={reading || continuing !== null}
+          idle={reading || continuing !== null || ended !== null}
           trail={motionTrail(input.motion)}
         />
-        <View style={narrow ? styles.cameraBarBody : styles.cameraFloatBody}>{renderStatus()}</View>
+        <View style={narrow ? styles.cameraBarBody : styles.cameraFloatBody}>
+          {renderStatus()}
+          {spellMode && spell && !reading && ended === null && (input.mistake || hintOpen) ? (
+            <SpellHint
+              letters={spellExpected(spell)}
+              open={hintOpen}
+              onOpen={() => setHintOpen(true)}
+            />
+          ) : null}
+        </View>
         {!narrow && showDebug ? (
           <DebugOverlay scores={input.scores} hold={input.hold} waitingForRelease={input.waitingForRelease} />
         ) : null}
@@ -552,12 +607,12 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={[styles.column, !narrow && styles.columnWide]}>
-          <Text style={styles.title}>🗺️ Sign Stories</Text>
+          <Text style={styles.title}>{spellMode ? '🔤 Spelling Stories' : '🗺️ Sign Stories'}</Text>
           <View style={styles.genreBar}>
             <Text style={styles.genreName}>
-              {genre.emoji} {genre.title} · 🏁{' '}
-              {endingIds.filter((id) => progress.endings.includes(id)).length}/{endingIds.length}{' '}
-              endings
+              {spellMode
+                ? `🏁 ${endingIds.filter((id) => progress.endings.includes(id)).length}/${endingIds.length} endings`
+                : `${story.emoji} ${story.title} · 🏁 ${endingIds.filter((id) => progress.endings.includes(id)).length}/${endingIds.length} endings`}
             </Text>
             <Pressable accessibilityRole="button" onPress={onChangeStory} style={styles.changeStory}>
               <Text style={styles.changeStoryText}>Change story</Text>
@@ -574,7 +629,9 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
               : 'Make a handshape and hold it to choose what happens next.'}
           </Text>
           <Text style={styles.phaseLegend}>
-            Pictures fade away once you've practiced a sign — then it's from memory!
+            {spellMode
+              ? 'Letters you are still learning show a picture. Stuck? A hint button appears.'
+              : "Pictures fade away once you've practiced a sign — then it's from memory!"}
           </Text>
 
           <View style={styles.main}>
@@ -587,12 +644,30 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
                 <Text style={styles.promptText}>The adventure needs a fresh start…</Text>
                 <Text style={styles.hint}>Try generating a new scene below! ✨</Text>
               </View>
+            ) : ended !== null ? (
+              <View style={styles.outcomeCard}>
+                <Text style={styles.outcomeKicker}>The end</Text>
+                <Text style={styles.outcomeTitle}>{ended}</Text>
+                <Text style={styles.outcomeText}>
+                  {`You spelled ${spelled.length} words: ${spelled.join(', ')}`}
+                </Text>
+                <Pressable accessibilityRole="button" onPress={backToStart} style={styles.backButton}>
+                  <Text style={styles.backButtonText}>Play again</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" onPress={onChangeStory} style={styles.backButton}>
+                  <Text style={styles.backButtonText}>Choose another story</Text>
+                </Pressable>
+              </View>
             ) : (
               <>
                 <View style={styles.promptCard}>
                   <View style={styles.promptTop}>
                     <Text style={styles.counter}>
-                      {isGenerated ? `✨ Scene ${step}` : `Scene ${step}`}
+                      {spellMode
+                        ? `Chapter ${spellingChapter(scene.id)} of ${LETTER_PACKS.length}`
+                        : isGenerated
+                          ? `✨ Scene ${step}`
+                          : `Scene ${step}`}
                     </Text>
                     <Text style={styles.counterHint}>
                       {reading
@@ -603,6 +678,11 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
                     </Text>
                   </View>
                   <Text style={styles.promptText}>{scene.prompt}</Text>
+                  {spellMode ? (
+                    <Text style={styles.hint}>
+                      {`Letters so far: ${spellingLetters(spellingChapter(scene.id) ?? 1).join(' ')}`}
+                    </Text>
+                  ) : null}
                 </View>
 
                 {celebrate ? (
@@ -797,14 +877,16 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
                               </>
                             ) : null}
 
-                            <Pressable
-                              accessibilityRole="button"
-                              accessibilityLabel={`Choose ${id} without signing: ${choice.text}`}
-                              onPress={() => choose(id)}
-                              style={styles.tapLink}
-                            >
-                              <Text style={styles.tapLink}>or tap to choose</Text>
-                            </Pressable>
+                            {spellMode ? null : (
+                              <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={`Choose ${id} without signing: ${choice.text}`}
+                                onPress={() => choose(id)}
+                                style={styles.tapLink}
+                              >
+                                <Text style={styles.tapLink}>or tap to choose</Text>
+                              </Pressable>
+                            )}
                           </View>
                         </View>
                       );
@@ -816,7 +898,7 @@ function StoryPlayer({ genreId, onChangeStory }: StoryPlayerProps) {
 
             {error ? <Text style={styles.error}>{error}</Text> : null}
 
-            {continuing ? null : (
+            {continuing || spellMode ? null : (
               <Pressable
                 accessibilityRole="button"
                 onPress={generating ? undefined : () => void generateScene(null)}

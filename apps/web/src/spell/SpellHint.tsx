@@ -35,7 +35,7 @@ export function SpellHint({ letters, open, onOpen }: SpellHintProps): JSX.Elemen
           onPress={onOpen}
           style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
         >
-          <Text style={styles.buttonText}>💡 Show me how</Text>
+          <Text style={styles.buttonText}>💡 Hint</Text>
         </Pressable>
       </View>
     );
