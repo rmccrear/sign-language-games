@@ -6,7 +6,8 @@ import {
   type SpellingGenreId,
   type StoryMode,
 } from '@sign-language-games/shared';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { PageScroll } from '../nav/PageScroll';
 
 const COLORS = {
   bg: '#FFF9EC',
@@ -14,6 +15,7 @@ const COLORS = {
   card: '#FFFFFF',
   muted: '#8A7F70',
   advanced: '#FFD166',
+  creamBorder: '#F0E4CC',
 };
 
 const ACCENTS: Record<SpellingGenreId, string> = {
@@ -41,11 +43,8 @@ type StoryCardProps = {
   endingIds?: readonly string[];
   endings: readonly string[];
   borderColor: string;
+  compact: boolean;
   onPress: () => void;
-  /** Optional pill shown next to the title (e.g. "Advanced"). */
-  pill?: string;
-  /** Stretch to the full section width instead of flexing in the grid. */
-  fullWidth?: boolean;
 };
 
 function StoryCard({
@@ -55,9 +54,8 @@ function StoryCard({
   endingIds,
   endings,
   borderColor,
+  compact,
   onPress,
-  pill,
-  fullWidth = false,
 }: StoryCardProps) {
   const found = endingIds ? endingIds.filter((ending) => endings.includes(ending)).length : 0;
   const label = endingIds
@@ -69,123 +67,176 @@ function StoryCard({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.card,
-        fullWidth && styles.cardFull,
-        { borderColor },
-        pressed && styles.cardPressed,
-      ]}
+      style={({ pressed }) =>
+        StyleSheet.flatten([
+          styles.card,
+          compact && styles.cardCompact,
+          { borderColor },
+          pressed && styles.cardPressed,
+        ])
+      }
     >
-      <Text style={styles.emoji}>{emoji}</Text>
+      <Text style={compact ? styles.emojiCompact : styles.emoji}>{emoji}</Text>
       <View style={styles.body}>
-        {pill ? (
-          <View style={styles.titleRow}>
-            <Text style={styles.cardTitle}>{title}</Text>
-            <View style={styles.pill}>
-              <Text style={styles.pillText}>{pill}</Text>
-            </View>
-          </View>
-        ) : (
+        <View style={styles.titleRow}>
           <Text style={styles.cardTitle}>{title}</Text>
-        )}
+          {endingIds ? (
+            <Text style={styles.endings}>
+              🏁 {found}/{endingIds.length} endings
+            </Text>
+          ) : null}
+        </View>
         <Text style={styles.blurb}>{blurb}</Text>
-        {endingIds ? (
-          <Text style={styles.endings}>
-            🏁 {found}/{endingIds.length} endings
-          </Text>
-        ) : null}
       </View>
     </Pressable>
   );
 }
 
+type ModeTabProps = {
+  label: string;
+  selected: boolean;
+  /** Show the small 'Advanced' pill inside the tab. */
+  pill?: boolean;
+  onSelect: () => void;
+};
+
+function ModeTab({ label, selected, pill = false, onSelect }: ModeTabProps) {
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      aria-selected={selected}
+      onPress={() => {
+        if (!selected) onSelect();
+      }}
+      style={StyleSheet.flatten([
+        styles.tab,
+        selected ? styles.tabSelected : styles.tabUnselected,
+      ])}
+    >
+      <Text
+        style={StyleSheet.flatten([
+          styles.tabText,
+          selected ? styles.tabTextOn : styles.tabTextOff,
+        ])}
+      >
+        {label}
+      </Text>
+      {pill ? (
+        <View style={styles.pill}>
+          <Text style={styles.pillText}>Advanced</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+type StoryEntry = {
+  key: string;
+  emoji: string;
+  title: string;
+  blurb: string;
+  endingIds: readonly string[];
+  borderColor: string;
+  onPress: () => void;
+};
+
 export function GenrePicker({ mode, endings, onPick, onMode }: GenrePickerProps) {
-  if (mode === 'spelling') {
-    return (
-      <ScrollView style={styles.root} contentContainerStyle={styles.scroll}>
-        <Text style={styles.title}>🔤 Spelling Stories</Text>
-        <Text style={styles.subtitle}>
-          What kind of story do you want to play? Spell a whole word to choose.
-        </Text>
-        <View style={styles.grid}>
-          {SPELLING_STORIES.map((story) => (
-            <StoryCard
-              key={story.id}
-              emoji={story.emoji}
-              title={story.title}
-              blurb={story.blurb}
-              endingIds={story.endingIds}
-              endings={endings}
-              borderColor={ACCENTS[story.id]}
-              onPress={() => onPick(story.id)}
-            />
-          ))}
-        </View>
-        <View style={styles.more}>
-          <Text style={styles.sectionTitle}>Want something easier?</Text>
-          <StoryCard
-            emoji="🗺️"
-            title="Sign Stories"
-            blurb="Sign one letter to choose."
-            endings={endings}
-            borderColor={COLORS.advanced}
-            onPress={() => onMode('letters')}
-            fullWidth
-          />
-        </View>
-      </ScrollView>
-    );
-  }
+  const { width } = useWindowDimensions();
+  const compact = width < 480;
+
+  const stories: StoryEntry[] =
+    mode === 'spelling'
+      ? SPELLING_STORIES.map((story) => ({
+          key: story.id,
+          emoji: story.emoji,
+          title: story.title,
+          blurb: story.blurb,
+          endingIds: story.endingIds,
+          borderColor: ACCENTS[story.id],
+          onPress: () => onPick(story.id),
+        }))
+      : GENRES.map((genre) => ({
+          key: genre.id,
+          emoji: genre.emoji,
+          title: genre.title,
+          blurb: genre.blurb,
+          endingIds: genreEndingIds(genre.id),
+          borderColor: ACCENTS[genre.id],
+          onPress: () => onPick(genre.id),
+        }));
+
+  const subtitle =
+    mode === 'spelling'
+      ? 'Pick a story. Spell a whole word to choose what happens.'
+      : 'Pick a story. Sign one letter to choose what happens.';
 
   return (
-    <ScrollView style={styles.root} contentContainerStyle={styles.scroll}>
-      <Text style={styles.title}>🗺️ Sign Stories</Text>
-      <Text style={styles.subtitle}>
-        What kind of story do you want to play? Sign one letter to choose.
-      </Text>
-      <View style={styles.grid}>
-        {GENRES.map((genre) => (
+    <PageScroll style={styles.root} contentContainerStyle={styles.scroll}>
+      <View role="tablist" style={styles.tablist}>
+        <ModeTab
+          label="🗺️ Sign a letter"
+          selected={mode === 'letters'}
+          onSelect={() => onMode('letters')}
+        />
+        <ModeTab
+          label="🔤 Spell a word"
+          selected={mode === 'spelling'}
+          pill={!compact}
+          onSelect={() => onMode('spelling')}
+        />
+      </View>
+      <Text style={styles.subtitle}>{subtitle}</Text>
+      <View style={StyleSheet.flatten([styles.grid, compact && styles.gridCompact])}>
+        {stories.map((story) => (
           <StoryCard
-            key={genre.id}
-            emoji={genre.emoji}
-            title={genre.title}
-            blurb={genre.blurb}
-            endingIds={genreEndingIds(genre.id)}
+            key={story.key}
+            emoji={story.emoji}
+            title={story.title}
+            blurb={story.blurb}
+            endingIds={story.endingIds}
             endings={endings}
-            borderColor={ACCENTS[genre.id]}
-            onPress={() => onPick(genre.id)}
+            borderColor={story.borderColor}
+            compact={compact}
+            onPress={story.onPress}
           />
         ))}
       </View>
-      <View style={styles.more}>
-        <Text style={styles.sectionTitle}>Ready for more?</Text>
-        <StoryCard
-          emoji="🔤"
-          title="Spelling Stories"
-          blurb="Spell a whole word to choose. Start with ten letters and add more as you go."
-          endings={endings}
-          borderColor={COLORS.advanced}
-          onPress={() => onMode('spelling')}
-          pill="Advanced"
-          fullWidth
-        />
-      </View>
-    </ScrollView>
+    </PageScroll>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { padding: 20, paddingBottom: 48, alignItems: 'center' },
-  title: { fontSize: 30, fontWeight: '900', color: COLORS.ink, marginTop: 8 },
+  scroll: { padding: 16, paddingBottom: 72, alignItems: 'center' },
+
+  tablist: { flexDirection: 'row', gap: 8, width: '100%', maxWidth: 760 },
+  tab: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 16,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingHorizontal: 8,
+  },
+  tabSelected: { backgroundColor: COLORS.ink, borderColor: COLORS.ink },
+  tabUnselected: { backgroundColor: COLORS.card, borderColor: COLORS.creamBorder },
+  tabText: { fontSize: 15, fontWeight: '900', textAlign: 'center' },
+  tabTextOn: { color: '#FFFFFF' },
+  tabTextOff: { color: COLORS.ink },
+
   subtitle: {
     fontSize: 15,
     fontWeight: '700',
     color: COLORS.muted,
-    marginTop: 4,
-    marginBottom: 18,
+    marginTop: 10,
+    marginBottom: 12,
     textAlign: 'center',
   },
+
   grid: {
     width: '100%',
     maxWidth: 760,
@@ -193,6 +244,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 14,
   },
+  gridCompact: { gap: 10 },
   card: {
     flexGrow: 1,
     flexBasis: 300,
@@ -204,13 +256,10 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     padding: 18,
   },
-  cardFull: {
-    flexGrow: 0,
-    flexBasis: 'auto',
-    width: '100%',
-  },
+  cardCompact: { gap: 12, padding: 12 },
   cardPressed: { opacity: 0.7 },
   emoji: { fontSize: 44 },
+  emojiCompact: { fontSize: 34 },
   body: { flex: 1, gap: 4 },
   titleRow: {
     flexDirection: 'row',
@@ -218,7 +267,14 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
   },
-  cardTitle: { fontSize: 20, fontWeight: '900', color: COLORS.ink },
+  cardTitle: { fontSize: 20, fontWeight: '900', color: COLORS.ink, flexShrink: 1 },
+  endings: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.ink,
+    marginLeft: 'auto',
+  },
+  blurb: { fontSize: 14, lineHeight: 20, fontWeight: '600', color: COLORS.muted },
   pill: {
     backgroundColor: COLORS.advanced,
     borderRadius: 999,
@@ -226,13 +282,4 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   pillText: { fontSize: 11, fontWeight: '800', color: COLORS.ink },
-  blurb: { fontSize: 14, lineHeight: 20, fontWeight: '600', color: COLORS.muted },
-  endings: { fontSize: 12, fontWeight: '800', color: COLORS.ink, marginTop: 2 },
-  more: {
-    width: '100%',
-    maxWidth: 760,
-    marginTop: 26,
-    gap: 12,
-  },
-  sectionTitle: { fontSize: 20, fontWeight: '900', color: COLORS.ink },
 });
