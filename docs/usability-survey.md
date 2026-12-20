@@ -99,11 +99,13 @@ What is still hidden, and why:
 - **Home letters:** the games took the top spot, so the letters moved just below
   them. A "More below" button points to them. Sign Cards also reaches every
   letter.
-- **Spelling Stories, chapters 6 and 7, phone:** the longer story text pushes the
-  last choice down. A "More choices" button shows.
-- **Spelling Stories with the hint showing, phone:** the hint takes room beside
-  the camera, which pushes one or two choices down. The "More choices" button
-  shows.
+- **Spelling Stories, phone:** the longer story text pushes the last choice
+  down. A "More choices" button shows. This was first measured in Spooky
+  chapters 6 and 7 only. A later check of all 120 spelling chapters (Dec 20) found
+  39 that don't show all four choices on a phone: 33 show 3 of 4 and 6 show
+  2 of 4. Tablets and laptops show 4 of 4 in all of them.
+- **Spelling Stories with the hint showing, phone:** fixed in a later PR. The
+  hint now covers the camera bar at its own size, so no choice moves.
 - **Contribute:** Download and Clear are below the fold at every size. They are
   extras, not choices needed to record.
 
@@ -164,8 +166,8 @@ four places, all now fixed in the app:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 24 | Hold It!, From Memory, Spelling Stories | phone | Without a camera there is nothing to do. The tip says to hold a key, but phones have no keyboard. (Letter stories can be tapped.) | A player who blocks the camera is stuck, with misleading advice. | Decide on a no-camera mode, and hide the keyboard tip on phones. | High | L |
 | 25 | Buttons and badges | all | White text on teal is 2.17, on coral 2.78, on blue 3.48. | Below the usual 4.5 minimum. | Darken the palette in one go. | Medium | M |
-| 26 | Spelling Stories, chapters 6 and 7 | phone | The fourth choice still needs a short scroll. | Less quick to compare. | Shorter story text, or smaller cards. | Low | S |
-| 38 | Spelling Stories, hint showing | phone | The hint pushes one or two choices down, with the "More choices" button. | Harder to compare while stuck. | Show the hint over the camera instead. | Low | M |
+| 26 | Spelling Stories, 39 of 120 chapters (first seen in Spooky 6 and 7) | phone | The last one or two choices need a short scroll. | Less quick to compare. | Shorter story text, or fold it once read. | Low | M |
+| 38 | Spelling Stories, hint showing | phone | The hint pushed one or two choices down. **Fixed in a later PR:** the hint covers the camera bar instead. | Harder to compare while stuck. | Done. | Low | M |
 | 28 | Camera games, camera blocked | all | Still says "Show your hand". | Contradicts the camera message. | Pause the prompt until the camera works. | Medium | S |
 | 29 | Result after a hold | all | Keyboard focus stays behind the overlay. | Keyboard and screen-reader players lose their place. | Move focus to the overlay. | Medium | S |
 | 30 | Header back arrow | all | 30x30 target. | Small for a thumb; Home now sits beside it. | Custom back button. | Low | S |

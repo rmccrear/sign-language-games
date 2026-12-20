@@ -463,6 +463,7 @@ Claude did the survey and wrote the specs. See
 | Camera beside the letter on wide screens | deepseek-ultrafast | 1 (2 s) | passed |
 | Contribute form and recording on one screen | glm-5p3 | 1 (97 s) | passed; camera shrunk by hand so Save stays visible |
 | Scroll button in its own strip; camera kept across layouts | deepseek-ultrafast | 1 (4 s) | passed |
+| Spelling undo in the shared state machine, with tests | glm-5p3 | 1 (21 s) | passed |
 
 - **By hand:** the story player, practice, review and contribute pages, the
   camera messages, and fixes found in the browser, such as a scroll button that
