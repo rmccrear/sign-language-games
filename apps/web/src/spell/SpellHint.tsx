@@ -12,6 +12,11 @@ const BUTTON_BG = '#3A86FF';
 const PICTURE_BOX_WIDTH = 76;
 const PICTURE_MAX = 72;
 
+const TILE_PICTURE_BOX_WIDTH = 52;
+const TILE_PICTURE_BOX_HEIGHT = 46;
+const TILE_PICTURE_MAX = 44;
+const TILE_LETTER_FONT_SIZE = 14;
+
 export type SpellHintProps = {
   letters: readonly SignLetter[];
   open: boolean;
@@ -41,31 +46,52 @@ export function SpellHint({ letters, open, onOpen }: SpellHintProps): JSX.Elemen
     );
   }
 
+  if (single && first !== undefined) {
+    const lesson = LESSONS.find((l) => l.letter === first);
+    const size = fitSign(first, PICTURE_MAX, PICTURE_MAX);
+    return (
+      <View style={styles.card}>
+        <View style={styles.row}>
+          <View style={styles.pictureBox}>
+            <Image
+              source={SIGN_IMAGES[first]}
+              style={{ width: size.width, height: size.height }}
+              resizeMode="contain"
+              accessibilityLabel={`ASL letter ${first} handshape`}
+            />
+          </View>
+          <View style={styles.textColumn}>
+            <Text style={styles.letterTitle}>{`Sign ${first}`}</Text>
+            {lesson?.tip ? <Text style={styles.tip}>{lesson.tip}</Text> : null}
+            {lesson?.mistake ? (
+              <Text style={styles.mistake}>{`Avoid: ${lesson.mistake}`}</Text>
+            ) : null}
+          </View>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.card}>
-      {letters.map((letter) => {
-        const lesson = LESSONS.find((l) => l.letter === letter);
-        const size = fitSign(letter, PICTURE_MAX, PICTURE_MAX);
-        return (
-          <View key={letter} style={styles.row}>
-            <View style={styles.pictureBox}>
-              <Image
-                source={SIGN_IMAGES[letter]}
-                style={{ width: size.width, height: size.height }}
-                resizeMode="contain"
-                accessibilityLabel={`ASL letter ${letter} handshape`}
-              />
+      <View style={styles.tiles}>
+        {letters.map((letter) => {
+          const size = fitSign(letter, TILE_PICTURE_MAX, TILE_PICTURE_MAX);
+          return (
+            <View key={letter} style={styles.tile}>
+              <View style={styles.tilePictureBox}>
+                <Image
+                  source={SIGN_IMAGES[letter]}
+                  style={{ width: size.width, height: size.height }}
+                  resizeMode="contain"
+                  accessibilityLabel={`ASL letter ${letter} handshape`}
+                />
+              </View>
+              <Text style={styles.tileLetter}>{letter}</Text>
             </View>
-            <View style={styles.textColumn}>
-              <Text style={styles.letterTitle}>{`Sign ${letter}`}</Text>
-              {lesson?.tip ? <Text style={styles.tip}>{lesson.tip}</Text> : null}
-              {single && lesson?.mistake ? (
-                <Text style={styles.mistake}>{`Avoid: ${lesson.mistake}`}</Text>
-              ) : null}
-            </View>
-          </View>
-        );
-      })}
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -134,6 +160,27 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: MUTED,
     lineHeight: 16,
+  },
+  tiles: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  tile: {
+    alignItems: 'center',
+    gap: 2,
+  },
+  tilePictureBox: {
+    width: TILE_PICTURE_BOX_WIDTH,
+    height: TILE_PICTURE_BOX_HEIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileLetter: {
+    fontSize: TILE_LETTER_FONT_SIZE,
+    fontWeight: '900',
+    color: INK,
   },
 });
 
