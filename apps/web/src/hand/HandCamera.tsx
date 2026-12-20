@@ -18,7 +18,7 @@ export type HandCameraProps = {
   size?: number;
   /** Show a small tracker diagnostics badge (fps, status). */
   debug?: boolean;
-  /** No hand is expected right now (the player is reading), so do not treat one as missing. */
+  /** No hand is expected right now (reading, or between scenes): say so instead of asking for one. */
   idle?: boolean;
   /** Motion trail to draw (raw landmark coordinates). */
   trail?: readonly { x: number; y: number }[];
@@ -269,6 +269,7 @@ function WebHandCamera({
     if (cameraStatus === 'ready') {
       if (trackerStatus === 'error') return trackerError ?? 'Could not load hand tracking.';
       if (trackerStatus === 'ready' && !hand) {
+        if (idle) return 'Rest your hand for now';
         return handMissing
           ? "Can't see your hand? Move it back a little ✋"
           : 'Hold your hand up to the camera ✋';
