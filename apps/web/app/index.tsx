@@ -232,6 +232,16 @@ export default function Home() {
             <Text style={styles.modeArrow}>→</Text>
           </Pressable>
         </Link>
+        <Link href="/chatty" asChild>
+          <Pressable style={StyleSheet.flatten([styles.card, styles.modeCard])} accessibilityRole="link">
+            <Text style={styles.modeEmoji}>💬</Text>
+            <View style={styles.modeText}>
+              <Text style={styles.modeTitle}>Chatty Stories</Text>
+              <Text style={styles.modeDesc}>Wander a world written as you go</Text>
+            </View>
+            <Text style={styles.modeArrow}>→</Text>
+          </Pressable>
+        </Link>
         <Link href="/story?mode=spelling" asChild>
           <Pressable style={StyleSheet.flatten([styles.card, styles.modeCard])} accessibilityRole="link">
             <Text style={styles.modeEmoji}>🔤</Text>

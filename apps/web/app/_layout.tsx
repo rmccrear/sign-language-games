@@ -37,6 +37,7 @@ export default function RootLayout() {
           <Stack.Screen name="practice/[letter]" options={{ title: 'Hold It!' }} />
           <Stack.Screen name="review" options={{ title: 'From Memory' }} />
           <Stack.Screen name="story/index" options={{ title: 'Sign Stories' }} />
+          <Stack.Screen name="chatty" options={{ title: 'Chatty Stories' }} />
           <Stack.Screen name="contribute" options={{ title: 'Contribute signs' }} />
         </Stack>
         <FeedbackWidget />
