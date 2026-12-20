@@ -16,6 +16,8 @@ import {
   mistakeStep,
   motionStep,
   rankInContext,
+  stillHolding,
+  type AcceptedSign,
   type ContextGrade,
   type HandLandmarks,
   type HoldState,
@@ -180,6 +182,9 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
   const lastGradesRef = useRef<ContextGrade[]>([]);
   /** One MotionState per motion letter currently asked for. */
   const motionStatesRef = useRef<Map<MotionLetter, MotionState>>(new Map());
+  /** The last accepted still sign: until the hand changes, it cannot count as the next letter. */
+  const acceptedRef = useRef<AcceptedSign | null>(null);
+  const lastHandRef = useRef<HandLandmarks | null>(null);
   /** Mistake detection state: a hand in view that does not match for MISTAKE_MS. */
   const mistakeRef = useRef<MistakeState>(initialMistake());
 
@@ -247,6 +252,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
       const now = performance.now();
       const smoother = smootherRef.current;
       if (smoother === null) return;
+      if (hand) lastHandRef.current = hand;
 
       // --- motion letters (J, Z) ---------------------------------------------
       // They are followed over time by motion.ts and never go through the hold.
@@ -291,6 +297,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
             const start = attemptStartRef.current;
             attemptStartRef.current = null;
             motionStatesRef.current = new Map();
+            acceptedRef.current = null;
             mistakeRef.current = initialMistake();
             setMistake(false);
             onConfirmRef.current?.(done.letter, done.strokeMs, start !== null ? now - start : 0, {
@@ -328,7 +335,17 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
           const stillCandidates = candidatesRef.current.filter((l) => !isMotionLetter(l));
           const gs = rankInContext(hand, stillCandidates);
           grades = gs;
-          raw = gs.map((g) => toRaw(g, exactOnlyRef.current));
+          const accepted = acceptedRef.current;
+          raw = gs.map((g) => {
+            const score = toRaw(g, exactOnlyRef.current);
+            if (accepted === null || !stillHolding(accepted, hand, g.letter)) return score;
+            // Same cap as a look-alike: shown, but it can never confirm.
+            return {
+              letter: g.letter,
+              score: Math.min(score.score, RELEASE_THRESHOLD - 0.01),
+              hints: [`That still looks like ${accepted.letter}. Now change to ${g.letter}.`, ...g.hints],
+            };
+          });
         } else {
           const t = targetRef.current;
           if (t) {
@@ -457,6 +474,9 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
                 : latestGrade;
           mistakeRef.current = initialMistake();
           setMistake(false);
+          if (lastHandRef.current) {
+            acceptedRef.current = { letter: next.confirmed, hand: lastHandRef.current };
+          }
           onConfirmRef.current?.(next.confirmed, holdMs, totalMs, confirmGrade);
           lastConfirmedRef.current = next.confirmed;
           lastFireAtRef.current = now;
@@ -480,6 +500,9 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
                 : latestGrade;
           mistakeRef.current = initialMistake();
           setMistake(false);
+          if (lastHandRef.current) {
+            acceptedRef.current = { letter: next.confirmed, hand: lastHandRef.current };
+          }
           onConfirmRef.current?.(next.confirmed, holdMs, undefined, confirmGrade);
           lastFireAtRef.current = now;
         }
@@ -506,6 +529,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
       releaseStartRef.current = null;
       lastGradesRef.current = [];
       motionStatesRef.current.clear();
+      acceptedRef.current = null;
       mistakeRef.current = initialMistake();
       setMistake(false);
 

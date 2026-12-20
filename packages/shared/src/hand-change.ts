@@ -119,16 +119,5 @@ export function handChange(accepted: AcceptedSign, hand: HandLandmarks, next: Si
 export function stillHolding(accepted: AcceptedSign, hand: HandLandmarks, next: SignLetter): boolean {
   if (next === accepted.letter) return false;
   if (isMotionLetter(next) || isMotionLetter(accepted.letter)) return false;
-  if (handChange(accepted, hand, next) >= HAND_CHANGE_MIN) return false;
-
-  // Jitter can pull the projection below the threshold even for a real next
-  // letter. If the hand is clearly closer to the next fixture than to the
-  // accepted hand, it has moved and must not be treated as still holding.
-  const mirror = isMirrored(accepted);
-  const acceptedVector = normalizeHand(accepted.hand, mirror);
-  const handVector = normalizeHand(hand, mirror);
-  const nextVector = fixtureVector(next);
-  if (distanceSq(handVector, nextVector) < distanceSq(handVector, acceptedVector)) return false;
-
-  return true;
+  return handChange(accepted, hand, next) < HAND_CHANGE_MIN;
 }

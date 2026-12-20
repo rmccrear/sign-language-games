@@ -65,7 +65,8 @@ describe('adjacent letter pairs in story words', () => {
     { name: 'rotated -15', options: (seed: number) => ({ jitter: 0.01, seed, rotateDeg: -15 }) },
     {
       name: 'scaled and translated',
-      options: (seed: number) => ({ jitter: 0.01, seed, scale: 0.6, translate: { x: 0.05, y: -0.04 } }),
+      // Jitter is in image units: shrink it with the hand.
+      options: (seed: number) => ({ jitter: 0.006, seed, scale: 0.6, translate: { x: 0.05, y: -0.04 } }),
     },
   ];
 
@@ -89,8 +90,9 @@ describe('adjacent letter pairs in story words', () => {
             for (const seed of seeds) {
               const acceptedHand = makeHand(current, variant.options(seed));
               const accepted: AcceptedSign = { letter: current, hand: acceptedHand };
-              // The same hand is held: no change at all.
-              if (!stillHolding(accepted, acceptedHand, next)) {
+              // The same sign is held: a new frame, with its own wobble.
+              const heldHand = makeHand(current, variant.options(seed + 500));
+              if (!stillHolding(accepted, heldHand, next)) {
                 failures.push(`${pair} (${variant.name}, seed ${seed}): held hand counted as changed`);
               }
               const nextHand = makeHand(next, variant.options(seed + 1000));
