@@ -5,7 +5,7 @@
  *   bun scripts/check-spelling.ts packages/shared/src/spelling/space-1.ts space-spell- 1 2
  */
 import { resolve } from 'node:path';
-import { spellingProblems } from '../packages/shared/src/spelling-rules';
+import { spellingProblems } from '../packages/shared/src';
 import type { StoryScene } from '../packages/shared/src/story';
 
 const [file, prefix, ...chapters] = process.argv.slice(2);
