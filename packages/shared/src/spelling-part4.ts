@@ -14,7 +14,7 @@ export const spellingPart4: readonly StoryScene[] = [
       },
       {
         id: 'B',
-        intent: 'help nell',
+        intent: 'rescue her belongings',
         text: 'Be quick and help Nell gather her things.',
         nextSceneId: 'spell-8b',
         word: 'QUICK',

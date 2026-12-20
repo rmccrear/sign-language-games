@@ -38,8 +38,7 @@ export const everyday4: readonly StoryScene[] = [
   },
   {
     id: 'everyday-spell-8a',
-    prompt:
-      'You hurry Captain straight through the crowd to the tall man. Captain reaches him first. Dan kneels and holds him, then looks up and signs thank you. What next?',
+    prompt: 'You hurry through the crowd, but Captain reaches him first. The man kneels and holds him, then signs thank you and spells his name for you: D, A, N. What next?',
     choices: [
       {
         id: 'A',
@@ -108,8 +107,7 @@ export const everyday4: readonly StoryScene[] = [
   },
   {
     id: 'everyday-spell-8c',
-    prompt:
-      'From your box you wave both arms high. Dan sees your hands before anything else. He waves back with both of his. What do you choose?',
+    prompt: 'From your box you wave both arms high. The man sees your hands before anything else. He waves back with both of his, then spells his name: D, A, N. What do you choose?',
     choices: [
       {
         id: 'A',
@@ -143,8 +141,7 @@ export const everyday4: readonly StoryScene[] = [
   },
   {
     id: 'everyday-spell-8d',
-    prompt:
-      'You wait at the exit where everyone must pass. He comes through last, and stops. Captain is sitting exactly where he should be, waiting. What will you do?',
+    prompt: 'You wait at the exit where everyone must pass. He comes through last, and stops. Captain is sitting right there, waiting. The man laughs, and spells his name for you: D, A, N. What will you do?',
     choices: [
       {
         id: 'A',

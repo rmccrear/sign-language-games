@@ -73,8 +73,7 @@ export const everyday1: readonly StoryScene[] = [
   },
   {
     id: 'everyday-spell-2b',
-    prompt:
-      'The lady at the bus stop leans down and tells you she sees him every morning, with a tall man in a yellow coat. The rain keeps falling on the roof. What do you ask?',
+    prompt: 'The lady says she sees him every morning, with a tall man in a yellow coat. The rain keeps falling on the roof of the shelter. What next?',
     choices: [
       {
         id: 'A',

@@ -3,8 +3,7 @@ import type { StoryScene } from '../story';
 export const mystery3: readonly StoryScene[] = [
   {
     id: 'mystery-spell-5',
-    prompt:
-      'The bell hangs in the lamplight, and the old clock mender stands beside it with a hammer. A crack, she says: if the mayor found out, the bell would be sold for scrap. What do you do?',
+    prompt: 'There hangs the bell. Beside it stand the old clock mender and the caretaker. It has a crack, she says, and if the mayor found out it would be sold for scrap. What do you do?',
     choices: [
       {
         id: 'A',

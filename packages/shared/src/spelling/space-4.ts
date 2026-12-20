@@ -38,8 +38,7 @@ export const space4: readonly StoryScene[] = [
   },
   {
     id: 'space-spell-8a',
-    prompt:
-      'You play the exact notes of its mother\u2019s song. The calf goes still, then sings back. Far away its mother rises, and the beacon shines free. What next?',
+    prompt: "You play the exact notes of its mother's song. The calf goes still, then sings back. Far away its mother rises, and the beacon shines free. What next?",
     choices: [
       {
         id: 'A',

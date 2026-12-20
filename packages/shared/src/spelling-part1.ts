@@ -38,8 +38,7 @@ export const spellingPart1: readonly StoryScene[] = [
   },
   {
     id: 'spell-2a',
-    prompt:
-      'You carry the chest up to the lighthouse, and the keeper goes pale. The chest is from the Lark, your grandmother\u2019s ship, lost forty years ago. What do you ask?',
+    prompt: "You carry the chest up to the lighthouse, and the keeper goes pale. The chest is from the Lark, your grandmother's ship, lost forty years ago. What do you do?",
     choices: [
       {
         id: 'A',

@@ -97,7 +97,7 @@ export const spellingPart2: readonly StoryScene[] = [
       {
         id: 'D',
         intent: 'trace the markers',
-        text: 'Follow the shell line someone laid on the floor.',
+        text: 'Follow the trail, shell by shell, across the cave floor.',
         nextSceneId: 'spell-5',
         word: 'SHELL',
       },

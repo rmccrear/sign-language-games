@@ -3,7 +3,7 @@ import type { StoryScene } from '../story';
 export const everyday3: readonly StoryScene[] = [
   {
     id: 'everyday-spell-5',
-    prompt: 'You point at the ground and Captain sits; you hold up a flat hand and he stays. He knows signs, not spoken words, so his owner must be Deaf. How will you get a message to him?',
+    prompt: 'You try something. You point at the ground, and Captain sits. You hold up a flat hand, and he stays. He knows signs, not spoken words, so his owner is probably Deaf. How will you get him a message?',
     choices: [
       {
         id: 'A',
@@ -22,7 +22,7 @@ export const everyday3: readonly StoryScene[] = [
       {
         id: 'C',
         intent: 'record moving pictures',
-        text: 'Make a video message for Dan to watch.',
+        text: 'Make a video message for his owner to watch.',
         nextSceneId: 'everyday-spell-6c',
         word: 'VIDEO',
       },

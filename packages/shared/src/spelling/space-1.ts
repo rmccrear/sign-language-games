@@ -96,7 +96,7 @@ export const space1: readonly StoryScene[] = [
       },
       {
         id: 'D',
-        intent: 'point them to a star',
+        intent: 'give them a landmark',
         text: 'Tell them to steer by the gold planet.',
         nextSceneId: 'space-spell-3',
         word: 'GOLD',

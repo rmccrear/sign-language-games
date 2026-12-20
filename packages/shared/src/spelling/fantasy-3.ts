@@ -57,7 +57,7 @@ export const fantasy3: readonly StoryScene[] = [
       },
       {
         id: 'C',
-        intent: 'read the old book',
+        intent: 'look for advice',
         text: 'Search the old book of fires.',
         nextSceneId: 'fantasy-spell-7',
         word: 'BOOK',

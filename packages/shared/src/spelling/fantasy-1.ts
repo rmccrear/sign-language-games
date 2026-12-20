@@ -3,12 +3,11 @@ import type { StoryScene } from '../story';
 export const fantasy1: readonly StoryScene[] = [
   {
     id: 'fantasy-spell-1',
-    prompt:
-      'Snow is falling in midsummer. The dragon whose fire warms your valley lies grey and still. Her ember was stolen, she whispers, and taken to the ice castle. What do you do?',
+    prompt: 'Snow is falling in midsummer. The dragon whose fire warms your valley lies grey and still. Her ember was stolen, she whispers, and taken to the ice castle. How do you get there?',
     choices: [
       {
         id: 'A',
-        intent: 'carry ember on foot',
+        intent: 'keep her heart warm',
         text: 'Tuck a glowing coal beside her heart and walk with her.',
         nextSceneId: 'fantasy-spell-2a',
         word: 'COAL',
@@ -64,7 +63,7 @@ export const fantasy1: readonly StoryScene[] = [
       },
       {
         id: 'D',
-        intent: 'wake the ember',
+        intent: 'feed it lamp fuel',
         text: 'Wake the coal with a drop of lamp oil.',
         nextSceneId: 'fantasy-spell-3',
         word: 'OIL',
@@ -108,8 +107,7 @@ export const fantasy1: readonly StoryScene[] = [
   },
   {
     id: 'fantasy-spell-2c',
-    prompt:
-      'You go ahead through the bog, the quickest way on foot. Pale lights drift over the black water, and a voice asks who is crossing. What do you say?',
+    prompt: 'You go ahead through the bog, the quickest way on foot. Pale lights drift over the black water, and a voice asks who is crossing. What do you do?',
     choices: [
       {
         id: 'A',
@@ -143,8 +141,7 @@ export const fantasy1: readonly StoryScene[] = [
   },
   {
     id: 'fantasy-spell-2d',
-    prompt:
-      'You take the old road that nobody dares to use. Stone giants line the old road, and as you pass, one opens its eyes. What will you do?',
+    prompt: 'You take the old road that nobody dares to use. Stone giants stand on either side, and as you pass, one opens its eyes. What will you do?',
     choices: [
       {
         id: 'A',

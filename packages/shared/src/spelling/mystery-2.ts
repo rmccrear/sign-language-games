@@ -82,8 +82,8 @@ export const mystery2: readonly StoryScene[] = [
       },
       {
         id: 'B',
-        intent: 'check the two dishes',
-        text: 'Look at the two bowls on the table, then peer into each bowl.',
+        intent: 'check the supper dishes',
+        text: 'Two people ate here: look closely at each bowl on the table.',
         nextSceneId: 'mystery-spell-5',
         word: 'BOWL',
       },

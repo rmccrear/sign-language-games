@@ -3,8 +3,7 @@ import type { StoryScene } from '../story';
 export const spooky4: readonly StoryScene[] = [
   {
     id: 'spooky-spell-7',
-    prompt:
-      'Now you know: Tom got home safe. He grew old and his days were good, and every night at nine he set a light in the window so his sister could find her way. The clock strikes nine — what do you do?',
+    prompt: 'Now you know: Tom got home safe. He grew old and had a good life, and every night at nine he set a light in the window so his sister could find her way. The clock strikes nine. What do you do?',
     choices: [
       {
         id: 'A',

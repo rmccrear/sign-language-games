@@ -81,37 +81,37 @@ function buildStory(
 
 /** Every spelling story, in the order the picker shows them. */
 export const SPELLING_STORIES: readonly SpellingStory[] = [
-  buildStory('adventure', 'Adventure', '🗝️', 'A goofy dog brings you a locked box.', [
+  buildStory('adventure', 'Adventure', '🗝️', 'A sea chest washes up with your family name on it.', [
     ...spellingPart1,
     ...spellingPart2,
     ...spellingPart3,
     ...spellingPart4,
   ]),
-  buildStory('fantasy', 'Fantasy', '🐉', 'A small dragon has lost its fire.', [
+  buildStory('fantasy', 'Fantasy', '🐉', "Somebody has stolen the dragon's fire.", [
     ...fantasy1,
     ...fantasy2,
     ...fantasy3,
     ...fantasy4,
   ]),
-  buildStory('space', 'Space', '🚀', 'Help a lost robot get home to its star.', [
+  buildStory('space', 'Space', '🚀', 'The beacon that guides every ship home goes dark.', [
     ...space1,
     ...space2,
     ...space3,
     ...space4,
   ]),
-  buildStory('mystery', 'Mystery', '🔍', 'The golden cup has vanished from school.', [
+  buildStory('mystery', 'Mystery', '🔍', 'A giant bell vanishes from a locked tower.', [
     ...mystery1,
     ...mystery2,
     ...mystery3,
     ...mystery4,
   ]),
-  buildStory('spooky', 'Spooky', '👻', 'A shy ghost has lost its boo.', [
+  buildStory('spooky', 'Spooky', '👻', 'A light in the empty house blinks at you.', [
     ...spooky1,
     ...spooky2,
     ...spooky3,
     ...spooky4,
   ]),
-  buildStory('everyday', 'Everyday', '☕', 'A parcel for your neighbor must be opened today.', [
+  buildStory('everyday', 'Everyday', '☕', 'Help a lost dog find his way back to his person.', [
     ...everyday1,
     ...everyday2,
     ...everyday3,

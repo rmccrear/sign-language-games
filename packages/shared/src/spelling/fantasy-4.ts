@@ -3,7 +3,7 @@ import type { StoryScene } from '../story';
 export const fantasy4: readonly StoryScene[] = [
   {
     id: 'fantasy-spell-7',
-    prompt: 'The dragon lies in the courtyard, her eyes closing. The ember is down to a single red spark. The boy king looks at you. What do you do?',
+    prompt: 'The dragon has dragged herself to the castle courtyard, and her eyes are closing. The ember is down to a single red spark. The boy king looks at you. What do you do?',
     choices: [
       { id: 'A', intent: 'breathe on the spark', text: 'Coax the spark with slow, gentle breath.', nextSceneId: 'fantasy-spell-8a', word: 'COAX' },
       { id: 'B', intent: 'share it evenly', text: 'Split it into two equal halves, one for her and one for the castle.', nextSceneId: 'fantasy-spell-8b', word: 'EQUAL' },

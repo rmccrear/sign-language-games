@@ -43,7 +43,7 @@ export const mystery1: readonly StoryScene[] = [
     choices: [
       {
         id: 'A',
-        intent: 'look in his bag',
+        intent: 'check what he carries',
         text: 'Ask to see inside his bag.',
         nextSceneId: 'mystery-spell-3',
         word: 'BAG',
@@ -64,7 +64,7 @@ export const mystery1: readonly StoryScene[] = [
       },
       {
         id: 'D',
-        intent: 'check the growling dog',
+        intent: 'follow the growling',
         text: 'See why his dog is growling at the cellar door.',
         nextSceneId: 'mystery-spell-3',
         word: 'DOG',
