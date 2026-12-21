@@ -57,6 +57,17 @@ export type ProgressEvent =
    * also sends 'sign-confirmed' with source 'review'.
    */
   | { type: 'review-graded'; letter: SignLetter; outcome: ReviewOutcome }
+  /**
+   * The handshape picture was shown for a letter while spelling, after the
+   * hint. Counts like a From Memory peek: one box down (never below 1), due
+   * tomorrow. Ignored for box 0 (not scheduled) and for a letter due exactly
+   * tomorrow (the state right after a peek, so a second peek the same day
+   * changes nothing); every other scheduled letter (due null, overdue, due
+   * today, or due after tomorrow) moves down. Because the peek leaves the
+   * letter due tomorrow, an exact spell sign of that letter later the same
+   * day is no longer due and does not count as a clean review. No XP.
+   */
+  | { type: 'spell-peeked'; letter: SignLetter }
   /** A whole word fingerspelled in Sign Stories. `closeCount` letters were only close. */
   | { type: 'word-spelled'; word: string; closeCount: number }
   | { type: 'story-choice'; sceneId: string; letter: SignLetter }

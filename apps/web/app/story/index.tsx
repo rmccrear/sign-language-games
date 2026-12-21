@@ -15,6 +15,8 @@ import {
   spellExpected,
   spellStart,
   spellStep,
+  spellUndo,
+  spellEarns,
   spellingChapter,
   spellingLetters,
   splitCue,
@@ -81,8 +83,24 @@ const BOX_GAP = 20;
 const CAMERA_WIDE = 332;
 const CAMERA_WIDE_MIN = 220;
 const CAMERA_NARROW = 150;
+/** The phone camera while the hint covers the bar: small, but the hand stays in view. */
+const CAMERA_MINI = 84;
+/** The phone camera bar with the hint closed: a 4:3 camera, 10 px padding, 2 px border. */
+const CLOSED_BAR_HEIGHT = (CAMERA_NARROW * 3) / 4 + 2 * 10 + 2;
+/** The one-letter picture in the side of the phone hint. */
+const BAR_PICTURE = 56;
 /** Height of the floating box that is not camera: padding, border, status and tips. */
 const BOX_CHROME_HEIGHT = 200;
+/** How long the hint's words show before the picture appears, if the letter is still not signed. */
+const PICTURE_AFTER_MS = 8000;
+const PICTURE_TICK_MS = 250;
+
+/** True when the hand in view is one of the letters the player may sign next. */
+function activeLetterOf(letter: string | null | undefined, expected: readonly string[]): boolean {
+  return letter != null && expected.includes(letter);
+}
+/** The part of BOX_CHROME_HEIGHT that is not the status: padding, border, gaps and the two tips. */
+const BOX_FIXED_CHROME = 114;
 /** Below this height the story uses small cards, so all four choices fit on the screen. */
 const COMPACT_HEIGHT = 1000;
 /** Empty space at the end of the story: the page padding and the gap before the help text. */
@@ -223,6 +241,8 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
   const { width } = useWindowDimensions();
   const narrow = width < NARROW_WIDTH;
   const [rootHeight, setRootHeight] = useState(0);
+  /** Height of the status under the floating camera, measured. */
+  const [boxBodyHeight, setBoxBodyHeight] = useState(0);
   const compact = narrow || rootHeight < COMPACT_HEIGHT;
   /** Height of everything after the choices, which is not worth a "more below" pill. */
   const [extrasHeight, setExtrasHeight] = useState(0);
@@ -243,12 +263,17 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
   const [celebrate, setCelebrate] = useState<string | null>(null);
   const [peeked, setPeeked] = useState<ReadonlySet<StoryChoiceId>>(new Set());
   const [spell, setSpell] = useState<SpellState | null>(null);
-  const [spellTiers, setSpellTiers] = useState<('exact' | 'close')[]>([]);
   const [burst, setBurst] = useState<Burst | null>(null);
   const [coach, setCoach] = useState<string | null>(null);
   const [ended, setEnded] = useState<string | null>(null);
   const [spelled, setSpelled] = useState<string[]>([]);
   const [hintOpen, setHintOpen] = useState(false);
+  /** The handshape picture was shown in the hint for the current letter (a peek). */
+  const [pictureShown, setPictureShown] = useState(false);
+  /** Phone camera bar height with the hint closed; the open hint keeps it. */
+  const [barHeight, setBarHeight] = useState(0);
+  /** An undo just happened: the hand must drop before the letter is signed again. */
+  const [justUndone, setJustUndone] = useState(false);
   const [readSecondsLeft, setReadSecondsLeft] = useState(
     spellMode ? SPELL_READ_SECONDS : READ_SECONDS,
   );
@@ -289,9 +314,14 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
   });
 
   // The floating box must fit on the screen.
-  const roomForCamera = rootHeight - 2 * BOX_GAP - BOX_CHROME_HEIGHT;
-  const cameraSize = narrow
-    ? CAMERA_NARROW
+  // A taller status (the hint, the undo button) shrinks the camera so the box still fits.
+  const boxChrome = Math.max(BOX_CHROME_HEIGHT, BOX_FIXED_CHROME + boxBodyHeight);
+  const roomForCamera = rootHeight - 2 * BOX_GAP - boxChrome;
+  /** `mini`: the phone hint covers the bar, so the camera shrinks but stays in view. */
+  const cameraSizeFor = (mini: boolean) => narrow
+    ? mini
+      ? CAMERA_MINI
+      : CAMERA_NARROW
     : rootHeight === 0
       ? CAMERA_WIDE
       : Math.round(Math.min(CAMERA_WIDE, Math.max(CAMERA_WIDE_MIN, (roomForCamera * 4) / 3)));
@@ -340,13 +370,13 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
     setSpell(
       spellMode && scene ? spellStart(scene.choices.map((c) => c.word ?? '')) : null,
     );
-    setSpellTiers([]);
     setCoach(null);
   }, [scene, spellMode]);
 
   // A new scene or a new typed letter closes the hint, so it never lingers.
   useEffect(() => {
     setHintOpen(false);
+    setPictureShown(false);
   }, [scene, spell?.typed]);
 
   useEffect(() => {
@@ -495,9 +525,11 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
       // A miss (or a no-op step): nothing changes, do not disturb the word.
       if (next === spell || next.typed === spell.typed) return;
 
-      dispatch({ type: 'sign-confirmed', letter, ms: 0, source: 'spell', exact: tier === 'exact' });
+      // A letter re-signed after an undo earns nothing, so undo cannot farm XP.
+      if (spellEarns(spell, next)) {
+        dispatch({ type: 'sign-confirmed', letter, ms: 0, source: 'spell', exact: tier === 'exact' });
+      }
       setSpell(next);
-      setSpellTiers((t) => [...t, tier]);
       // Celebrate the accepted letter: a burst grows out of the centre of
       // the screen (a fresh id replays it, even for the same letter twice).
       setBurst((b) => ({ id: (b?.id ?? 0) + 1, letter, tier }));
@@ -535,6 +567,100 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
   useEffect(() => {
     confirmRef.current = handleConfirm;
   }, [handleConfirm]);
+
+  /** Undo is possible while a word is half spelled; a finished word is a choice made. */
+  const canUndo =
+    spellMode && spell !== null && spell.typed.length > 0 && spell.done === null && !reading && !resting;
+
+  /** Takes back the last letter only. Gives no XP and no progress. */
+  const undoLetter = useCallback((): boolean => {
+    if (!canUndo) return false;
+    // The guard lives in the updater (spellUndo returns a finished or empty
+    // state as is), so a Backspace in the same frame as an accepted letter
+    // always undoes the latest state.
+    setSpell((s) => (s ? spellUndo(s) : s));
+    setCoach(null);
+    setJustUndone(true);
+    // A hand still held in the undone shape must drop before it counts again.
+    input.reset({ requireRelease: true });
+    return true;
+  }, [canUndo, input]);
+
+  // The "sign it again" message lasts until the hand has dropped.
+  useEffect(() => {
+    if (justUndone && !input.waitingForRelease) setJustUndone(false);
+  }, [justUndone, input.waitingForRelease]);
+
+  const undoRef = useRef(undoLetter);
+  useEffect(() => {
+    undoRef.current = undoLetter;
+  }, [undoLetter]);
+
+  // Backspace undoes the last letter, for players without a camera.
+  useEffect(() => {
+    if (!spellMode || typeof window === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Backspace' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (undoRef.current()) e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [spellMode]);
+
+  /** Whether the hint is on offer: after a mistake, or once opened. */
+  const hintShown =
+    spellMode && spell !== null && !reading && ended === null && storyBreak === null && (input.mistake || hintOpen);
+  /** On a phone the open hint covers the camera bar instead of growing it, so no choice moves. */
+  const hintOverBar = narrow && hintShown && hintOpen;
+
+  // The hint comes in two steps for letters the player knows from memory
+  // (phase 2): first the words, then, if they still have trouble, the
+  // picture. Letters still learned with pictures (phase 1) show it at once.
+  const hintLetters = spell ? spellExpected(spell) : [];
+  const memoryLetters = hintLetters.filter((l) => signPhase(progress.deck[l]) === 2);
+  const heldBack: readonly SignLetter[] = pictureShown ? [] : memoryLetters;
+  const memoryKey = memoryLetters.join('');
+
+  /** Shows the pictures. Each From Memory letter counts as a peek (back for review tomorrow). No XP. */
+  const peekPicture = useCallback(() => {
+    if (pictureShown || memoryKey === '') return;
+    setPictureShown(true);
+    for (const letter of memoryKey) {
+      if (isSignLetter(letter)) dispatch({ type: 'spell-peeked', letter });
+    }
+  }, [memoryKey, pictureShown, dispatch]);
+
+  // Still stuck PICTURE_AFTER_MS after opening the hint: show the pictures.
+  // The clock only runs while the player is not mid-sign (no hold filling, no
+  // expected letter in view) and the page is visible.
+  const signingNow = activeLetterOf(input.current.letter, hintLetters) || input.hold.progress > 0;
+  const signingRef = useRef(signingNow);
+  signingRef.current = signingNow;
+  const waitingForPicture = hintShown && hintOpen && heldBack.length > 0;
+  useEffect(() => {
+    if (!waitingForPicture) return;
+    let elapsed = 0;
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (signingRef.current) return;
+      elapsed += PICTURE_TICK_MS;
+      if (elapsed >= PICTURE_AFTER_MS) peekPicture();
+    }, PICTURE_TICK_MS);
+    return () => clearInterval(timer);
+  }, [waitingForPicture, peekPicture]);
+
+  const undoButton = canUndo && spell ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Undo the last letter, ${spell.typed.slice(-1)}`}
+      onPress={undoLetter}
+      style={({ pressed }) => [styles.undoButton, pressed && styles.undoButtonPressed]}
+    >
+      <Text style={styles.undoButtonText}>{narrow ? '↩ Undo' : '↩ Undo last letter'}</Text>
+    </Pressable>
+  ) : null;
 
   const backToStart = () => {
     requestRef.current += 1;
@@ -596,15 +722,34 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
     const spellingLine =
       spellMode && spell && spell.typed.length > 0 && nextLetters.length > 0 ? (
         <>
-          <Text style={[styles.nextSign, !narrow && styles.statusCentered]}>
-            Now sign {nextLetters.join(' or ')}
-          </Text>
-          <Text style={[styles.doneLetters, !narrow && styles.statusCentered]}>
-            Done: {[...spell.typed].map((l) => `${l} ✓`).join('  ')}
-          </Text>
+          {narrow ? (
+            // One row on a phone: what to sign and what's done beside Undo, so
+            // the 44 px button never adds a line to the bar.
+            <View style={styles.nextRow}>
+              <View style={styles.nextColumnNarrow}>
+                <Text style={[styles.nextSign, styles.nextSignNarrow]}>Now sign {nextLetters.join(' or ')}</Text>
+                <Text style={styles.doneLetters} numberOfLines={1}>
+                  Done: {[...spell.typed].join(' ')} ✓
+                </Text>
+              </View>
+              {undoButton}
+            </View>
+          ) : (
+            <Text style={[styles.nextSign, styles.statusCentered]}>
+              Now sign {nextLetters.join(' or ')}
+            </Text>
+          )}
+          {narrow ? null : (
+            <View style={[styles.nextRow, styles.doneRowWide]}>
+              <Text style={styles.doneLetters}>
+                Done: {[...spell.typed].map((l) => `${l} ✓`).join('  ')}
+              </Text>
+              {undoButton}
+            </View>
+          )}
         </>
       ) : null;
-    const coachLine = coach ? <Text style={coachStyle}>{coach}</Text> : null;
+    const coachText = coach ? <Text style={coachStyle}>{coach}</Text> : null;
     const lastTyped = spell ? spell.typed.slice(-1) : '';
     const doubleLine =
       spellMode &&
@@ -613,6 +758,8 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
       spellExpected(spell).some((l) => l === lastTyped) ? (
         <Text style={coachStyle}>Double letter — keep holding {lastTyped}</Text>
       ) : null;
+    // A phone bar has room for one extra line: the double-letter cue wins.
+    const coachLine = narrow && doubleLine ? null : coachText;
 
     if (ended !== null) {
       return <Text style={textStyle}>Well done! 🎉</Text>;
@@ -624,6 +771,15 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
 
     if (reading) {
       return <Text style={textStyle}>📖 Read first — sign in {readSecondsLeft}…</Text>;
+    }
+
+    if (input.waitingForRelease && justUndone) {
+      return (
+        <>
+          {spellingLine}
+          <Text style={textStyle}>Drop your hand, then sign the letter again ✋</Text>
+        </>
+      );
     }
 
     if (input.waitingForRelease) {
@@ -682,7 +838,10 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
       return (
         <>
           {spellingLine}
-          <Text style={textStyle}>I see your hand — make a handshape</Text>
+          {/* While spelling, the specific tip replaces the general line, so the status stays short. */}
+          {spellMode && input.current.hints[0] ? null : (
+            <Text style={textStyle}>I see your hand — make a handshape</Text>
+          )}
           {input.current.hints[0] ? (
             <Text style={hintStyle}>{input.current.hints[0]}</Text>
           ) : null}
@@ -712,34 +871,96 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
       <View
         role="region"
         aria-label="Your camera and sign status"
-        style={narrow ? styles.cameraBar : [styles.cameraFloat, { right: boxRight }]}
+        style={
+          narrow
+            ? [styles.cameraBar, hintOverBar && [
+                  styles.cameraBarHintOpen,
+                  // Never shorter than the closed bar with its full-size camera.
+                  // onLayout heights are whole pixels; half a pixel less can only
+                  // move the choices up, never down.
+                  { minHeight: Math.max(CLOSED_BAR_HEIGHT, barHeight - 0.5) },
+                ]]
+            : [styles.cameraFloat, { right: boxRight }]
+        }
+        onLayout={
+          narrow && !hintOverBar ? (e) => setBarHeight(e.nativeEvent.layout.height) : undefined
+        }
       >
         <HandCamera
           onHand={input.onHand}
-          size={cameraSize}
+          size={cameraSizeFor(hintOverBar)}
+          alignTop={hintOverBar}
           highlight={cameraHighlight}
           debug={showDebug}
           idle={reading || continuing !== null || resting}
           trail={motionTrail(input.motion)}
         />
-        <View style={narrow ? styles.cameraBarBody : styles.cameraFloatBody}>
-          {renderStatus()}
-          {spellMode && spell && !reading && ended === null && storyBreak === null && (input.mistake || hintOpen) ? (
+        <View
+          style={narrow ? styles.cameraBarBody : styles.cameraFloatBody}
+          onLayout={narrow ? undefined : (e) => setBoxBodyHeight(Math.round(e.nativeEvent.layout.height))}
+        >
+          {/* Under the open hint the status is hidden, so the bar keeps its size. */}
+          {hintOverBar ? null : renderStatus()}
+          {hintShown && spell && !narrow ? (
             <SpellHint
               letters={spellExpected(spell)}
               open={hintOpen}
               onOpen={() => setHintOpen(true)}
+              hidden={heldBack}
+              onPeek={peekPicture}
+              onClose={() => setHintOpen(false)}
             />
           ) : null}
         </View>
+        {hintOverBar && spell ? (
+          <View style={styles.barHint}>
+            <View style={styles.barHintBody}>
+              <SpellHint
+                letters={hintLetters}
+                open
+                variant="bar"
+                onOpen={() => setHintOpen(true)}
+                // One letter's picture goes in the side column, so the tip keeps its width.
+                hidden={hintLetters.length === 1 ? hintLetters : heldBack}
+              />
+            </View>
+            <View style={styles.barHintSide}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close the hint"
+                onPress={() => setHintOpen(false)}
+                style={styles.barHintClose}
+              >
+                <Text style={styles.barHintCloseText}>✕</Text>
+              </Pressable>
+              {heldBack.length > 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Show the ${heldBack.join(', ')} handshape ${heldBack.length === 1 ? 'picture' : 'pictures'}`}
+                  onPress={peekPicture}
+                  style={styles.barHintPeek}
+                >
+                  <Text style={styles.barHintPeekText}>👀{'\n'}peek</Text>
+                </Pressable>
+              ) : hintLetters.length === 1 && hintLetters[0] ? (
+                <SignImage letter={hintLetters[0]} {...fitSign(hintLetters[0], BAR_PICTURE, BAR_PICTURE)} />
+              ) : null}
+            </View>
+          </View>
+        ) : null}
+        {/* Undo stays under the small camera while the hint covers the bar. */}
+        {hintOverBar && undoButton ? <View style={styles.barUndo}>{undoButton}</View> : null}
         {!narrow && showDebug ? (
           <DebugOverlay scores={input.scores} hold={input.hold} waitingForRelease={input.waitingForRelease} />
         ) : null}
         {narrow ? null : (
           <>
-            <Text style={[styles.placementTip, resting && styles.signHidden]}>
-              {PLACEMENT_TIP}
-            </Text>
+            {/* The open hint needs the room on short laptop screens. */}
+            {hintShown && hintOpen ? null : (
+              <Text style={[styles.placementTip, resting && styles.signHidden]}>
+                {PLACEMENT_TIP}
+              </Text>
+            )}
             <Text style={[styles.noCameraHint, resting && styles.signHidden]}>No camera? Hold a letter key (like A) to simulate a sign.</Text>
           </>
         )}
@@ -847,6 +1068,17 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                       >
                         <View style={styles.readyPill}>
                           <Text style={styles.readyButtonText}>{`I'm ready · ${readSecondsLeft}`}</Text>
+                        </View>
+                      </Pressable>
+                    ) : spellMode && narrow && hintShown && !hintOpen ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Show a hint for the next letter"
+                        onPress={() => setHintOpen(true)}
+                        style={styles.readyButton}
+                      >
+                        <View style={[styles.readyPill, styles.generatePill]}>
+                          <Text style={styles.readyButtonText}>💡 Hint</Text>
                         </View>
                       </Pressable>
                     ) : spellMode ? (
@@ -1003,7 +1235,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                                   <SpellWord
                                     word={word}
                                     typed={spell ? spell.typed : ''}
-                                    tiers={spellTiers}
+                                    tiers={spell ? spell.tiers : []}
                                     active={spellActive}
                                     accent={accent}
                                     compact={compact}
@@ -1180,6 +1412,42 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
   },
   cameraBarBody: { flex: 1, gap: 6 },
+  barHint: {
+    position: 'absolute',
+    top: 0,
+    left: 10 + CAMERA_MINI + 6,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingLeft: 10,
+    backgroundColor: '#FFF3D0',
+  },
+  barHintBody: { flex: 1 },
+  barHintSide: {
+    alignSelf: 'stretch',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 4,
+    paddingRight: 6,
+    minWidth: 50,
+  },
+  barUndo: { position: 'absolute', left: 10, bottom: 10, width: CAMERA_MINI },
+  cameraBarHintOpen: { alignItems: 'flex-start' },
+  barHintClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  barHintPeek: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: COLORS.border,
+    backgroundColor: '#FFFFFF',
+  },
+  barHintPeekText: { fontSize: 11, lineHeight: 13, fontWeight: '800', color: COLORS.ink, textAlign: 'center' },
+  barHintCloseText: { fontSize: 20, fontWeight: '900', color: COLORS.ink },
   cameraFloat: {
     position: 'absolute',
     top: BOX_GAP,
@@ -1218,6 +1486,23 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   nextSign: { fontSize: 22, fontWeight: '900', color: COLORS.ink },
+  nextSignNarrow: { fontSize: 20, lineHeight: 24 },
+  nextColumnNarrow: { flex: 1 },
+  nextRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  doneRowWide: { justifyContent: 'center', flexWrap: 'wrap', gap: 10 },
+  undoButton: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: COLORS.border,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    alignSelf: 'center',
+  },
+  undoButtonPressed: { opacity: 0.7 },
+  undoButtonText: { fontSize: 14, fontWeight: '800', color: COLORS.ink },
   doneLetters: { fontSize: 13, fontWeight: '800', color: '#1B8F84' },
   main: { alignSelf: 'stretch', gap: 14 },
   mainCompact: { gap: 8 },

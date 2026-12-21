@@ -23,6 +23,8 @@ export type HandCameraProps = {
   /** Motion trail to draw (raw landmark coordinates). */
   trail?: readonly { x: number; y: number }[];
   children?: ReactNode;
+  /** Sit at the top of a row instead of centred in it. */
+  alignTop?: boolean;
 };
 
 type Highlight = 'none' | 'good' | 'bad';
@@ -99,6 +101,7 @@ function WebHandCamera({
   idle = false,
   trail,
   children,
+  alignTop = false,
 }: HandCameraProps) {
   const {
     videoRef,
@@ -306,7 +309,12 @@ function WebHandCamera({
 
   return (
     <View
-      style={[styles.container, sizeStyle, { borderColor: BORDER_COLORS[highlight] }]}
+      style={[
+        styles.container,
+        sizeStyle,
+        { borderColor: BORDER_COLORS[highlight] },
+        alignTop ? { alignSelf: 'flex-start' } : null,
+      ]}
     >
       {/*
         Keeps feeding the hand tracker after it fades out. Use opacity, not
