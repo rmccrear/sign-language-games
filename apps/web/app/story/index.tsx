@@ -85,6 +85,8 @@ const CAMERA_WIDE_MIN = 220;
 const CAMERA_NARROW = 150;
 /** The phone camera while the hint covers the bar: small, but the hand stays in view. */
 const CAMERA_MINI = 84;
+/** The phone camera bar with the hint closed: a 4:3 camera, 10 px padding, 2 px border. */
+const CLOSED_BAR_HEIGHT = (CAMERA_NARROW * 3) / 4 + 2 * 10 + 2;
 /** The one-letter picture in the side of the phone hint. */
 const BAR_PICTURE = 56;
 /** Height of the floating box that is not camera: padding, border, status and tips. */
@@ -873,9 +875,10 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
           narrow
             ? [styles.cameraBar, hintOverBar && [
                   styles.cameraBarHintOpen,
+                  // Never shorter than the closed bar with its full-size camera.
                   // onLayout heights are whole pixels; half a pixel less can only
                   // move the choices up, never down.
-                  { minHeight: Math.max(0, barHeight - 0.5) },
+                  { minHeight: Math.max(CLOSED_BAR_HEIGHT, barHeight - 0.5) },
                 ]]
             : [styles.cameraFloat, { right: boxRight }]
         }
