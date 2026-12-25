@@ -25,6 +25,7 @@ The app has no accounts, cookies or payments. What can be harmed:
 | Leaking upstream details | Model and upstream errors are logged, not returned | `apps/api/src/index.ts` |
 | Script injection in the web app | Content-Security-Policy without `unsafe-eval` or inline scripts; React escapes all text | `apps/web/public/_headers` |
 | Clickjacking, MIME sniffing, feature abuse | `frame-ancestors 'none'`, `nosniff`, a Permissions-Policy that allows only the camera, HSTS | `apps/web/public/_headers`, `secureHeaders` in the API |
+| MediaPipe's built-in usage logging, which posts to `odml.pa.googleapis.com` from each visitor's browser | Blocked by `connect-src` in the Content-Security-Policy; hand tracking works without it | `apps/web/public/_headers` |
 | A tampered hand-tracking model | The download must match a pinned SHA-256 | `scripts/fetch-mediapipe.ts` |
 | Model-written files that run by themselves | `fw-apply` refuses `.git`, `.github`, `.husky`, `.claude` and `node_modules` | `scripts/fw-apply.ts` |
 | Outdated dependencies | Dependabot opens weekly update pull requests | `.github/dependabot.yml` |
