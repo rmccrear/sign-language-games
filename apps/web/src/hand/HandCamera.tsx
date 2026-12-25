@@ -161,7 +161,7 @@ function WebHandCamera({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [connections, setConnections] = useState<Array<readonly [number, number]>>([]);
 
-  // The connection graph lives on the lazily loaded vision module (CDN, at runtime).
+  // The connection graph lives on the lazily loaded vision module (self-hosted, fetched at runtime).
   useEffect(() => {
     let cancelled = false;
 
@@ -226,10 +226,10 @@ function WebHandCamera({
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.moveTo(trail[0].x * w, trail[0].y * h);
-      for (let i = 1; i < trail.length; i += 1) {
-        ctx.lineTo(trail[i].x * w, trail[i].y * h);
-      }
+      trail.forEach((point, i) => {
+        if (i === 0) ctx.moveTo(point.x * w, point.y * h);
+        else ctx.lineTo(point.x * w, point.y * h);
+      });
       ctx.stroke();
     }
 
@@ -253,12 +253,11 @@ function WebHandCamera({
     }
 
     ctx.fillStyle = color;
-    for (let i = 0; i < hand.length; i += 1) {
-      const p = hand[i];
+    hand.forEach((p, i) => {
       ctx.beginPath();
       ctx.arc(p.x * w, p.y * h, i === 0 ? 13 : 10, 0, Math.PI * 2);
       ctx.fill();
-    }
+    });
   }, [hand, connections, highlight, trackerStatus, trail]);
 
   // Sign Stories on phones can render the camera only 150px wide, so tighten spacing.

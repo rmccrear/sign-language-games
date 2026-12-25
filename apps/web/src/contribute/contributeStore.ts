@@ -49,7 +49,7 @@ export function newSignerId(): string {
   globalThis.crypto.getRandomValues(bytes);
   let out = 'sg_';
   for (let i = 0; i < bytes.length; i++) {
-    out += chars[bytes[i] % chars.length];
+    out += chars.charAt((bytes[i] ?? 0) % chars.length);
   }
   return out;
 }

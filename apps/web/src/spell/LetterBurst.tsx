@@ -37,7 +37,7 @@ function BurstCircle({ burst }: { burst: Burst }): JSX.Element | null {
     });
     // The animation is stopped when the burst is replaced or unmounted.
     return () => animation.stop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Runs once on purpose: a new burst is a new component (the parent changes its key).
   }, []);
 
   if (finished) return null;

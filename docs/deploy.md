@@ -20,8 +20,15 @@ home page's HTML for deep links, which caused a React #418 hydration error.
 ## Deploy
 
 ```bash
+bun run deploy:api   # the Worker
+bun run deploy:web   # export with the production API URL, then both web targets
+```
+
+`deploy:web` runs the three steps below. By hand:
+
+```bash
 # API
-cd apps/api && bunx wrangler deploy --env=""
+cd apps/api && bunx wrangler deploy
 
 # Web (bake the API URL into the bundle)
 cd apps/web && rm -rf dist && \
@@ -64,13 +71,16 @@ The "Contribute signs" mode (`/contribute`) posts landmark-only takes to
 are capped at 300 KB and validated by `validateSampleTake`. No IPs are
 stored. `GET /samples/stats` returns counts per letter and label.
 
-One-time setup, before the next API deploy:
+The database exists and its id is in `apps/api/wrangler.jsonc`. After adding
+a migration, apply it before deploying the API:
 
 ```bash
-cd apps/api && bunx wrangler d1 create sign-language-games-samples
-# paste the printed database_id into apps/api/wrangler.jsonc (replacing the 0000… placeholder)
 cd apps/api && bunx wrangler d1 migrations apply sign-language-games-samples --remote
 ```
+
+To start over in another Cloudflare account, create the database with
+`bunx wrangler d1 create sign-language-games-samples` and put the printed
+`database_id` in `apps/api/wrangler.jsonc`.
 
 Local:
 
@@ -138,11 +148,11 @@ cd apps/api && bunx wrangler d1 execute sign-language-games-samples --remote --c
 
 | Service | Port | Command |
 | --- | --- | --- |
-| Worker API | `18090` | see README (key from Keychain via `CLOUDFLARE_INCLUDE_PROCESS_ENV`) |
+| Worker API | `18090` | `bun run dev:api` (key in `apps/api/.dev.vars`, see README) |
 | Expo web | `24680` | `bun run dev:web` |
 
 ## Not done yet
 
-- A staging environment (`env.staging` exists in the API config but isn't deployed)
+- A staging environment (it needs its own rate limiters and D1 database; see the note in `apps/api/wrangler.jsonc`)
 - CI deploy on push to `main`
 - A database for progress (still in localStorage; D1 holds only signer samples and feedback)

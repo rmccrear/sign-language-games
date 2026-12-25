@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "bun ../../scripts/fetch-mediapipe.ts && expo start --web --port 24680",
     "export": "bun ../../scripts/fetch-mediapipe.ts && expo export --platform web",
+    "deploy": "rm -rf dist && EXPO_PUBLIC_API_URL=${EXPO_PUBLIC_API_URL:-https://sign-language-games-api.fooyinfighter.workers.dev} bun run export && wrangler deploy && wrangler pages deploy dist --project-name sign-language-games --branch main",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -25,6 +26,6 @@
   },
   "devDependencies": {
     "@types/react": "^19.3.4",
-    "typescript": "~6.0.3"
+    "wrangler": "^4.173.1"
   }
 }

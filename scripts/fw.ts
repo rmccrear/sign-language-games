@@ -25,13 +25,22 @@ async function parseArgs(argv: string[]): Promise<Args> {
   const a: Args = { model: process.env.FIREWORKS_MODEL ?? "auto", json: false, maxTokens: 4096, prompt: "" };
   const rest: string[] = [];
   for (let i = 0; i < argv.length; i++) {
-    const v = argv[i];
-    if (v === "--model" || v === "-m") a.model = argv[++i];
-    else if (v === "--system" || v === "-s") a.system = argv[++i];
+    const v = argv[i] ?? "";
+    /** The value after the current flag; a flag given last, with no value, is an error. */
+    const value = (): string => {
+      const next = argv[++i];
+      if (next === undefined) {
+        console.error(`fw: ${v} needs a value`);
+        process.exit(2);
+      }
+      return next;
+    };
+    if (v === "--model" || v === "-m") a.model = value();
+    else if (v === "--system" || v === "-s") a.system = value();
     else if (v === "--json") a.json = true;
-    else if (v === "--max-tokens") a.maxTokens = Number(argv[++i]);
-    else if (v === "--temperature" || v === "-t") a.temperature = Number(argv[++i]);
-    else if (v === "--file" || v === "-f") rest.push(await Bun.file(argv[++i]).text());
+    else if (v === "--max-tokens") a.maxTokens = Number(value());
+    else if (v === "--temperature" || v === "-t") a.temperature = Number(value());
+    else if (v === "--file" || v === "-f") rest.push(await Bun.file(value()).text());
     else if (v === "--help" || v === "-h") {
       console.log("usage: bun scripts/fw.ts [--model auto] [--system TEXT] [--json] [--max-tokens N] [--temperature T] [--file F] [PROMPT]");
       process.exit(0);

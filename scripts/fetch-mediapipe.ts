@@ -19,11 +19,12 @@ const MODEL_URL =
 const MODEL_SHA256 = "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1";
 
 mkdirSync(out, { recursive: true });
-for (const [src, dest] of [
+const RUNTIME_FILES: readonly (readonly [src: string, dest: string])[] = [
   ["vision_bundle.mjs", "vision_bundle.mjs"],
   ["wasm/vision_wasm_internal.js", "vision_wasm_internal.js"],
   ["wasm/vision_wasm_internal.wasm", "vision_wasm_internal.wasm"],
-]) {
+];
+for (const [src, dest] of RUNTIME_FILES) {
   copyFileSync(join(pkg, src), join(out, dest));
 }
 
