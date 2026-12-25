@@ -237,6 +237,7 @@ const FPS_WINDOW_MS = 500;
  * ------------------------------------------------------------------ */
 
 let landmarkerPromise: Promise<HandLandmarkerInstance> | null = null;
+let warnedDetectFailure = false;
 
 async function createLandmarker(): Promise<HandLandmarkerInstance> {
   resetByteThrottle();
@@ -270,12 +271,10 @@ async function createLandmarker(): Promise<HandLandmarkerInstance> {
       modelBytes: modelBytes.byteLength,
     });
 
-    const fileset = {
-      wasmLoaderPath: assetUrl(WASM_LOADER_PATH),
-      wasmBinaryPath: URL.createObjectURL(
-        new Blob([toArrayBuffer(wasmBytes)], { type: 'application/wasm' }),
-      ),
-    };
+    const wasmUrl = URL.createObjectURL(
+      new Blob([toArrayBuffer(wasmBytes)], { type: 'application/wasm' }),
+    );
+    const fileset = { wasmLoaderPath: assetUrl(WASM_LOADER_PATH), wasmBinaryPath: wasmUrl };
 
     const makeOptions = (delegate: 'GPU' | 'CPU') => ({
       baseOptions: {
@@ -289,16 +288,22 @@ async function createLandmarker(): Promise<HandLandmarkerInstance> {
 
     let landmarker: HandLandmarkerInstance;
     try {
-      landmarker = await vision.HandLandmarker.createFromOptions(
-        fileset,
-        makeOptions('GPU'),
-      );
-    } catch {
-      // Some browsers/GPUs cannot create a WebGL context; fall back to CPU.
-      landmarker = await vision.HandLandmarker.createFromOptions(
-        fileset,
-        makeOptions('CPU'),
-      );
+      try {
+        landmarker = await vision.HandLandmarker.createFromOptions(
+          fileset,
+          makeOptions('GPU'),
+        );
+      } catch (err) {
+        // Some browsers/GPUs cannot create a WebGL context; fall back to CPU.
+        console.warn('Hand tracker: GPU start failed, using CPU.', err);
+        landmarker = await vision.HandLandmarker.createFromOptions(
+          fileset,
+          makeOptions('CPU'),
+        );
+      }
+    } finally {
+      // The engine has been read (or has failed) by now: free the 15 MB copy.
+      URL.revokeObjectURL(wasmUrl);
     }
 
     setLoad({ phase: 'ready', error: null });
@@ -393,8 +398,14 @@ export function useHandTracker(
       let result: HandLandmarkerResult;
       try {
         result = landmarker.detectForVideo(video, timestamp);
-      } catch {
-        return; // skip this frame, keep the loop alive
+      } catch (err) {
+        // Skip this frame and keep the loop alive, but say so once: a tracker
+        // that fails on every frame otherwise looks like "no hand" forever.
+        if (!warnedDetectFailure) {
+          warnedDetectFailure = true;
+          console.warn('Hand tracker: a frame failed.', err);
+        }
+        return;
       }
 
       frameCount += 1;

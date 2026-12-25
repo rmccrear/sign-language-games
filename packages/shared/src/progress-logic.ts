@@ -294,10 +294,14 @@ function isDueDate(v: unknown): v is string | null {
  * Unusable input yields initialProgress(); known deck records are kept (copied)
  * and every SIGN_LETTERS letter gets a record (missing ones are fresh 'new').
  */
+/** A whole number that is not negative: what XP, streaks and hit counts must be. */
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0;
+
 export const normalizeProgress: NormalizeProgress = (raw) => {
   if (!isRecord(raw)) return initialProgress();
   const { xp, streak } = raw;
-  if (typeof xp !== 'number' || typeof streak !== 'number') return initialProgress();
+  if (!isCount(xp) || !isCount(streak)) return initialProgress();
 
   const lastPlayed = typeof raw.lastPlayed === 'string' ? raw.lastPlayed : null;
   const endings = Array.isArray(raw.endings)
@@ -312,8 +316,8 @@ export const normalizeProgress: NormalizeProgress = (raw) => {
       if (!isRecord(rec)) continue;
       const { mastery, hits, bestMs, box, due } = rec;
       if (!isMastery(mastery)) continue;
-      if (typeof hits !== 'number') continue;
-      if (!(typeof bestMs === 'number' || bestMs === null)) continue;
+      if (!isCount(hits)) continue;
+      if (!(bestMs === null || (typeof bestMs === 'number' && Number.isFinite(bestMs) && bestMs >= 0))) continue;
       // Spaced review box/due: kept when valid. A missing or invalid box (or
       // 0 while practiced/fluent, which old saves never had) starts the
       // letter scheduled with a cleared date; an invalid due date alone just

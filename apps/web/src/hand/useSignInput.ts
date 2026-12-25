@@ -1,3 +1,4 @@
+import { isTypingKey } from './keyboard';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import {
@@ -586,7 +587,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat) return;
+      if (e.repeat || isTypingKey(e)) return;
       const letter = SIM_KEYS[e.key.toLowerCase()];
       if (!letter) return;
       if (simulatedRef.current !== null) return; // a key is already held
@@ -610,11 +611,9 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
       interval = setInterval(send, 33);
     };
 
-    const onKeyUp = (e: KeyboardEvent) => {
-      const letter = SIM_KEYS[e.key.toLowerCase()];
-      if (!letter) return;
-      if (simulatedRef.current !== letter) return;
-
+    /** Ends the simulated sign, as lifting the key does. */
+    const release = () => {
+      if (simulatedRef.current === null) return;
       simulatedRef.current = null;
       setSimulated(null);
       if (interval !== null) {
@@ -630,15 +629,23 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
       nullTimeout = setTimeout(stopNullFrames, 600);
     };
 
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (SIM_KEYS[e.key.toLowerCase()] === simulatedRef.current) release();
+    };
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    // A key let go while another window has focus sends no keyup here.
+    window.addEventListener('blur', release);
 
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', release);
       if (interval !== null) clearInterval(interval);
       stopNullFrames();
       simulatedRef.current = null;
+      setSimulated(null);
     };
   }, [enabled]);
 

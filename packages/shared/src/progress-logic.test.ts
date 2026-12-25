@@ -529,6 +529,27 @@ describe('immutability', () => {
 });
 
 describe('normalizeProgress', () => {
+  test('starts fresh when xp or streak is negative, fractional or not finite', () => {
+    for (const bad of [-5, 1.5, Number.NaN, Number.POSITIVE_INFINITY, '10']) {
+      expect(normalizeProgress({ ...initialProgress(), xp: bad })).toEqual(initialProgress());
+      expect(normalizeProgress({ ...initialProgress(), streak: bad })).toEqual(initialProgress());
+    }
+  });
+
+  test('drops a letter record with impossible hits or best time, keeping the rest', () => {
+    const saved = initialProgress();
+    const good: SignRecord = { mastery: 'seen', hits: 2, bestMs: 900, box: 0, due: null };
+    const raw = {
+      ...saved,
+      xp: 40,
+      deck: { ...saved.deck, A: good, B: { ...good, hits: -1 }, C: { ...good, bestMs: -20 }, D: { ...good, hits: 2.5 } },
+    };
+    const p = normalizeProgress(raw);
+    expect(p.xp).toBe(40);
+    expect(p.deck.A).toEqual(good);
+    for (const letter of ['B', 'C', 'D'] as const) expect(p.deck[letter]).toEqual(saved.deck[letter]);
+  });
+
   test('old A-D-only save keeps its records and xp, gains fresh records for O L I Y F G', () => {
     const old = {
       xp: 120,

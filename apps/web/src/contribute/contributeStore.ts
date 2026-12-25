@@ -33,12 +33,14 @@ function readStorage(key: string): string | null {
   }
 }
 
-function writeStorage(key: string, value: string): void {
-  if (typeof window === 'undefined') return;
+/** Returns false when the browser refused the write (storage full or blocked). */
+function writeStorage(key: string, value: string): boolean {
+  if (typeof window === 'undefined') return false;
   try {
     window.localStorage.setItem(key, value);
+    return true;
   } catch {
-    // storage full / blocked: nothing we can do
+    return false;
   }
 }
 
@@ -122,15 +124,23 @@ export function loadLocalTakes(): SampleTake[] {
   }
 }
 
-/** Append a take, cap the list at 200 (dropping the oldest), save, return the new list. */
-export function addLocalTake(take: SampleTake): SampleTake[] {
-  const takes = loadLocalTakes();
-  takes.push(take);
+/**
+ * Append a take and save. The list is capped at 200, and when the browser's
+ * storage is full the oldest takes are dropped until the new one fits.
+ * Returns the list as it is now stored; `saved` is false when not even the
+ * new take alone could be written, and then the stored list is unchanged.
+ */
+export function addLocalTake(take: SampleTake): { takes: SampleTake[]; saved: boolean } {
+  const before = loadLocalTakes();
+  const takes = [...before, take];
   while (takes.length > MAX_LOCAL_TAKES) {
     takes.shift();
   }
-  writeStorage(TAKES_KEY, JSON.stringify(takes));
-  return takes;
+  for (;;) {
+    if (writeStorage(TAKES_KEY, JSON.stringify(takes))) return { takes, saved: true };
+    if (takes.length <= 1) return { takes: before, saved: false };
+    takes.shift();
+  }
 }
 
 export function clearLocalTakes(): void {

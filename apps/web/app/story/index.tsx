@@ -31,6 +31,7 @@ import {
   type StoryMode,
   type StoryScene,
   type StorySoFar,
+  validateScene,
 } from '@sign-language-games/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -47,6 +48,7 @@ import { DebugOverlay } from '../../src/hand/DebugOverlay';
 import { HandCamera } from '../../src/hand/HandCamera';
 import { motionCue, motionTrail } from '../../src/hand/motionCue';
 import { useSignInput } from '../../src/hand/useSignInput';
+import { isTypingKey } from '../../src/hand/keyboard';
 import { postJSON } from '../../src/lib/api';
 import { PageScroll, type PageScrollHandle } from '../../src/nav/PageScroll';
 import { SignImage } from '../../src/lib/SignImage';
@@ -435,6 +437,8 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
           ...soFar,
         });
         if (request !== requestRef.current) return;
+        // The reply is another program's output: never render a scene that is not one.
+        if (!data?.scene || !validateScene(data.scene).ok) throw new Error('The API returned an invalid scene');
         setScene(data.scene);
         setIsGenerated(true);
         setContinuing(null);
@@ -600,9 +604,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
   useEffect(() => {
     if (!spellMode || typeof window === 'undefined') return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Backspace' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (e.key !== 'Backspace' || e.repeat || isTypingKey(e)) return;
       if (undoRef.current()) e.preventDefault();
     };
     window.addEventListener('keydown', onKey);
