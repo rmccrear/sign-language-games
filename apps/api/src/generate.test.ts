@@ -135,4 +135,27 @@ describe("POST /story/generate", () => {
     expect(res.status).toBe(400);
     expect(sent.length).toBe(0);
   });
+
+  test("rejects an oversized body without calling the model", async () => {
+    const sent = stubModel(exampleOf(systemPrompt("space")));
+    const res = await post({ genre: "space", seen: [{ text: "a".repeat(40_000) }] });
+    expect(res.status).toBe(413);
+    expect(sent.length).toBe(0);
+  });
+
+  test("keeps upstream failure details out of the response", async () => {
+    globalThis.fetch = (async () => new Response("no", { status: 401 })) as unknown as typeof fetch;
+    const res = await post({ genre: "space" });
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: "Upstream error" });
+  });
+
+  test("cuts an overlong model reply down to size", async () => {
+    const scene = exampleOf(systemPrompt("space"));
+    stubModel({ ...scene, prompt: `${scene.prompt} ${"very ".repeat(2000)}` });
+    const res = await post({ genre: "space" });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { scene: StoryScene };
+    expect(body.scene.prompt.length).toBeLessThanOrEqual(600);
+  });
 });

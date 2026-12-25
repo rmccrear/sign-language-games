@@ -22,6 +22,8 @@ const HAND_POINT_COUNT = 21;
 const MAX_FRAME_ERRORS = 10;
 const MAX_STARTED_AT_LENGTH = 40;
 const SIGNER_ID_PATTERN = /^[A-Za-z0-9_-]{4,64}$/;
+/** Control characters other than tab and line feed (notes are read in a terminal). */
+const CONTROL_CHARS = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -227,6 +229,8 @@ export const validateSampleTake: ValidateSampleTake = (input: unknown) => {
       errors.push('note must be a string');
     } else if (input.note.length > SAMPLE_LIMITS.maxNote) {
       errors.push(`note must be at most ${SAMPLE_LIMITS.maxNote} characters`);
+    } else if (CONTROL_CHARS.test(input.note)) {
+      errors.push('note must not contain control characters');
     } else {
       note = input.note;
     }

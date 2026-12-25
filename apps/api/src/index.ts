@@ -1,37 +1,58 @@
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
+import { secureHeaders } from "hono/secure-headers";
 import { GENRES, SAMPLE_LIMITS, isGenreId, parseFeedback, validateSampleTake } from "@sign-language-games/shared";
 import type { AppEnv, Bindings } from "./bindings";
 import { generateStoryScene, parseStorySoFar } from "./fireworks";
+import { isJsonContentType, isOriginAllowed, parseAllowedOrigins, readBodyText } from "./http";
 
 const app = new Hono<AppEnv>();
 
-const parseAllowedOrigins = (raw: string): string[] =>
-  raw
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter((origin) => origin.length > 0);
+const allowedOrigins = (env: Bindings): string[] => parseAllowedOrigins(env.ALLOWED_ORIGINS ?? "");
 
-const PAGES_PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.sign-language-games\.pages\.dev$/;
-
-const isOriginAllowed = (origin: string, allowed: string[]): boolean =>
-  allowed.includes(origin) || PAGES_PREVIEW_ORIGIN.test(origin);
+// Every response is JSON for fetch(): nothing here should render, frame or be sniffed.
+app.use(
+  "*",
+  secureHeaders({
+    contentSecurityPolicy: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+    crossOriginResourcePolicy: "cross-origin",
+    referrerPolicy: "no-referrer",
+  }),
+);
 
 const corsMiddleware = cors({
-  origin: (origin, c) => {
-    const allowed = parseAllowedOrigins(
-      (c.env as Bindings).ALLOWED_ORIGINS ?? "",
-    );
-    return isOriginAllowed(origin, allowed) ? origin : "";
-  },
+  origin: (origin, c) => (isOriginAllowed(origin, allowedOrigins(c.env as Bindings)) ? origin : ""),
   allowMethods: ["GET", "POST", "OPTIONS"],
   allowHeaders: ["Content-Type"],
+  maxAge: 600,
 });
 
-app.use("/story/*", corsMiddleware);
-app.use("/feedback", corsMiddleware);
-app.use("/samples", corsMiddleware);
-app.use("/samples/*", corsMiddleware);
+/**
+ * CORS only stops a page from reading the reply. Without this, any website
+ * could still make its visitors' browsers POST here (a form or a text/plain
+ * fetch needs no preflight), each from a fresh IP the rate limiter has not
+ * seen. So a browser must come from an allowed origin, and every POST must be
+ * JSON, which a cross-site page cannot send without passing the preflight.
+ */
+const guardPosts: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (c.req.method !== "POST") return next();
+  const origin = c.req.header("Origin");
+  if (origin !== undefined && !isOriginAllowed(origin, allowedOrigins(c.env))) {
+    return c.json({ error: "Origin not allowed" }, 403);
+  }
+  if (!isJsonContentType(c.req.header("Content-Type"))) {
+    return c.json({ error: "Content-Type must be application/json" }, 415);
+  }
+  return next();
+};
+
+for (const path of ["/story/*", "/feedback", "/samples", "/samples/*"]) {
+  app.use(path, corsMiddleware);
+  app.use(path, guardPosts);
+}
+
+/** Room for the previous scene and MAX_SEEN_OPTIONS earlier options, several times over. */
+const STORY_MAX_BODY_BYTES = 32_000;
 
 app.get("/health", (c) => c.json({ ok: true }));
 
@@ -42,9 +63,12 @@ app.post("/story/generate", async (c) => {
     return c.json({ error: "Too many requests, try again in a minute" }, 429);
   }
 
+  const raw = await readBodyText(c.req.raw, STORY_MAX_BODY_BYTES);
+  if (!raw.ok) return c.json({ error: "Request too large" }, 413);
+
   let body: unknown;
   try {
-    body = await c.req.json();
+    body = JSON.parse(raw.text);
   } catch {
     return c.json({ error: "Invalid JSON body" }, 400);
   }
@@ -59,7 +83,9 @@ app.post("/story/generate", async (c) => {
   const result = await generateStoryScene(c.env, genre, parseStorySoFar(body));
 
   if (!result.ok) {
-    return c.json({ error: result.status === 422 ? "Invalid scene" : "Upstream error", errors: result.errors }, result.status);
+    // The details name the upstream service and echo model output: log them, don't send them.
+    console.error("Story generation failed", result.status, result.errors);
+    return c.json({ error: result.status === 422 ? "Invalid scene" : "Upstream error" }, result.status);
   }
 
   return c.json({ scene: result.scene });
@@ -75,14 +101,12 @@ app.post("/feedback", async (c) => {
     return c.json({ error: "Too many messages, try again in a minute" }, 429);
   }
 
-  const raw = await c.req.text();
-  if (new TextEncoder().encode(raw).byteLength > FEEDBACK_MAX_BODY_BYTES) {
-    return c.json({ error: "Message too long" }, 413);
-  }
+  const raw = await readBodyText(c.req.raw, FEEDBACK_MAX_BODY_BYTES);
+  if (!raw.ok) return c.json({ error: "Message too long" }, 413);
 
   let body: unknown;
   try {
-    body = JSON.parse(raw);
+    body = JSON.parse(raw.text);
   } catch {
     return c.json({ error: "Invalid JSON body" }, 400);
   }
@@ -112,22 +136,12 @@ app.post("/samples", async (c) => {
     return c.json({ error: "Too many uploads, try again in a minute" }, 429);
   }
 
-  const contentLength = c.req.header("Content-Length");
-  if (
-    contentLength !== undefined &&
-    Number(contentLength) > SAMPLE_LIMITS.maxBodyBytes
-  ) {
-    return c.json({ error: "Take too large" }, 413);
-  }
-
-  const text = await c.req.text();
-  if (new TextEncoder().encode(text).byteLength > SAMPLE_LIMITS.maxBodyBytes) {
-    return c.json({ error: "Take too large" }, 413);
-  }
+  const raw = await readBodyText(c.req.raw, SAMPLE_LIMITS.maxBodyBytes);
+  if (!raw.ok) return c.json({ error: "Take too large" }, 413);
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(text);
+    parsed = JSON.parse(raw.text);
   } catch {
     return c.json({ error: "Invalid JSON body" }, 400);
   }
@@ -192,6 +206,8 @@ app.get("/samples/stats", async (c) => {
       byLetter[row.letter] = entry;
     }
 
+    // Counts change slowly: let the edge and the browser answer repeat requests.
+    c.header("Cache-Control", "public, max-age=60");
     return c.json({ total, byLetter });
   } catch (err) {
     console.error("Failed to load sample stats", err);

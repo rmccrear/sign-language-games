@@ -28,6 +28,15 @@ type CategorizedChoice = StoryChoice & { category: string };
 type CategorizedScene = { id: string; prompt: string; choices: CategorizedChoice[] };
 
 const MAX_ATTEMPTS = 3;
+/** One model call may not hold a request open longer than this. */
+const UPSTREAM_TIMEOUT_MS = 25_000;
+/**
+ * Caps on model output. The request carries player-supplied text into the
+ * prompt, so a reply is never trusted to be short.
+ */
+const MAX_PROMPT_CHARS = 600;
+const MAX_CHOICE_TEXT_CHARS = 240;
+const MAX_LABEL_CHARS = 60;
 
 /**
  * Web builds from before packs 4-7 send no letters and know only these 13.
@@ -370,8 +379,8 @@ function normalizeScene(raw: unknown): CategorizedScene {
   const root: Record<string, unknown> = isRecord(raw) ? raw : {};
   const candidate: Record<string, unknown> = isRecord(root.scene) ? root.scene : root;
 
-  const prompt = (asString(candidate.prompt) ?? asString(candidate.text) ?? "").trim();
-  const rawSceneId = (asString(candidate.id) ?? asString(candidate.sceneId) ?? "").trim();
+  const prompt = (asString(candidate.prompt) ?? asString(candidate.text) ?? "").trim().slice(0, MAX_PROMPT_CHARS);
+  const rawSceneId = (asString(candidate.id) ?? asString(candidate.sceneId) ?? "").trim().slice(0, MAX_LABEL_CHARS);
   const id = rawSceneId.length > 0 ? rawSceneId : slugify(prompt);
 
   const rawChoices: unknown[] = Array.isArray(candidate.choices)
@@ -398,19 +407,21 @@ function normalizeScene(raw: unknown): CategorizedScene {
     const choiceId: StoryChoiceId = isChoiceId(rawChoiceId) && !used.has(rawChoiceId) ? rawChoiceId : nextFree;
     used.add(choiceId);
 
-    const rawNext = (asString(choice.nextSceneId) ?? asString(choice.next_scene_id) ?? asString(choice.next) ?? "").trim();
-    const category = (asString(choice.category) ?? "").trim().toLowerCase();
+    const rawNext = (asString(choice.nextSceneId) ?? asString(choice.next_scene_id) ?? asString(choice.next) ?? "")
+      .trim()
+      .slice(0, MAX_LABEL_CHARS);
+    const category = (asString(choice.category) ?? "").trim().toLowerCase().slice(0, MAX_LABEL_CHARS);
     const word = (asString(choice.word) ?? "")
       .trim()
       .toUpperCase()
       .replace(/[^A-Z]/g, "");
-    const cue = (asString(choice.cue) ?? "").trim();
+    const cue = (asString(choice.cue) ?? "").trim().slice(0, MAX_LABEL_CHARS);
 
     return {
       id: choiceId,
-      intent: (asString(choice.intent) ?? "").trim(),
+      intent: (asString(choice.intent) ?? "").trim().slice(0, MAX_LABEL_CHARS),
       category,
-      text: (asString(choice.text) ?? asString(choice.say) ?? "").trim(),
+      text: (asString(choice.text) ?? asString(choice.say) ?? "").trim().slice(0, MAX_CHOICE_TEXT_CHARS),
       nextSceneId: rawNext.length > 0 ? rawNext : INTRO_SCENE_ID,
       ...(word.length > 0 ? { word } : {}),
       ...(cue.length > 0 ? { cue } : {}),
@@ -473,6 +484,7 @@ async function callFireworks(
         max_tokens: 4000,
         messages,
       }),
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
   } catch {
     return { ok: false, status: 502, errors: ["Failed to reach Fireworks API"] };

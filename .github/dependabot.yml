@@ -1,0 +1,13 @@
+# Weekly pull requests for dependency updates, security fixes first.
+version: 2
+updates:
+  - package-ecosystem: "bun"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      expo:
+        patterns: ["expo", "expo-*", "@expo/*", "react", "react-dom", "react-native", "react-native-*"]
+      cloudflare:
+        patterns: ["wrangler", "@cloudflare/*", "hono"]

@@ -42,6 +42,8 @@ export type UseHandTrackerResult = {
  * runtime import of the package.
  */
 export const MEDIAPIPE_ESM = '/mediapipe/vision_bundle.mjs';
+/** Imports MEDIAPIPE_ESM and hands it over on `window`: see loadVision(). */
+const VISION_LOADER = '/vision-loader.mjs';
 const WASM_LOADER_PATH = '/mediapipe/vision_wasm_internal.js';
 const WASM_BINARY_PATH = '/mediapipe/vision_wasm_internal.wasm';
 const MODEL_PATH = '/mediapipe/hand_landmarker.task';
@@ -69,23 +71,32 @@ type VisionModule = {
 
 let visionPromise: Promise<VisionModule> | null = null;
 
+/** Where vision-loader.mjs leaves the module it imported. */
+type VisionWindow = Window & { __signVision?: VisionModule };
+
 /**
- * Loads the vision bundle using a runtime import Metro can never see (the
- * specifier is opaque to the bundler). Cached at module level so every
- * consumer shares one network request.
+ * Loads the vision bundle at runtime, out of Metro's sight, through a
+ * same-origin module script (public/vision-loader.mjs). A plain <script> tag
+ * needs no eval, so the site's Content-Security-Policy can forbid it.
+ * Cached at module level so every consumer shares one network request.
  */
 export function loadVision(): Promise<VisionModule> {
   if (!visionPromise) {
-    const nativeImport = new Function('u', 'return import(u)') as (
-      u: string,
-    ) => Promise<unknown>;
-
-    visionPromise = nativeImport(assetUrl(MEDIAPIPE_ESM))
-      .then((mod) => mod as VisionModule)
-      .catch((err) => {
-        visionPromise = null; // let a later mount retry
-        throw err;
-      });
+    visionPromise = new Promise<VisionModule>((resolve, reject) => {
+      const script = document.createElement('script');
+      script.type = 'module';
+      script.src = assetUrl(VISION_LOADER);
+      script.onload = () => {
+        const vision = (window as VisionWindow).__signVision;
+        if (vision) resolve(vision);
+        else reject(new Error('The hand-tracking code loaded but did not start.'));
+      };
+      script.onerror = () => reject(new Error('Could not load the hand-tracking code.'));
+      document.head.appendChild(script).remove(); // a fetched module still runs once detached
+    }).catch((err) => {
+      visionPromise = null; // let a later mount retry
+      throw err;
+    });
   }
   return visionPromise;
 }
