@@ -2,6 +2,11 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true,
+    // The same extra checks as tsconfig.base.json, which this file cannot
+    // extend because it extends Expo's base.
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
     "paths": {
       "@sign-language-games/shared": [
         "../../packages/shared/src/index.ts"

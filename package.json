@@ -2,6 +2,7 @@
   "name": "sign-language-games",
   "private": true,
   "version": "0.0.0",
+  "packageManager": "bun@1.4.2",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -11,10 +12,13 @@
     "dev:api": "bun --filter '@sign-language-games/api' dev",
     "dev:web": "bun --filter '@sign-language-games/web' dev",
     "test": "bun test",
-    "typecheck": "bun --filter '*' typecheck"
+    "typecheck": "bun --filter '*' typecheck && tsc --noEmit -p scripts",
+    "audit": "bun audit --audit-level=high",
+    "deploy:api": "bun --filter '@sign-language-games/api' deploy",
+    "deploy:web": "bun --filter '@sign-language-games/web' deploy"
   },
   "devDependencies": {
     "@types/bun": "^1.1.14",
-    "typescript": "^5.6.3"
+    "typescript": "~6.0.3"
   }
 }

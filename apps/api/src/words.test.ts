@@ -49,7 +49,7 @@ describe("dropBrokenAids", () => {
   test("returns the scene without words when every error is a word error", () => {
     const scene = baseScene();
     // FOOD and FLAG both start with F: the only validation error is word-related.
-    scene.choices[1] = { ...scene.choices[1], word: "FLAG" };
+    scene.choices[1] = { ...scene.choices[1]!, word: "FLAG" };
 
     const validation = validateScene(scene);
     expect(validation.ok).toBe(false);
@@ -93,8 +93,8 @@ describe("dropBrokenAids", () => {
 
   test("returns null when word errors are mixed with other validation errors", () => {
     const scene = baseScene();
-    scene.choices[1] = { ...scene.choices[1], word: "FLAG" }; // duplicate first letter F
-    scene.choices[0] = { ...scene.choices[0], text: "" }; // non-word error
+    scene.choices[1] = { ...scene.choices[1]!, word: "FLAG" }; // duplicate first letter F
+    scene.choices[0] = { ...scene.choices[0]!, text: "" }; // non-word error
 
     const validation = validateScene(scene);
     expect(validation.ok).toBe(false);

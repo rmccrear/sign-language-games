@@ -34,8 +34,7 @@
       }
     }
   ],
-  // Signer-capture samples. Placeholder id: replace with the real one from
-  // `wrangler d1 create sign-language-games-samples` before deploying.
+  // Signer samples and feedback (migrations/). The id is not a secret.
   "d1_databases": [
     {
       "binding": "DB",
@@ -43,25 +42,7 @@
       "database_id": "e171c358-f233-4a72-935a-d4eb404d8c21",
       "migrations_dir": "migrations"
     }
-  ],
-  "env": {
-    "staging": {
-      "name": "sign-language-games-api-staging",
-      "vars": {
-        "FIREWORKS_BASE_URL": "https://api.fireworks.ai/inference/v1",
-        "FIREWORKS_MODEL": "auto",
-        "ALLOWED_ORIGINS": "http://localhost:24680"
-      },
-      "ratelimits": [
-        {
-          "name": "STORY_LIMITER",
-          "namespace_id": "2011",
-          "simple": {
-            "limit": 10,
-            "period": 60
-          }
-        }
-      ]
-    }
-  }
+  ]
+  // No staging environment yet. An "env" block inherits no bindings, so one
+  // added here needs its own vars, all three ratelimits and its own D1 database.
 }

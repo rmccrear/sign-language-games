@@ -29,14 +29,28 @@ const ctx: string[] = [], edit: string[] = [];
 let task = "", check = "", rounds = 3, maxTokens = 30000;
 for (let i = 0; i < argv.length; i++) {
   const v = argv[i];
-  const take = (list: string[]) => { while (argv[i + 1] && !argv[i + 1].startsWith("--")) list.push(argv[++i]); };
-  if (v === "--task") task += argv[++i] + "\n";
-  else if (v === "--task-file") task += (await Bun.file(argv[++i]).text()) + "\n";
+  /** The value after the current flag; a flag given last, with no value, is an error. */
+  const value = (): string => {
+    const next = argv[++i];
+    if (next === undefined) {
+      console.error(`fw-task: ${v} needs a value`);
+      process.exit(2);
+    }
+    return next;
+  };
+  const take = (list: string[]) => {
+    for (let next = argv[i + 1]; next !== undefined && !next.startsWith("--"); next = argv[i + 1]) {
+      list.push(next);
+      i++;
+    }
+  };
+  if (v === "--task") task += value() + "\n";
+  else if (v === "--task-file") task += (await Bun.file(value()).text()) + "\n";
   else if (v === "--context") take(ctx);
   else if (v === "--edit") take(edit);
-  else if (v === "--check") check = argv[++i];
-  else if (v === "--rounds") rounds = Number(argv[++i]);
-  else if (v === "--max-tokens") maxTokens = Number(argv[++i]);
+  else if (v === "--check") check = value();
+  else if (v === "--rounds") rounds = Number(value());
+  else if (v === "--max-tokens") maxTokens = Number(value());
 }
 if (!task || edit.length === 0) {
   console.error("fw-task: need --task (or --task-file) and at least one --edit file");

@@ -1,0 +1,9 @@
+{
+  // Type-checks the Bun command-line tools. They import shared source by
+  // relative path with a .ts extension, which Bun runs directly.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true
+  },
+  "include": ["*.ts"]
+}

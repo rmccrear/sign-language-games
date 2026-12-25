@@ -1,0 +1,8 @@
+{
+  // The tests run under bun:test, so they get Bun's types as well as the Worker's.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["@cloudflare/workers-types", "bun"]
+  },
+  "include": ["src"]
+}

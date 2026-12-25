@@ -102,7 +102,7 @@ const res = await fireworks.chat.completions.create({
 - Auth: `Authorization: Bearer $FIREWORKS_API_KEY`.
 - Get the key from `nexus login` or Settings at <https://nexus.fireworks.ai>.
   Platform keys from app.fireworks.ai don't carry the Nexus plan.
-- Local: put the key in `.env.local` (gitignored). Deployed: store it as a
+- Local: put the key in `apps/api/.dev.vars` (gitignored), which the Worker reads. The `scripts/fw*.ts` tools read `$FIREWORKS_API_KEY` or the Keychain instead. Deployed: store it as a
   Worker secret with `bunx wrangler secret put FIREWORKS_API_KEY`. **Never** use an
   `EXPO_PUBLIC_` variable for it, because that would ship the key to browsers.
 - The docs don't explicitly confirm that Nexus keys may be used from a deployed
