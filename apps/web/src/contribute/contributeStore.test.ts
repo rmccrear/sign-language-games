@@ -15,10 +15,10 @@ function fakeStorage(quota: number) {
   };
 }
 
-const globals = globalThis as { window?: unknown };
-const realWindow = globals.window;
+const globals = globalThis as { localStorage?: unknown };
+const realStorage = globals.localStorage;
 const useStorage = (quota: number) => {
-  globals.window = { localStorage: fakeStorage(quota) };
+  globals.localStorage = fakeStorage(quota);
 };
 
 function take(note: string): SampleTake {
@@ -35,7 +35,7 @@ const oneTakeChars = JSON.stringify([take('a')]).length;
 
 beforeEach(() => useStorage(Number.POSITIVE_INFINITY));
 afterEach(() => {
-  globals.window = realWindow;
+  globals.localStorage = realStorage;
 });
 
 describe('addLocalTake', () => {

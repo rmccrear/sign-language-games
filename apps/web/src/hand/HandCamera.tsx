@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ViewStyle } from 'react-native';
 import { loadView } from '@sign-language-games/shared';
-import type { HandLandmarks } from './useHandTracker';
+import type { HandLandmarks } from '@sign-language-games/shared';
 import {
   loadVision,
   useHandTracker,
@@ -565,5 +565,3 @@ const styles = StyleSheet.create({
     ...ABSOLUTE_FILL,
   },
 });
-
-export default HandCamera;

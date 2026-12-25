@@ -155,5 +155,3 @@ export function useWebcam(enabled: boolean): UseWebcamResult {
 
   return { videoRef, status, error, retry };
 }
-
-export default useWebcam;

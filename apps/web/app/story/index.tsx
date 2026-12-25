@@ -2,7 +2,6 @@ import {
   CHOICE_IDS,
   LETTER_PACKS,
   MAX_SEEN_OPTIONS,
-  SIGN_LETTERS,
   SPELLING_END_ID,
   genreEndingIds,
   getGenre,
@@ -31,6 +30,8 @@ import {
   type StoryMode,
   type StoryScene,
   type StorySoFar,
+  isChoiceId,
+  isSignLetter,
   validateScene,
 } from '@sign-language-games/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -130,13 +131,6 @@ const ACCENTS: Record<StoryChoiceId, string> = {
   D: COLORS.yellow,
 };
 
-function isChoiceId(value: string): value is StoryChoiceId {
-  return value === 'A' || value === 'B' || value === 'C' || value === 'D';
-}
-
-function isSignLetter(value: string): value is SignLetter {
-  return (SIGN_LETTERS as readonly string[]).includes(value);
-}
 
 /** A link that names a genre: what the player is actually playing. */
 type PlayedLink =

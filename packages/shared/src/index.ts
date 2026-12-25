@@ -1,3 +1,4 @@
+export * from './guards';
 export * from './story';
 export * from './genres';
 export * from './spelling-story';

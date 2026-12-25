@@ -10,6 +10,7 @@ import {
 import {
   ALL_LETTERS,
   SAMPLE_LIMITS,
+  SIGNER_FLUENCIES,
   SIGN_LETTERS,
   isMotionLetter,
   type AnyLetter,
@@ -19,9 +20,9 @@ import {
   type SignLetter,
   type SignerFluency,
 } from '@sign-language-games/shared';
-import HandCamera from '../src/hand/HandCamera';
+import { HandCamera } from '../src/hand/HandCamera';
 import { PageScroll } from '../src/nav/PageScroll';
-import useTakeRecorder from '../src/contribute/useTakeRecorder';
+import { useTakeRecorder } from '../src/contribute/useTakeRecorder';
 import {
   addLocalTake,
   clearLocalTakes,
@@ -42,8 +43,6 @@ const FLUENCY_LABELS: Record<SignerFluency, string> = {
   teacher: 'ASL teacher or interpreter',
   learning: 'Still learning',
 };
-
-const FLUENCY_ORDER: readonly SignerFluency[] = ['fluent', 'teacher', 'learning'];
 
 const HAND_LABELS: Record<DominantHand, string> = {
   right: 'Right',
@@ -313,7 +312,7 @@ export default function ContributeScreen() {
               How do you sign?
             </Text>
             <View style={styles.pillRow}>
-              {FLUENCY_ORDER.map((value) => (
+              {SIGNER_FLUENCIES.map((value) => (
                 <Pill
                   key={value}
                   label={FLUENCY_LABELS[value]}

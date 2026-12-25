@@ -2,7 +2,6 @@ import {
   LM,
   MATCH_THRESHOLD,
   STILL_LETTERS,
-  type ExtractFeatures,
   type FingerName,
   type FingerState,
   type HandFeatures,
@@ -287,8 +286,6 @@ function analyze(hand: HandLandmarks): Analysis {
     ringOverPinky: higher(point(LM.RING_DIP), point(LM.PINKY_TIP)),
   };
 }
-
-export const extractFeatures: ExtractFeatures = (hand) => analyze(hand).features;
 
 /** Every raw measurement the rules use (for calibration scripts and debugging). */
 export const measureHand = (hand: HandLandmarks) => analyze(hand);

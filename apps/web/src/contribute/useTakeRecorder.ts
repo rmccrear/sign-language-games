@@ -18,13 +18,13 @@ import {
   type AnyLetter,
   type DominantHand,
   type FrameScore,
+  type HandLandmarks,
   type SampleFrame,
   type SampleLabel,
   type SampleTake,
   type SignerFluency,
   type SignLetter,
 } from '@sign-language-games/shared';
-import type { HandLandmarks } from '../hand/useHandTracker';
 
 export type RecorderPhase = 'idle' | 'countdown' | 'recording' | 'review';
 
@@ -312,5 +312,3 @@ export function useTakeRecorder(): UseTakeRecorderResult {
     buildTake,
   };
 }
-
-export default useTakeRecorder;

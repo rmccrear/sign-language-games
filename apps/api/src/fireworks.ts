@@ -5,6 +5,8 @@ import {
   MAX_SEEN_OPTIONS,
   SIGN_LETTERS,
   findRepeats,
+  isChoiceId,
+  isRecord,
   getGenre,
   validateScene,
   type GenreId,
@@ -37,6 +39,9 @@ const UPSTREAM_TIMEOUT_MS = 25_000;
 const MAX_PROMPT_CHARS = 600;
 const MAX_CHOICE_TEXT_CHARS = 240;
 const MAX_LABEL_CHARS = 60;
+/** Caps on what the player's browser reports about the story so far. */
+const MAX_SEEN_TEXT_CHARS = 200;
+const MAX_WORD_CHARS = 6;
 
 /**
  * Web builds from before packs 4-7 send no letters and know only these 13.
@@ -280,11 +285,11 @@ function normalizeLetters(raw: unknown): SignLetter[] | undefined {
 /** Reads the client's story so far, capping its size and ignoring anything malformed. */
 export function parseStorySoFar(body: unknown): StorySoFar {
   const { previous, seen, letters } = isRecord(body) ? body : {};
-  const prompt = isRecord(previous) ? clip(previous.prompt, 600) : "";
-  const choice = isRecord(previous) ? clip(previous.choice, 200) : "";
+  const prompt = isRecord(previous) ? clip(previous.prompt, MAX_PROMPT_CHARS) : "";
+  const choice = isRecord(previous) ? clip(previous.choice, MAX_SEEN_TEXT_CHARS) : "";
   const options = (Array.isArray(seen) ? seen.slice(-MAX_SEEN_OPTIONS) : [])
     .filter(isRecord)
-    .map((option) => ({ text: clip(option.text, 200), word: clip(option.word, 6) }))
+    .map((option) => ({ text: clip(option.text, MAX_SEEN_TEXT_CHARS), word: clip(option.word, MAX_WORD_CHARS) }))
     .filter((option) => option.text.length > 0);
   const allowedLetters = normalizeLetters(letters);
   return {
@@ -345,16 +350,8 @@ function correctionPrompt(
   ].join("\n");
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function asString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
-}
-
-function isChoiceId(value: string): value is StoryChoiceId {
-  return (CHOICE_IDS as readonly string[]).includes(value);
 }
 
 function slugify(text: string): string {
@@ -602,11 +599,9 @@ export async function generateStoryScene(
 }
 
 function extractContent(payload: unknown): string | undefined {
-  if (typeof payload !== "object" || payload === null) return undefined;
-  const choices = (payload as { choices?: unknown }).choices;
-  if (!Array.isArray(choices) || choices.length === 0) return undefined;
-  const message = (choices[0] as { message?: unknown }).message;
-  if (typeof message !== "object" || message === null) return undefined;
-  const content = (message as { content?: unknown }).content;
+  if (!isRecord(payload) || !Array.isArray(payload.choices)) return undefined;
+  const first: unknown = payload.choices[0];
+  if (!isRecord(first) || !isRecord(first.message)) return undefined;
+  const { content } = first.message;
   return typeof content === "string" ? content : undefined;
 }

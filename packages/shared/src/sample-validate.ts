@@ -1,3 +1,4 @@
+import { CONTROL_CHARS, isRecord } from './guards';
 import { SIGN_LETTERS, type Landmark } from './hand';
 import {
   ALL_LETTERS,
@@ -22,11 +23,6 @@ const HAND_POINT_COUNT = 21;
 const MAX_FRAME_ERRORS = 10;
 const MAX_STARTED_AT_LENGTH = 40;
 const SIGNER_ID_PATTERN = /^[A-Za-z0-9_-]{4,64}$/;
-/** Control characters other than tab and line feed (notes are read in a terminal). */
-const CONTROL_CHARS = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
-
-const isPlainObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
 
 const isFiniteNumber = (v: unknown): v is number =>
   typeof v === 'number' && Number.isFinite(v);
@@ -41,7 +37,7 @@ function checkFrame(
   errors: string[],
 ): SampleFrame | null {
   const path = `frames[${index}]`;
-  if (!isPlainObject(raw)) {
+  if (!isRecord(raw)) {
     errors.push(`${path} must be an object`);
     return null;
   }
@@ -85,7 +81,7 @@ function checkFrame(
       for (let j = 0; j < rawPoints.length; j++) {
         const p = `${path}.landmarks[${j}]`;
         const point = rawPoints[j];
-        if (!isPlainObject(point)) {
+        if (!isRecord(point)) {
           errors.push(`${p} must have finite numeric x, y and z`);
           pointsOk = false;
           continue;
@@ -126,7 +122,7 @@ function checkFrame(
       for (let j = 0; j < rawScores.length; j++) {
         const p = `${path}.scores[${j}]`;
         const entry = rawScores[j];
-        if (!isPlainObject(entry)) {
+        if (!isRecord(entry)) {
           errors.push(`${p} must be an object`);
           scoresOk = false;
           continue;
@@ -158,7 +154,7 @@ function checkFrame(
 
 export const validateSampleTake: ValidateSampleTake = (input: unknown) => {
   const errors: string[] = [];
-  if (!isPlainObject(input)) {
+  if (!isRecord(input)) {
     return { ok: false, errors: ['input must be a plain object'] };
   }
 

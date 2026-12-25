@@ -1,3 +1,4 @@
+import { isRecord } from './guards';
 import {
   XP,
   MASTERY_HITS,
@@ -273,11 +274,6 @@ export const applyProgressEvent: ApplyProgressEvent = (p, e, today) => {
     endings,
   };
 };
-
-/** Narrow `unknown` to a plain (non-array, non-null) object record. */
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
 
 /** Narrow `unknown` to a valid Mastery ladder value. */
 function isMastery(v: unknown): v is Mastery {
