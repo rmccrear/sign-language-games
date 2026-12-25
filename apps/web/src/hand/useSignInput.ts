@@ -662,5 +662,3 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
     reset,
   };
 }
-
-export default useSignInput;

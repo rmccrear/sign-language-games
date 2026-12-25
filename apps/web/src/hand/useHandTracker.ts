@@ -3,17 +3,9 @@ import type { RefObject } from 'react';
 import {
   initialLoadSnapshot,
   toFrame,
+  type HandLandmarks,
   type LoadSnapshot,
 } from '@sign-language-games/shared';
-
-/**
- * Hand-landmark contract (mirrors @sign-language-games/shared hand.ts).
- * 21 points, x/y normalized to the image (0..1, y grows DOWN),
- * z is relative depth (smaller = closer to camera).
- */
-export type Landmark = { x: number; y: number; z: number };
-/** Exactly 21 landmarks in MediaPipe order. */
-export type HandLandmarks = readonly Landmark[];
 
 import type {
   HandLandmarker as HandLandmarkerInstance,
@@ -41,8 +33,7 @@ export type UseHandTrackerResult = {
  * ("vision_bundle.mjs: Invalid call at line 1"). Nothing in this file may be a
  * runtime import of the package.
  */
-export const MEDIAPIPE_ESM = '/mediapipe/vision_bundle.mjs';
-/** Imports MEDIAPIPE_ESM and hands it over on `window`: see loadVision(). */
+/** Imports /mediapipe/vision_bundle.mjs and hands it over on `window`: see loadVision(). */
 const VISION_LOADER = '/vision-loader.mjs';
 const WASM_LOADER_PATH = '/mediapipe/vision_wasm_internal.js';
 const WASM_BINARY_PATH = '/mediapipe/vision_wasm_internal.wasm';
@@ -461,5 +452,3 @@ export function useHandTracker(
 
   return { status, error, hand, handedness, fps };
 }
-
-export default useHandTracker;

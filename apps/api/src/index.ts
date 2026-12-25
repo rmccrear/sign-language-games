@@ -1,8 +1,8 @@
-import { Hono, type MiddlewareHandler } from "hono";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
-import { GENRES, SAMPLE_LIMITS, isGenreId, parseFeedback, validateSampleTake } from "@sign-language-games/shared";
-import type { AppEnv, Bindings } from "./bindings";
+import { GENRES, SAMPLE_LIMITS, isGenreId, isRecord, parseFeedback, validateSampleTake } from "@sign-language-games/shared";
+import type { AppEnv, Bindings, RateLimiter } from "./bindings";
 import { generateStoryScene, parseStorySoFar } from "./fireworks";
 import { isJsonContentType, isOriginAllowed, parseAllowedOrigins, readBodyText } from "./http";
 
@@ -54,27 +54,44 @@ for (const path of ["/story/*", "/feedback", "/samples", "/samples/*"]) {
 /** Room for the previous scene and MAX_SEEN_OPTIONS earlier options, several times over. */
 const STORY_MAX_BODY_BYTES = 32_000;
 
+type JsonBody = { ok: true; body: unknown } | { ok: false; response: Response };
+
+/**
+ * The start of every POST route: count the request against its rate limiter,
+ * read at most `maxBytes` of body, parse it as JSON. The limiter runs first,
+ * so refused requests count too.
+ */
+async function readJsonBody(
+  c: Context<AppEnv>,
+  limiter: RateLimiter,
+  maxBytes: number,
+  messages: { limited: string; tooLarge: string },
+): Promise<JsonBody> {
+  const { success } = await limiter.limit({ key: c.req.header("CF-Connecting-IP") ?? "anon" });
+  if (!success) return { ok: false, response: c.json({ error: messages.limited }, 429) };
+
+  const raw = await readBodyText(c.req.raw, maxBytes);
+  if (!raw.ok) return { ok: false, response: c.json({ error: messages.tooLarge }, 413) };
+
+  try {
+    return { ok: true, body: JSON.parse(raw.text) as unknown };
+  } catch {
+    return { ok: false, response: c.json({ error: "Invalid JSON body" }, 400) };
+  }
+}
+
 app.get("/health", (c) => c.json({ ok: true }));
 
 app.post("/story/generate", async (c) => {
-  const ip = c.req.header("CF-Connecting-IP") ?? "anon";
-  const { success } = await c.env.STORY_LIMITER.limit({ key: ip });
-  if (!success) {
-    return c.json({ error: "Too many requests, try again in a minute" }, 429);
-  }
-
-  const raw = await readBodyText(c.req.raw, STORY_MAX_BODY_BYTES);
-  if (!raw.ok) return c.json({ error: "Request too large" }, 413);
-
-  let body: unknown;
-  try {
-    body = JSON.parse(raw.text);
-  } catch {
-    return c.json({ error: "Invalid JSON body" }, 400);
-  }
+  const request = await readJsonBody(c, c.env.STORY_LIMITER, STORY_MAX_BODY_BYTES, {
+    limited: "Too many requests, try again in a minute",
+    tooLarge: "Request too large",
+  });
+  if (!request.ok) return request.response;
+  const { body } = request;
 
   // Web builds from before genres send no `genre`; they only had the cafe story.
-  const genre = (body as { genre?: unknown } | null)?.genre ?? "everyday";
+  const genre = (isRecord(body) ? body.genre : undefined) ?? "everyday";
   if (!isGenreId(genre)) {
     const known = GENRES.map((entry) => entry.id).join(", ");
     return c.json({ error: "Invalid request", errors: [`genre must be one of ${known}`] }, 400);
@@ -95,23 +112,13 @@ app.post("/story/generate", async (c) => {
 const FEEDBACK_MAX_BODY_BYTES = 10_000;
 
 app.post("/feedback", async (c) => {
-  const ip = c.req.header("CF-Connecting-IP") ?? "anon";
-  const { success } = await c.env.FEEDBACK_LIMITER.limit({ key: ip });
-  if (!success) {
-    return c.json({ error: "Too many messages, try again in a minute" }, 429);
-  }
+  const request = await readJsonBody(c, c.env.FEEDBACK_LIMITER, FEEDBACK_MAX_BODY_BYTES, {
+    limited: "Too many messages, try again in a minute",
+    tooLarge: "Message too long",
+  });
+  if (!request.ok) return request.response;
 
-  const raw = await readBodyText(c.req.raw, FEEDBACK_MAX_BODY_BYTES);
-  if (!raw.ok) return c.json({ error: "Message too long" }, 413);
-
-  let body: unknown;
-  try {
-    body = JSON.parse(raw.text);
-  } catch {
-    return c.json({ error: "Invalid JSON body" }, 400);
-  }
-
-  const feedback = parseFeedback(body);
+  const feedback = parseFeedback(request.body);
   if (!feedback) return c.json({ error: "Invalid message" }, 400);
 
   const id = crypto.randomUUID();
@@ -130,23 +137,13 @@ app.post("/feedback", async (c) => {
 });
 
 app.post("/samples", async (c) => {
-  const limiterKey = c.req.header("CF-Connecting-IP") ?? "anon";
-  const { success } = await c.env.SAMPLE_LIMITER.limit({ key: limiterKey });
-  if (!success) {
-    return c.json({ error: "Too many uploads, try again in a minute" }, 429);
-  }
+  const request = await readJsonBody(c, c.env.SAMPLE_LIMITER, SAMPLE_LIMITS.maxBodyBytes, {
+    limited: "Too many uploads, try again in a minute",
+    tooLarge: "Take too large",
+  });
+  if (!request.ok) return request.response;
 
-  const raw = await readBodyText(c.req.raw, SAMPLE_LIMITS.maxBodyBytes);
-  if (!raw.ok) return c.json({ error: "Take too large" }, 413);
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw.text);
-  } catch {
-    return c.json({ error: "Invalid JSON body" }, 400);
-  }
-
-  const result = validateSampleTake(parsed);
+  const result = validateSampleTake(request.body);
   if (!result.ok) {
     return c.json(
       { error: "Invalid take", errors: result.errors.slice(0, 20) },

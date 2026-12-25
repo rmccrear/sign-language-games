@@ -135,5 +135,3 @@ const styles = StyleSheet.create({
     color: '#CBD5E1',
   },
 });
-
-export default DebugOverlay;

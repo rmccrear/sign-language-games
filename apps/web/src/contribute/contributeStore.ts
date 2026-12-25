@@ -1,6 +1,6 @@
 /**
  * Browser persistence + upload for the "Contribute signs" mode.
- * Plain functions, no React. All localStorage access is guarded so the module
+ * Plain functions, no React. Storage goes through lib/storage, so the module
  * is safe to import (and call) in non-browser environments.
  */
 import {
@@ -12,6 +12,7 @@ import {
   type SignerFluency,
 } from '@sign-language-games/shared';
 import { API_URL } from '../lib/api';
+import { readStorage, removeStorage, writeStorage } from '../lib/storage';
 
 export type SignerProfile = {
   signerId: string;
@@ -23,26 +24,6 @@ export type SignerProfile = {
 const PROFILE_KEY = 'slg.contribute.profile';
 const TAKES_KEY = 'slg.contribute.takes';
 const MAX_LOCAL_TAKES = 200;
-
-function readStorage(key: string): string | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-/** Returns false when the browser refused the write (storage full or blocked). */
-function writeStorage(key: string, value: string): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    window.localStorage.setItem(key, value);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 /** 'sg_' + 16 random chars from [a-z0-9]. */
 export function newSignerId(): string {
@@ -144,12 +125,7 @@ export function addLocalTake(take: SampleTake): { takes: SampleTake[]; saved: bo
 }
 
 export function clearLocalTakes(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.removeItem(TAKES_KEY);
-  } catch {
-    // ignore
-  }
+  removeStorage(TAKES_KEY);
 }
 
 function pad2(n: number): string {

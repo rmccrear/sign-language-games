@@ -60,6 +60,11 @@ export const LETTER_PACKS: readonly (readonly SignLetter[])[] = [
 ];
 export const SIGN_LETTERS: readonly SignLetter[] = LETTER_PACKS.flat();
 
+/** True for a letter the game teaches. */
+export function isSignLetter(value: string): value is SignLetter {
+  return (SIGN_LETTERS as readonly string[]).includes(value);
+}
+
 /** Letters that are a movement, recognized over time by motion.ts. */
 export type MotionLetter = 'J' | 'Z';
 export const MOTION_LETTERS: readonly MotionLetter[] = ['J', 'Z'];
@@ -93,8 +98,6 @@ export type LetterScore = {
   hints: string[];
 };
 
-/** Implemented in classify.ts */
-export type ExtractFeatures = (hand: HandLandmarks) => HandFeatures;
 /** Score one target letter (used by Practice: only grade what's asked). */
 export type ScoreLetter = (hand: HandLandmarks, letter: SignLetter) => LetterScore;
 /** Score a set of candidates and return them best-first (used by Sign Stories). */
@@ -117,8 +120,3 @@ export type HoldState = {
   progress: number;
   confirmed: SignLetter | null;
 };
-export type HoldStep = (
-  prev: HoldState,
-  frame: { letter: SignLetter | null; score: number; now: number },
-  opts?: { holdMs?: number; threshold?: number; graceMs?: number },
-) => HoldState;

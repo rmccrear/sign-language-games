@@ -238,7 +238,8 @@ export function findRepeats(
   return { options, spellings };
 }
 
-function isChoiceId(value: string): value is StoryChoiceId {
+/** True for 'A', 'B', 'C' or 'D'. */
+export function isChoiceId(value: string): value is StoryChoiceId {
   return (CHOICE_IDS as readonly string[]).includes(value);
 }
 

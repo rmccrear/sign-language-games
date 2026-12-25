@@ -15,6 +15,7 @@ import {
   type Progress,
   type ProgressEvent,
 } from '@sign-language-games/shared';
+import { readStorage, writeStorage } from '../lib/storage';
 
 const STORAGE_KEY = 'slg.progress.v1';
 
@@ -28,14 +29,10 @@ export function todayLocal(): string {
 /** Safe load: try localStorage on web, fall back to fresh progress. */
 function loadProgress(): Progress {
   try {
-    if (typeof localStorage !== 'undefined') {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        return normalizeProgress(JSON.parse(raw));
-      }
-    }
+    const raw = readStorage(STORAGE_KEY);
+    if (raw) return normalizeProgress(JSON.parse(raw));
   } catch {
-    // Corrupt or unavailable storage: start fresh.
+    // Corrupt save: start fresh.
   }
   return initialProgress();
 }
@@ -55,13 +52,7 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
 
   // Persist (web only; in-memory on native).
   useEffect(() => {
-    try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
-      }
-    } catch {
-      // Storage full or unavailable: ignore.
-    }
+    writeStorage(STORAGE_KEY, JSON.stringify(progress));
   }, [progress]);
 
   const dispatch = useCallback((e: ProgressEvent): { xpGained: number } => {

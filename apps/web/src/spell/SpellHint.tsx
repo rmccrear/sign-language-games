@@ -303,5 +303,3 @@ const styles = StyleSheet.create({
     color: INK,
   },
 });
-
-export default SpellHint;
