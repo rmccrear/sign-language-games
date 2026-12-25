@@ -1,12 +1,5 @@
 import { Link, type Href } from 'expo-router';
-import {
-  Image,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import {
   LETTER_PACKS,
   MASTERY_HITS,
@@ -20,12 +13,24 @@ import {
 import { todayLocal, useProgress } from '../src/progress/ProgressProvider';
 import { SIGN_IMAGES, fitSign } from '../src/lib/signImages';
 import { PageScroll } from '../src/nav/PageScroll';
+import { Tappable } from '../src/ui/Tappable';
+import {
+  cardStyle,
+  colors,
+  fontSize,
+  fontWeight,
+  layout,
+  linkStyle,
+  radius,
+  space,
+} from '../src/ui/theme';
 
-const MASTERY_BADGE: Record<Mastery, { label: string; color: string }> = {
-  new: { label: 'new', color: '#B0A99F' },
-  seen: { label: 'seen', color: '#3A86FF' },
-  practiced: { label: 'practiced', color: '#FF6B6B' },
-  fluent: { label: 'fluent', color: '#2EC4B6' },
+/** Tinted badges with dark text: readable at this size, unlike white on a bright fill. */
+const MASTERY_BADGE: Record<Mastery, { label: string; bg: string; fg: string }> = {
+  new: { label: 'new', bg: colors.line, fg: colors.inkSoft },
+  seen: { label: 'seen', bg: colors.blueTint, fg: colors.blueDeep },
+  practiced: { label: 'practiced', bg: colors.coralTint, fg: colors.coralDeep },
+  fluent: { label: 'fluent', bg: colors.tealTint, fg: colors.tealDeep },
 };
 
 type Game = { href: Href; emoji: string; title: string; desc: string };
@@ -42,12 +47,21 @@ const GAMES: Game[] = [
   },
 ];
 
+const GRID_GAP = space.sm + space.xxs;
+/** From this width the Sign Deck sits beside the games instead of under them. */
+const TWO_COLUMNS = 900;
+const COLUMN_GAP = space.xxxl;
+
 export default function Home() {
   const { progress, level } = useProgress();
   const { width } = useWindowDimensions();
-  const contentWidth = Math.min(width - 48, 480);
-  const tileWidth = Math.floor((contentWidth - 3 * 10) / 4);
-  const gameTileWidth = Math.floor((contentWidth - 10) / 2);
+  const twoColumns = width >= TWO_COLUMNS;
+  const pagePad = width < layout.phone ? layout.pagePadNarrow : layout.pagePad;
+  const contentWidth = twoColumns
+    ? Math.floor((Math.min(width - 2 * pagePad, 2 * layout.column + COLUMN_GAP) - COLUMN_GAP) / 2)
+    : Math.min(width - 2 * pagePad, layout.column);
+  const tileWidth = Math.floor((contentWidth - 3 * GRID_GAP) / 4);
+  const gameTileWidth = Math.floor((contentWidth - GRID_GAP) / 2);
   const levelSpan = level.intoLevel + level.forNext;
   const levelPct = levelSpan > 0 ? Math.round((level.intoLevel / levelSpan) * 100) : 0;
   const summary = reviewSummary(progress, todayLocal());
@@ -55,22 +69,23 @@ export default function Home() {
   const scheduled = summary.scheduled;
   const readyCount = Math.min(dueCount, REVIEW_SESSION_SIZE);
 
-  return (
-    <PageScroll style={styles.scroll} contentContainerStyle={styles.container}>
-      <Text style={styles.emoji}>👋 ✋ 🤟</Text>
-      <Text style={[styles.title, { fontSize: width < 480 ? 26 : 30 }]}>
-        Sign Language Games
-      </Text>
-      <Text style={styles.tagline}>Your hands are the controller</Text>
-
+  const play = (
+    <View style={{ width: contentWidth }}>
       {/* Stats bar */}
       <View style={styles.statsBar}>
         <View style={styles.levelBlock}>
           <Text style={styles.levelLabel}>⭐ Level {level.level}</Text>
-          <View style={styles.barTrack}>
+          <View
+            style={styles.barTrack}
+            role="progressbar"
+            aria-label={`Level ${level.level} progress`}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={levelPct}
+          >
             <View style={[styles.barFill, { width: `${levelPct}%` }]} />
           </View>
-          <Text style={styles.barCaption}>{level.forNext} XP to level {level.level + 1}</Text>
+          <Text style={styles.statLabel}>{level.forNext} XP to level {level.level + 1}</Text>
         </View>
         <View style={styles.statDivider} />
         <View style={styles.stat}>
@@ -85,67 +100,76 @@ export default function Home() {
       </View>
 
       {/* Games */}
-      <View style={styles.gamesSection}>
-        <Text style={styles.sectionTitle}>🎮 Choose a game</Text>
-        <View style={styles.gameGrid}>
-          {GAMES.map((game) => (
-            <Link key={String(game.href)} href={game.href} asChild>
-              <Pressable
-                style={StyleSheet.flatten([styles.gameTile, { width: gameTileWidth }])}
-                accessibilityRole="link"
-              >
-                <View style={styles.gameEmojiRow}>
-                  <Text style={styles.gameEmoji}>{game.emoji}</Text>
-                </View>
-                <Text style={styles.gameTitle}>{game.title}</Text>
-                <Text style={styles.gameDesc}>{game.desc}</Text>
-              </Pressable>
-            </Link>
-          ))}
-        </View>
-
-        {/* From Memory */}
-        {dueCount > 0 ? (
-          <Link href="/review" asChild>
-            <Pressable
-              style={StyleSheet.flatten([styles.memoryCard, styles.memoryDue])}
+      <Text style={styles.sectionTitle} role="heading" aria-level={2}>
+        🎮 Choose a game
+      </Text>
+      <View style={styles.grid}>
+        {GAMES.map((game) => (
+          <Link key={String(game.href)} href={game.href} asChild>
+            <Tappable
+              style={StyleSheet.flatten([styles.gameTile, { width: gameTileWidth }])}
+              hoverStyle={styles.tileHover}
               accessibilityRole="link"
+              accessibilityLabel={`${game.title}: ${game.desc}`}
             >
-              <View style={styles.modeText}>
-                <Text style={[styles.modeTitle, styles.memoryTextLight]}>🧠 From Memory</Text>
-                <Text style={[styles.modeDesc, styles.memoryTextLight]}>
-                  {`${readyCount} sign${readyCount === 1 ? '' : 's'} ready`}
-                </Text>
-              </View>
-              <Text style={[styles.modeArrow, styles.memoryTextLight]}>→</Text>
-            </Pressable>
+              <Text style={styles.gameEmoji} aria-hidden>
+                {game.emoji}
+              </Text>
+              <Text style={styles.gameTitle}>{game.title}</Text>
+              <Text style={styles.gameDesc}>{game.desc}</Text>
+            </Tappable>
           </Link>
-        ) : (
-          <View style={StyleSheet.flatten([styles.memoryCard])}>
-            <View style={styles.modeText}>
-              <Text style={styles.modeTitle}>🧠 From Memory</Text>
-              {scheduled > 0 ? (
-                <>
-                  <Text style={styles.modeDesc}>
-                    {summary.nextInDays === 1
-                      ? 'All caught up. Next round tomorrow.'
-                      : `All caught up. Next round in ${summary.nextInDays ?? 1} days.`}
-                  </Text>
-                  <Link href="/review" style={styles.memoryLink}>
-                    Play a free round
-                  </Link>
-                </>
-              ) : (
-                <Text style={styles.modeDesc}>Learn your first signs to open this.</Text>
-              )}
-            </View>
-          </View>
-        )}
+        ))}
       </View>
 
-      {/* Sign Deck */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>🗂️ Sign Deck</Text>
+      {/* From Memory */}
+      {dueCount > 0 ? (
+        <Link href="/review" asChild>
+          <Tappable
+            style={StyleSheet.flatten([styles.memoryCard, styles.memoryDue])}
+            accessibilityRole="link"
+            accessibilityLabel={`From Memory: ${readyCount} sign${readyCount === 1 ? '' : 's'} ready`}
+          >
+            <View style={styles.modeText}>
+              <Text style={styles.modeTitle}>🧠 From Memory</Text>
+              <Text style={[styles.modeDesc, styles.modeDescOnFill]}>
+                {`${readyCount} sign${readyCount === 1 ? '' : 's'} ready`}
+              </Text>
+            </View>
+            <Text style={styles.modeArrow} aria-hidden>
+              →
+            </Text>
+          </Tappable>
+        </Link>
+      ) : (
+        <View style={styles.memoryCard}>
+          <View style={styles.modeText}>
+            <Text style={styles.modeTitle}>🧠 From Memory</Text>
+            {scheduled > 0 ? (
+              <>
+                <Text style={styles.modeDesc}>
+                  {summary.nextInDays === 1
+                    ? 'All caught up. Next round tomorrow.'
+                    : `All caught up. Next round in ${summary.nextInDays ?? 1} days.`}
+                </Text>
+                <Link href="/review" style={styles.memoryLink}>
+                  Play a free round
+                </Link>
+              </>
+            ) : (
+              <Text style={styles.modeDesc}>Learn your first signs to open this.</Text>
+            )}
+          </View>
+        </View>
+      )}
+    </View>
+  );
+
+  const deck = (
+    <View style={{ width: contentWidth }}>
+      <Text style={styles.sectionTitle} role="heading" aria-level={2}>
+        🗂️ Sign Deck
+      </Text>
         {LETTER_PACKS.map((packLetters, i) => {
           const lessons = lessonsInPack(i);
           const unlocked = isPackUnlocked(progress, i);
@@ -183,7 +207,9 @@ export default function Home() {
             <View key={i} style={styles.pack}>
               <View style={styles.packHeader}>
                 <View style={styles.packTitleRow}>
-                  <Text style={styles.packTitle}>Pack {i + 1}</Text>
+                  <Text style={styles.packTitle} role="heading" aria-level={3}>
+                    Pack {i + 1}
+                  </Text>
                   {isNewPack ? (
                     <View style={styles.newPill}>
                       <Text style={styles.newPillText}>🎉 New!</Text>
@@ -202,9 +228,11 @@ export default function Home() {
                   const imageSize = fitSign(lesson.letter, tileWidth - 14, 52);
                   return (
                     <Link key={lesson.letter} href={`/learn/${lesson.letter}`} asChild>
-                      <Pressable
+                      <Tappable
                         style={StyleSheet.flatten([styles.tile, { width: tileWidth }])}
+                        hoverStyle={styles.tileHover}
                         accessibilityRole="link"
+                        accessibilityLabel={`Sign card ${lesson.letter}, ${badge.label}`}
                       >
                         <Image
                           source={SIGN_IMAGES[lesson.letter]}
@@ -213,10 +241,10 @@ export default function Home() {
                           accessibilityLabel={`${lesson.letter} handshape ${lesson.emoji}`}
                         />
                         <Text style={styles.tileLetter}>{lesson.letter}</Text>
-                        <View style={[styles.badge, { backgroundColor: badge.color }]}>
-                          <Text style={styles.badgeText}>{badge.label}</Text>
+                        <View style={[styles.badge, { backgroundColor: badge.bg }]}>
+                          <Text style={[styles.badgeText, { color: badge.fg }]}>{badge.label}</Text>
                         </View>
-                      </Pressable>
+                      </Tappable>
                     </Link>
                   );
                 })}
@@ -224,6 +252,22 @@ export default function Home() {
             </View>
           );
         })}
+    </View>
+  );
+
+  return (
+    <PageScroll style={styles.scroll} contentContainerStyle={[styles.container, { paddingHorizontal: pagePad }]}>
+      <Text style={styles.emoji} aria-hidden>
+        👋 ✋ 🤟
+      </Text>
+      <Text style={styles.title} role="heading" aria-level={1}>
+        Sign Language Games
+      </Text>
+      <Text style={styles.tagline}>Your hands are the controller</Text>
+
+      <View style={twoColumns ? styles.columns : styles.stack}>
+        {play}
+        {deck}
       </View>
 
       <Text style={styles.endings}>🏁 Endings collected: {progress.endings.length}</Text>
@@ -235,197 +279,190 @@ export default function Home() {
   );
 }
 
+const tileBase = {
+  ...cardStyle,
+  borderWidth: 2,
+  borderColor: colors.card,
+} as const;
+
 const styles = StyleSheet.create({
-  scroll: { backgroundColor: '#FFF9EC', flex: 1 },
+  scroll: { backgroundColor: colors.bg, flex: 1 },
   container: {
     alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 14,
-    paddingBottom: 32,
-    gap: 6,
+    paddingTop: space.lg,
+    paddingBottom: space.xxxl,
   },
-  emoji: { fontSize: 30, marginBottom: 0 },
-  title: { fontWeight: '900', color: '#2B2D42', textAlign: 'center' },
-  tagline: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#FF6B6B',
+  emoji: { fontSize: 30 },
+  title: {
+    fontSize: fontSize.h1,
+    fontWeight: fontWeight.black,
+    color: colors.ink,
     textAlign: 'center',
-    marginBottom: 8,
+    marginTop: space.xs,
   },
+  tagline: {
+    fontSize: fontSize.md,
+    fontWeight: fontWeight.medium,
+    color: colors.coralDeep,
+    textAlign: 'center',
+    marginTop: space.xs,
+    marginBottom: space.lg,
+  },
+  stack: { alignItems: 'center', gap: space.xxl },
+  columns: { flexDirection: 'row', alignItems: 'flex-start', gap: COLUMN_GAP },
 
   /* Stats bar */
   statsBar: {
+    ...cardStyle,
     flexDirection: 'row',
     alignItems: 'center',
-    width: '100%',
-    maxWidth: 480,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 12,
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 3,
+    padding: space.md,
+    marginBottom: space.xxl,
   },
-  levelBlock: { flex: 1, paddingRight: 8 },
-  levelLabel: { fontSize: 16, fontWeight: '900', color: '#2B2D42', marginBottom: 6 },
+  levelBlock: { flex: 1, paddingRight: space.sm },
+  levelLabel: {
+    fontSize: fontSize.md,
+    fontWeight: fontWeight.black,
+    color: colors.ink,
+    marginBottom: space.sm,
+  },
   barTrack: {
     height: 10,
-    borderRadius: 5,
-    backgroundColor: '#FFE8A3',
+    borderRadius: radius.pill,
+    backgroundColor: colors.yellowSoft,
     overflow: 'hidden',
   },
-  barFill: {
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: '#2EC4B6',
-  },
-  barCaption: { fontSize: 12, color: '#7A6A55', marginTop: 6 },
-  statDivider: { width: 1, alignSelf: 'stretch', backgroundColor: '#F0E6D2', marginHorizontal: 12 },
+  barFill: { height: 10, borderRadius: radius.pill, backgroundColor: colors.teal },
+  statDivider: { width: 1, alignSelf: 'stretch', backgroundColor: colors.line, marginHorizontal: space.md },
   stat: { alignItems: 'center', minWidth: 64 },
-  statValue: { fontSize: 20, fontWeight: '900', color: '#2B2D42' },
-  statLabel: { fontSize: 12, color: '#7A6A55', marginTop: 2 },
+  statValue: { fontSize: fontSize.xl, fontWeight: fontWeight.black, color: colors.ink },
+  statLabel: { fontSize: fontSize.xs, color: colors.inkSoft, marginTop: space.xs },
 
-  gamesSection: { width: '100%', maxWidth: 480, marginTop: 14 },
-  section: { width: '100%', maxWidth: 480, marginTop: 20 },
-  sectionTitle: { fontSize: 18, fontWeight: '900', color: '#2B2D42', marginBottom: 10 },
+  sectionTitle: {
+    fontSize: fontSize.lg,
+    fontWeight: fontWeight.black,
+    color: colors.ink,
+    marginBottom: space.md,
+  },
 
   /* Game tiles */
-  gameGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  gameTile: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    minHeight: 100,
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-  },
-  gameEmojiRow: { flexDirection: 'row' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP },
+  gameTile: { ...tileBase, padding: space.md, minHeight: 104 },
+  /* Hover lifts the yellow edge in, so the page does not flicker. */
+  tileHover: { borderColor: colors.yellow },
   gameEmoji: { fontSize: 24 },
-  gameTitle: { fontSize: 17, fontWeight: '900', color: '#2B2D42', marginTop: 6 },
-  gameDesc: { fontSize: 13, color: '#7A6A55', marginTop: 2 },
+  gameTitle: {
+    fontSize: fontSize.lg,
+    fontWeight: fontWeight.black,
+    color: colors.ink,
+    marginTop: space.sm,
+  },
+  gameDesc: { fontSize: fontSize.sm, color: colors.inkSoft, marginTop: space.xxs },
 
   /* From Memory card */
   memoryCard: {
+    ...tileBase,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    paddingVertical: 12,
-    paddingHorizontal: 18,
-    marginTop: 10,
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    paddingVertical: space.md,
+    paddingHorizontal: space.lg,
+    marginTop: GRID_GAP,
+    minHeight: 68,
   },
-  memoryDue: { backgroundColor: '#2EC4B6' },
-  memoryTextLight: { color: '#FFFFFF' },
+  memoryDue: { backgroundColor: colors.teal, borderColor: colors.teal },
   memoryLink: {
-    marginTop: 0,
-    marginBottom: -8,
-    paddingVertical: 15,
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#3A86FF',
-    textDecorationLine: 'underline',
+    ...linkStyle,
+    // 44px to hit, without making the card taller.
+    paddingVertical: 14,
+    marginBottom: -space.sm,
+    alignSelf: 'flex-start',
   },
   modeText: { flex: 1 },
-  modeTitle: { fontSize: 20, fontWeight: '900', color: '#2B2D42' },
-  modeDesc: { fontSize: 14, color: '#7A6A55', marginTop: 2 },
-  modeArrow: { fontSize: 24, fontWeight: '900', color: '#FF6B6B' },
+  modeTitle: { fontSize: fontSize.xl, fontWeight: fontWeight.black, color: colors.ink },
+  modeDesc: { fontSize: fontSize.sm, color: colors.inkSoft, marginTop: space.xxs },
+  modeDescOnFill: { color: colors.ink, fontWeight: fontWeight.medium },
+  modeArrow: { fontSize: 24, fontWeight: fontWeight.black, color: colors.ink },
 
   /* Sign Deck packs */
-  pack: { marginBottom: 18 },
+  pack: { marginBottom: space.xl },
   packHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: space.sm,
   },
-  packTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  packTitle: { fontSize: 16, fontWeight: '900', color: '#2B2D42' },
+  packTitleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  packTitle: { fontSize: fontSize.md, fontWeight: fontWeight.black, color: colors.ink },
   packProgress: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#7A6A55',
+    fontSize: fontSize.xs,
+    fontWeight: fontWeight.bold,
+    color: colors.inkSoft,
     flexShrink: 1,
     textAlign: 'right',
-    marginLeft: 8,
+    marginLeft: space.sm,
   },
   newPill: {
-    backgroundColor: '#DFF5F2',
-    borderRadius: 999,
-    paddingVertical: 3,
-    paddingHorizontal: 10,
+    backgroundColor: colors.tealTint,
+    borderRadius: radius.pill,
+    paddingVertical: space.xxs,
+    paddingHorizontal: space.sm,
   },
-  newPillText: { fontSize: 12, fontWeight: '900', color: '#2EC4B6' },
+  newPillText: { fontSize: fontSize.xs, fontWeight: fontWeight.black, color: colors.tealDeep },
   lockCaption: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#7A6A55',
-    marginTop: 8,
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.medium,
+    color: colors.inkSoft,
+    marginTop: space.sm,
   },
 
   /* Locked pack row */
   lockedPack: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 12,
-    opacity: 1,
-    marginBottom: 10,
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    borderWidth: 2,
+    borderColor: colors.line,
+    padding: space.md,
+    marginBottom: GRID_GAP,
   },
   lockedPackRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  lockedPackTitle: { fontSize: 16, fontWeight: '900', color: '#2B2D42' },
-  lockedPackLetters: { fontSize: 16, fontWeight: '900', color: '#7A6A55' },
+  lockedPackTitle: { fontSize: fontSize.md, fontWeight: fontWeight.black, color: colors.ink },
+  lockedPackLetters: { fontSize: fontSize.md, fontWeight: fontWeight.black, color: colors.inkSoft },
 
   /* Sign Deck tiles */
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP },
   tile: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    paddingVertical: 10,
-    paddingHorizontal: 6,
+    ...tileBase,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.xs,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
   },
-  tileLetter: { fontSize: 20, fontWeight: '900', color: '#2B2D42', marginTop: 6 },
+  tileLetter: {
+    fontSize: fontSize.xl,
+    fontWeight: fontWeight.black,
+    color: colors.ink,
+    marginTop: space.xs,
+  },
   badge: {
-    marginTop: 8,
-    borderRadius: 10,
-    paddingVertical: 3,
-    paddingHorizontal: 6,
+    marginTop: space.xs,
+    borderRadius: radius.pill,
+    paddingVertical: space.xxs,
+    paddingHorizontal: space.sm,
   },
-  badgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800' },
+  badgeText: { fontSize: fontSize.micro, fontWeight: fontWeight.bold },
 
   endings: {
-    marginTop: 24,
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#7A6A55',
+    marginTop: space.xxl,
+    fontSize: fontSize.md,
+    fontWeight: fontWeight.bold,
+    color: colors.inkSoft,
   },
-
   helpLink: {
-    marginTop: 18,
+    ...linkStyle,
+    marginTop: space.sm,
     paddingVertical: 14,
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#3A86FF',
-    textDecorationLine: 'underline',
   },
 });

@@ -1,9 +1,12 @@
 import { FEEDBACK_MAX_LENGTH, type Feedback } from '@sign-language-games/shared';
 import { usePathname } from 'expo-router';
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
 import { postJSON } from '../lib/api';
+import { Button } from '../ui/Button';
+import { Tappable } from '../ui/Tappable';
+import { colors, fontSize, fontWeight, layout, radius, shadow, space } from '../ui/theme';
 
 type Status = 'editing' | 'sending' | 'sent' | 'failed';
 
@@ -45,18 +48,23 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     <FeedbackContext.Provider value={{ toggle }}>
       {children}
       {open ? (
-        <View style={[styles.corner, styles.panel, { width: Math.min(320, width - 32) }]}>
+        <View
+          role="dialog"
+          aria-label="Send feedback"
+          style={[styles.corner, styles.panel, { width: Math.min(320, width - 32) }]}
+        >
           <View style={styles.header}>
-            <Text style={styles.title}>{status === 'sent' ? 'Thank you! 💛' : 'Send feedback'}</Text>
-            <Pressable
+            <Text style={styles.title} role="heading" aria-level={2} accessibilityLiveRegion="polite">
+              {status === 'sent' ? 'Thank you! 💛' : 'Send feedback'}
+            </Text>
+            <Tappable
               accessibilityRole="button"
               accessibilityLabel="Close feedback"
               onPress={close}
-              hitSlop={10}
               style={styles.closeButton}
             >
               <Text style={styles.close}>✕</Text>
-            </Pressable>
+            </Tappable>
           </View>
 
           {status === 'sent' ? (
@@ -71,7 +79,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
                 maxLength={FEEDBACK_MAX_LENGTH}
                 onChangeText={setMessage}
                 placeholder="What do you like? What could be better?"
-                placeholderTextColor="#8A7F70"
+                placeholderTextColor={colors.inkSoft}
                 style={styles.input}
                 value={message}
               />
@@ -83,14 +91,12 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
                   That did not send. Please try again in a minute.
                 </Text>
               ) : null}
-              <Pressable
-                accessibilityRole="button"
+              <Button
+                size="md"
+                label={status === 'sending' ? 'Sending…' : 'Send'}
                 disabled={!canSend}
                 onPress={() => void send()}
-                style={[styles.send, !canSend && styles.sendDisabled]}
-              >
-                <Text style={styles.sendText}>{status === 'sending' ? 'Sending…' : 'Send'}</Text>
-              </Pressable>
+              />
             </>
           )}
         </View>
@@ -105,77 +111,64 @@ export function FeedbackButton() {
   const { width } = useWindowDimensions();
   if (!ctx) return null;
   return (
-    <Pressable
+    <Tappable
       accessibilityRole="button"
       accessibilityLabel="Send feedback"
       onPress={ctx.toggle}
       style={styles.headerButton}
     >
       <Text style={styles.headerButtonText}>{width < 760 ? '💬' : '💬 Feedback'}</Text>
-    </Pressable>
+    </Tappable>
   );
 }
 
 const styles = StyleSheet.create({
   corner: {
     position: 'absolute',
-    right: 16,
+    right: space.lg,
     top: 72,
     zIndex: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 4,
+    ...shadow.raised,
   },
   headerButton: {
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 44,
-    minWidth: 44,
-    paddingHorizontal: 8,
-    backgroundColor: 'transparent',
+    minHeight: layout.hit,
+    minWidth: layout.hit,
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
   },
-  headerButtonText: { color: '#2B2D42', fontSize: 15, fontWeight: '800' },
+  headerButtonText: { color: colors.ink, fontSize: fontSize.md, fontWeight: fontWeight.bold },
   panel: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#F0E4CC',
-    borderRadius: 20,
+    backgroundColor: colors.card,
+    borderColor: colors.line,
+    borderRadius: radius.xl,
     borderWidth: 2,
-    gap: 10,
-    padding: 16,
+    gap: space.sm,
+    padding: space.lg,
   },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { color: '#2B2D42', fontSize: 18, fontWeight: '900' },
+  title: { color: colors.ink, fontSize: fontSize.lg, fontWeight: fontWeight.black },
   closeButton: {
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 44,
-    minWidth: 44,
-    margin: -10,
+    minHeight: layout.hit,
+    minWidth: layout.hit,
+    margin: -space.sm,
+    borderRadius: radius.pill,
   },
-  close: { color: '#8A7F70', fontSize: 18, fontWeight: '800' },
+  close: { color: colors.ink, fontSize: fontSize.lg, fontWeight: fontWeight.bold },
   input: {
-    borderColor: '#F0E4CC',
-    borderRadius: 12,
+    borderColor: colors.lineStrong,
+    borderRadius: radius.md,
     borderWidth: 2,
-    color: '#2B2D42',
+    color: colors.ink,
     // 16px or larger stops iOS Safari zooming in on focus.
-    fontSize: 16,
+    fontSize: fontSize.md,
     minHeight: 100,
-    padding: 10,
+    padding: space.sm,
     textAlignVertical: 'top',
   },
-  note: { color: '#8A7F70', fontSize: 12, fontWeight: '700' },
-  error: { color: '#C0392B', fontSize: 13, fontWeight: '800' },
-  send: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#3A86FF',
-    borderRadius: 14,
-    minHeight: 44,
-    paddingVertical: 12,
-  },
-  sendDisabled: { opacity: 0.45 },
-  sendText: { color: '#FFFFFF', fontSize: 16, fontWeight: '900' },
+  note: { color: colors.inkSoft, fontSize: fontSize.xs, fontWeight: fontWeight.medium },
+  error: { color: colors.coralDeep, fontSize: fontSize.sm, fontWeight: fontWeight.bold },
 });

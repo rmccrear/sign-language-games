@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
+import { colors, fontWeight } from '../ui/theme';
+
 export type Burst = { id: number; letter: string; tier: 'exact' | 'close' };
 
 export function prefersReducedMotion(): boolean {
@@ -60,11 +62,11 @@ function BurstCircle({ burst }: { burst: Burst }): JSX.Element | null {
       <Animated.View
         style={[
           styles.circle,
-          { backgroundColor: exact ? '#2EC4B6' : '#FFD166' },
+          { backgroundColor: exact ? colors.teal : colors.yellow },
           { opacity, transform: [{ scale }] },
         ]}
       >
-        <Text style={[styles.letter, { color: exact ? '#FFFFFF' : '#2B2D42' }]}>
+        <Text style={styles.letter}>
           {burst.letter}
         </Text>
       </Animated.View>
@@ -93,7 +95,8 @@ const styles = StyleSheet.create({
   letter: {
     fontSize: 140,
     lineHeight: 160,
-    fontWeight: '900',
+    fontWeight: fontWeight.black,
+    color: colors.ink,
   },
 });
 

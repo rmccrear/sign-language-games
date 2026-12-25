@@ -1,13 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Image,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import {
   getLesson,
   holdCue,
@@ -26,6 +19,22 @@ import { useSignInput } from '../../src/hand/useSignInput';
 import { todayLocal, useProgress } from '../../src/progress/ProgressProvider';
 import XpToast from '../../src/progress/XpToast';
 import { SIGN_IMAGES, fitSign } from '../../src/lib/signImages';
+import { Button } from '../../src/ui/Button';
+import { HintsCard } from '../../src/ui/HintsCard';
+import { HoldMeter } from '../../src/ui/HoldMeter';
+import { LetterBadge } from '../../src/ui/LetterBadge';
+import {
+  cardStyle,
+  colors,
+  eyebrowStyle,
+  fontSize,
+  fontWeight,
+  layout,
+  lineHeight,
+  radius,
+  shadow,
+  space,
+} from '../../src/ui/theme';
 
 /** Seconds to finish the letter, counted from when the hand first appears. */
 const ATTEMPT_SECONDS = 10;
@@ -214,13 +223,13 @@ export default function HoldItPractice() {
   const barColor =
     motion !== null
       ? motionGood
-        ? '#2EC4B6'
-        : '#FFD166'
+        ? colors.teal
+        : colors.yellow
       : matched
-        ? '#2EC4B6'
+        ? colors.teal
         : score > 0
-          ? '#FF6B6B'
-          : '#FFD166';
+          ? colors.coral
+          : colors.yellow;
 
   const holdCueText = holdCue(holdProgress, input.currentGrade?.tier);
   let status = 'Show your hand';
@@ -242,11 +251,7 @@ export default function HoldItPractice() {
 
   const targetCard = (
     <View style={[styles.targetCard, narrow && styles.targetCardNarrow]}>
-      <View style={[styles.letterBadge, narrow && styles.letterBadgeNarrow]}>
-        <Text style={[styles.letterText, narrow && styles.letterTextNarrow]}>
-          {lesson.letter}
-        </Text>
-      </View>
+      <LetterBadge letter={lesson.letter} small={narrow} />
       <View style={styles.targetInfo}>
         <Image
           source={SIGN_IMAGES[lesson.letter]}
@@ -261,11 +266,11 @@ export default function HoldItPractice() {
 
   const statsRow = (
     <View style={styles.statsRow}>
-      <View style={[styles.statPill, { backgroundColor: '#FFF1C9' }]}>
+      <View style={[styles.statPill, styles.statStreak]}>
         <Text style={styles.statLabel}>Streak</Text>
         <Text style={styles.statValue}>🔥 {streak}</Text>
       </View>
-      <View style={[styles.statPill, { backgroundColor: '#D9F5F0' }]}>
+      <View style={[styles.statPill, styles.statBest]}>
         <Text style={styles.statLabel}>Best time</Text>
         <Text style={styles.statValue}>
           {bestTotalMs === null ? '—' : `${(bestTotalMs / 1000).toFixed(1)}s`}
@@ -282,22 +287,12 @@ export default function HoldItPractice() {
         trail={motionTrail(motion)}
         debug={showDebug}
       >
-        <View style={styles.overlay} pointerEvents="none">
-          <View style={styles.holdTrack}>
-            <View
-              style={[
-                styles.holdFill,
-                { width: `${pct}%` as `${number}%`, backgroundColor: barColor },
-              ]}
-            />
-          </View>
-          <Text style={styles.statusText}>{status}</Text>
-          {clockRunning ? (
-            <Text style={[styles.timerText, secondsLeft <= 3 && styles.timerTextLow]}>
-              ⏱ {Math.ceil(secondsLeft)}s
-            </Text>
-          ) : null}
-        </View>
+        <HoldMeter
+          percent={pct}
+          barColor={barColor}
+          status={status}
+          secondsLeft={clockRunning ? secondsLeft : null}
+        />
       </HandCamera>
     </View>
   );
@@ -313,14 +308,7 @@ export default function HoldItPractice() {
   // The motion status text already carries the hint, so no hints card then.
   const hintsCard =
     motion === null && !matched && hints.length > 0 ? (
-      <View style={styles.hintsCard}>
-        <Text style={styles.hintsTitle}>Hints</Text>
-        {hints.map((hint, i) => (
-          <Text key={`${i}-${hint}`} style={styles.hintItem}>
-            • {hint}
-          </Text>
-        ))}
-      </View>
+      <HintsCard hints={hints} />
     ) : null;
 
   const keyboardHint = (
@@ -356,8 +344,13 @@ export default function HoldItPractice() {
 
       {showSuccess ? (
         <View style={styles.successBackdrop}>
-          <View style={[styles.successCard, narrow && styles.successCardNarrow]}>
-            <Text style={[styles.successTitle, narrow && styles.successTitleNarrow]}>
+          <View
+            style={[styles.successCard, narrow && styles.successCardNarrow]}
+            role="dialog"
+            aria-modal
+            aria-label={successTitle}
+          >
+            <Text style={[styles.successTitle, narrow && styles.successTitleNarrow]} role="heading" aria-level={2}>
               {successTitle}
             </Text>
             {!lastExact && lastHint ? (
@@ -368,48 +361,34 @@ export default function HoldItPractice() {
                 Counts for XP — sign it exactly to level it up.
               </Text>
             ) : null}
-            <Text style={styles.successTotal}>
+            <Text style={styles.closeCaption}>
               found it in {(lastTotalMs / 1000).toFixed(1)}s
             </Text>
             <Text style={styles.successSub}>Streak: {streak} 🔥</Text>
-            <Pressable
-              accessibilityRole="button"
-              style={[styles.button, { backgroundColor: '#2EC4B6' }]}
-              onPress={handleAgain}
-            >
-              <Text style={styles.buttonText}>Again</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              style={[styles.button, { backgroundColor: '#3A86FF' }]}
-              onPress={handleNext}
-            >
-              <Text style={styles.buttonText}>Next letter →</Text>
-            </Pressable>
+            {/* One main action; the rest are quieter so the next step is obvious. */}
+            <Button label="Next letter →" onPress={handleNext} />
+            <Button variant="secondary" label="Again" onPress={handleAgain} />
             {dueCount > 0 ? (
-              <Pressable
-                accessibilityRole="button"
-                style={[styles.button, { backgroundColor: '#FF6B6B' }]}
+              <Button
+                variant="secondary"
+                label="🧠 Sign from memory"
                 onPress={() => router.push('/review')}
-              >
-                <Text style={styles.buttonText}>🧠 Sign from memory</Text>
-              </Pressable>
+              />
             ) : null}
-            <Pressable
-              accessibilityRole="button"
-              style={[styles.button, { backgroundColor: '#FFD166' }]}
-              onPress={() => router.push('/story')}
-            >
-              <Text style={[styles.buttonText, { color: '#2B2D42' }]}>Try Sign Stories</Text>
-            </Pressable>
+            <Button variant="secondary" label="Try Sign Stories" onPress={() => router.push('/story')} />
           </View>
         </View>
       ) : null}
 
       {timedOut ? (
         <View style={styles.successBackdrop}>
-          <View style={[styles.successCard, narrow && styles.successCardNarrow]}>
-            <Text style={[styles.successTitle, narrow && styles.successTitleNarrow]}>
+          <View
+            style={[styles.successCard, narrow && styles.successCardNarrow]}
+            role="dialog"
+            aria-modal
+            aria-label="Time's up"
+          >
+            <Text style={[styles.successTitle, narrow && styles.successTitleNarrow]} role="heading" aria-level={2}>
               ⏰ Time&apos;s up!
             </Text>
             {timeoutLookalike ? (
@@ -418,20 +397,8 @@ export default function HoldItPractice() {
               </Text>
             ) : null}
             {timeoutHint ? <Text style={styles.closeCaption}>Tip: {timeoutHint}</Text> : null}
-            <Pressable
-              accessibilityRole="button"
-              style={[styles.button, { backgroundColor: '#2EC4B6' }]}
-              onPress={handleAgain}
-            >
-              <Text style={styles.buttonText}>Try again</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              style={[styles.button, { backgroundColor: '#3A86FF' }]}
-              onPress={handleNext}
-            >
-              <Text style={styles.buttonText}>Next letter →</Text>
-            </Pressable>
+            <Button label="Try again" onPress={handleAgain} />
+            <Button variant="secondary" label="Next letter →" onPress={handleNext} />
           </View>
         </View>
       ) : null}
@@ -442,157 +409,52 @@ export default function HoldItPractice() {
 }
 
 const styles = StyleSheet.create({
-  timerText: {
-    marginTop: 4,
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    textAlign: 'center',
-  },
-  timerTextLow: {
-    color: '#FF6B6B',
-  },
-  screen: {
-    flex: 1,
-    backgroundColor: '#FFF9EC',
-  },
+  screen: { flex: 1, backgroundColor: colors.bg },
   targetCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 18,
+    ...cardStyle,
+    padding: space.xl,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
-    shadowColor: '#2B2D42',
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    gap: space.lg,
   },
-  targetCardNarrow: {
-    padding: 14,
-    gap: 12,
-  },
-  letterBadge: {
-    width: 96,
-    height: 96,
-    borderRadius: 20,
-    backgroundColor: '#FF6B6B',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  letterBadgeNarrow: {
-    width: 64,
-    height: 64,
-    borderRadius: 16,
-  },
-  letterText: {
-    fontSize: 56,
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-  letterTextNarrow: {
-    fontSize: 38,
-  },
-  targetInfo: {
-    flex: 1,
-    gap: 6,
-  },
+  targetCardNarrow: { padding: space.lg, gap: space.md },
+  targetInfo: { flex: 1, gap: space.sm },
   tipText: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#2B2D42',
-    lineHeight: 24,
+    fontSize: fontSize.lg,
+    fontWeight: fontWeight.medium,
+    color: colors.ink,
+    lineHeight: lineHeight.lg,
   },
-  tipTextNarrow: {
-    fontSize: 15,
-    lineHeight: 21,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
+  tipTextNarrow: { fontSize: fontSize.md, lineHeight: lineHeight.md },
+  statsRow: { flexDirection: 'row', gap: space.md },
   statPill: {
     flex: 1,
-    borderRadius: 20,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
+    borderRadius: radius.xl,
+    paddingVertical: space.md,
+    paddingHorizontal: space.lg,
   },
-  statLabel: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#8A7A66',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
+  statStreak: { backgroundColor: colors.yellowTint },
+  statBest: { backgroundColor: colors.tealTint },
+  statLabel: { ...eyebrowStyle },
   statValue: {
-    fontSize: 22,
-    fontWeight: '900',
-    color: '#2B2D42',
-    marginTop: 2,
+    fontSize: fontSize.h2,
+    fontWeight: fontWeight.black,
+    color: colors.ink,
+    marginTop: space.xxs,
   },
   cameraCard: {
-    borderRadius: 20,
+    borderRadius: radius.xl,
     overflow: 'hidden',
-    backgroundColor: '#2B2D42',
+    backgroundColor: colors.night,
     alignItems: 'center',
-    shadowColor: '#2B2D42',
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 4,
-  },
-  overlay: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    padding: 16,
-    gap: 10,
-  },
-  holdTrack: {
-    height: 18,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.35)',
-    overflow: 'hidden',
-  },
-  holdFill: {
-    height: '100%',
-    borderRadius: 20,
-  },
-  statusText: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    textAlign: 'center',
-  },
-  hintsCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 16,
-    gap: 6,
-    borderWidth: 2,
-    borderColor: '#FFE7B0',
-  },
-  hintsTitle: {
-    fontSize: 15,
-    fontWeight: '900',
-    color: '#FF6B6B',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
-  hintItem: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#2B2D42',
-    lineHeight: 22,
+    ...shadow.card,
   },
   keyboardHint: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#8A7A66',
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.medium,
+    color: colors.inkSoft,
     textAlign: 'center',
-    marginTop: 4,
+    marginTop: space.xs,
   },
   successBackdrop: {
     position: 'absolute',
@@ -600,67 +462,46 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(43,45,66,0.55)',
+    backgroundColor: colors.scrim,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
+    padding: layout.pagePad,
   },
   successCard: {
     width: '100%',
-    maxWidth: 420,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 24,
-    gap: 12,
+    maxWidth: layout.column,
+    backgroundColor: colors.card,
+    borderRadius: radius.xl,
+    padding: space.xxl,
+    gap: space.md,
     alignItems: 'stretch',
+    ...shadow.raised,
   },
-  successCardNarrow: {
-    padding: 18,
-  },
+  successCardNarrow: { padding: space.lg, gap: space.sm },
   successTitle: {
-    fontSize: 26,
-    fontWeight: '900',
-    color: '#2B2D42',
+    fontSize: fontSize.h1,
+    fontWeight: fontWeight.black,
+    color: colors.ink,
     textAlign: 'center',
   },
-  successTitleNarrow: {
-    fontSize: 22,
-  },
+  successTitleNarrow: { fontSize: fontSize.h2 },
   closeHint: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#FF6B6B',
+    fontSize: fontSize.md,
+    fontWeight: fontWeight.bold,
+    color: colors.coralDeep,
     textAlign: 'center',
   },
   closeCaption: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#8A7A66',
-    textAlign: 'center',
-  },
-  successTotal: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#8A7A66',
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.medium,
+    color: colors.inkSoft,
     textAlign: 'center',
   },
   successSub: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#8A7A66',
+    fontSize: fontSize.md,
+    fontWeight: fontWeight.bold,
+    color: colors.inkSoft,
     textAlign: 'center',
-    marginBottom: 4,
-  },
-  button: {
-    minHeight: 56,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-  },
-  buttonText: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#FFFFFF',
+    marginBottom: space.xs,
   },
 });

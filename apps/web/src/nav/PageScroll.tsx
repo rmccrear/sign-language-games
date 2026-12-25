@@ -1,6 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState, type ComponentRef, type Ref } from 'react';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,6 +9,9 @@ import {
   type NativeSyntheticEvent,
   type ScrollViewProps,
 } from 'react-native';
+
+import { Tappable } from '../ui/Tappable';
+import { colors, fontSize, fontWeight, layout, radius, space } from '../ui/theme';
 
 export type PageScrollHandle = { scrollToTop: () => void };
 export type PageScrollProps = ScrollViewProps & {
@@ -105,7 +107,7 @@ export function PageScroll({
       </ScrollView>
       {more ? (
         <View style={styles.strip}>
-          <Pressable
+          <Tappable
             accessibilityRole="button"
             accessibilityLabel="Scroll down for more"
             onPress={() =>
@@ -117,7 +119,7 @@ export function PageScroll({
             style={styles.pill}
           >
             <Text style={styles.pillText}>↓ {moreLabel}</Text>
-          </Pressable>
+          </Tappable>
         </View>
       ) : null}
     </View>
@@ -128,19 +130,19 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   strip: {
     alignItems: 'center',
-    paddingTop: 4,
-    paddingBottom: 8,
-    backgroundColor: '#FFF9EC',
+    paddingTop: space.xs,
+    paddingBottom: space.sm,
+    backgroundColor: colors.bg,
     borderTopWidth: 2,
-    borderTopColor: '#F0E6D2',
+    borderTopColor: colors.line,
   },
   pill: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#2B2D42',
-    borderRadius: 999,
-    minHeight: 44,
-    paddingHorizontal: 18,
+    backgroundColor: colors.ink,
+    borderRadius: radius.pill,
+    minHeight: layout.hit,
+    paddingHorizontal: space.xl,
   },
-  pillText: { color: '#FFFFFF', fontSize: 14, fontWeight: '900' },
+  pillText: { color: colors.onDark, fontSize: fontSize.sm, fontWeight: fontWeight.black },
 });

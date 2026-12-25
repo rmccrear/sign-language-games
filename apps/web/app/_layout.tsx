@@ -7,6 +7,8 @@ import { ProgressProvider } from '../src/progress/ProgressProvider';
 import { FeedbackProvider } from '../src/feedback/FeedbackWidget';
 import { HeaderActions } from '../src/nav/HeaderActions';
 import { preloadHandTracker } from '../src/hand/useHandTracker';
+import { GlobalStyles } from '../src/ui/GlobalStyles';
+import { colors, fontSize, fontWeight } from '../src/ui/theme';
 
 /** Delay before the background model preload, so the home screen paints first. */
 const PRELOAD_DELAY_MS = 300;
@@ -25,13 +27,16 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
+      <GlobalStyles />
       <ProgressProvider>
         <FeedbackProvider>
           <Stack
             screenOptions={{
-              headerStyle: { backgroundColor: '#FFE8A3' },
-              headerTitleStyle: { fontWeight: '800' },
-              contentStyle: { backgroundColor: '#FFF9EC' },
+              headerStyle: { backgroundColor: colors.header },
+              headerTintColor: colors.ink,
+              headerTitleStyle: { fontWeight: fontWeight.black, fontSize: fontSize.lg, color: colors.ink },
+              headerShadowVisible: false,
+              contentStyle: { backgroundColor: colors.bg },
               headerRight: () => <HeaderActions home />,
             }}
           >
