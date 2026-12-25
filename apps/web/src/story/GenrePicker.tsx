@@ -13,11 +13,11 @@ import { colors, fontSize, fontWeight, layout, lineHeight, radius, shadow, space
 
 /** One colour per story, on the card's edge. Never used for text. */
 const ACCENTS: Record<SpellingGenreId, string> = {
-  adventure: '#FB8500',
+  adventure: colors.orange,
   fantasy: colors.teal,
   space: colors.blue,
   mystery: colors.yellow,
-  spooky: '#9B5DE5',
+  spooky: colors.purple,
   everyday: colors.coral,
 };
 

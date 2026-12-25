@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -32,6 +31,18 @@ import {
   submitTake,
   type SignerProfile,
 } from '../src/contribute/contributeStore';
+import { Tappable } from '../src/ui/Tappable';
+import {
+  cardStyle,
+  colors,
+  fontSize,
+  fontWeight,
+  layout,
+  lineHeight,
+  linkStyle,
+  radius,
+  space,
+} from '../src/ui/theme';
 
 type Step = 'intro' | 'capture';
 
@@ -75,10 +86,10 @@ function Pill({
   small?: boolean;
 }) {
   return (
-    <Pressable
+    <Tappable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      aria-pressed={selected}
       style={[
         styles.pill,
         small ? styles.pillSmall : null,
@@ -94,7 +105,7 @@ function Pill({
       >
         {label}
       </Text>
-    </Pressable>
+    </Tappable>
   );
 }
 
@@ -273,7 +284,7 @@ export default function ContributeScreen() {
       >
         {step === 'intro' ? (
           <View style={[styles.card, small ? styles.cardSmall : null]}>
-            <Text style={[styles.title, small ? styles.titleSmall : null]}>
+            <Text style={[styles.title, small ? styles.titleSmall : null]} role="heading" aria-level={1}>
               Help improve Sign Language Games!
             </Text>
             <Text
@@ -286,6 +297,8 @@ export default function ContributeScreen() {
 
             <Text
               style={[styles.subheading, small ? styles.subheadingSmall : null]}
+              role="heading"
+              aria-level={2}
             >
               What we save
             </Text>
@@ -333,7 +346,7 @@ export default function ContributeScreen() {
               ))}
             </View>
 
-            <Pressable
+            <Tappable
               onPress={() => setConsent((c) => !c)}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: consent }}
@@ -348,9 +361,9 @@ export default function ContributeScreen() {
               <Text style={styles.consentText}>
                 I agree to share hand-point data to help improve the app.
               </Text>
-            </Pressable>
+            </Tappable>
 
-            <Pressable
+            <Tappable
               onPress={handleStartContributing}
               disabled={!consent}
               accessibilityRole="button"
@@ -362,7 +375,7 @@ export default function ContributeScreen() {
               ]}
             >
               <Text style={styles.primaryButtonText}>Start contributing</Text>
-            </Pressable>
+            </Tappable>
           </View>
         ) : (
           <View style={[styles.card, small ? styles.cardSmall : null]}>
@@ -378,13 +391,13 @@ export default function ContributeScreen() {
                   {/* A phone has no room for the banner, so the result goes here. */}
                   {small && status !== null ? status.text : `Contributing as ${contributingAs}`}
                 </Text>
-                <Pressable
+                <Tappable
                   onPress={() => setStep('intro')}
                   accessibilityRole="button"
                   style={styles.linkButtonWrap}
                 >
                   <Text style={styles.linkButton}>Edit my info</Text>
-                </Pressable>
+                </Tappable>
               </View>
 
               {status !== null && !small ? (
@@ -398,7 +411,13 @@ export default function ContributeScreen() {
                         : styles.bannerInfo,
                   ]}
                 >
-                  <Text style={styles.bannerText}>{status.text}</Text>
+                  <Text
+                    style={styles.bannerText}
+                    accessibilityRole={status.kind === 'error' ? 'alert' : undefined}
+                    accessibilityLiveRegion="polite"
+                  >
+                    {status.text}
+                  </Text>
                 </View>
               ) : null}
 
@@ -420,11 +439,12 @@ export default function ContributeScreen() {
                     const selected = l === letter;
                     const recognized = RECOGNIZED.has(l);
                     return (
-                      <Pressable
+                      <Tappable
                         key={l}
                         onPress={() => setLetter(l)}
                         accessibilityRole="button"
-                        accessibilityState={{ selected }}
+                        accessibilityLabel={`Letter ${l}${recognized ? '' : ', not read by the app yet'}`}
+                        aria-pressed={selected}
                         style={[
                           styles.letterButton,
                           selected ? styles.letterButtonSelected : null,
@@ -448,7 +468,7 @@ export default function ContributeScreen() {
                             ✓
                           </Text>
                         ) : null}
-                      </Pressable>
+                      </Tappable>
                     );
                   })}
                 </View>
@@ -569,12 +589,13 @@ export default function ContributeScreen() {
                         value={note}
                         onChangeText={setNote}
                         placeholder="Note (optional)"
-                        placeholderTextColor="#B0A99F"
+                        placeholderTextColor={colors.inkSoft}
+                        accessibilityLabel="Note (optional)"
                         maxLength={SAMPLE_LIMITS.maxNote}
                         style={styles.noteInput}
                       />
                       <View style={styles.buttonRow}>
-                        <Pressable
+                        <Tappable
                           onPress={() => {
                             void handleSaveTake();
                           }}
@@ -589,8 +610,8 @@ export default function ContributeScreen() {
                           ]}
                         >
                           <Text style={styles.primaryButtonText}>Save take</Text>
-                        </Pressable>
-                        <Pressable
+                        </Tappable>
+                        <Tappable
                           onPress={() => recorder.discard()}
                           accessibilityRole="button"
                           style={[
@@ -600,11 +621,11 @@ export default function ContributeScreen() {
                           ]}
                         >
                           <Text style={styles.secondaryButtonText}>Discard</Text>
-                        </Pressable>
+                        </Tappable>
                       </View>
                     </View>
                   ) : (
-                    <Pressable
+                    <Tappable
                       onPress={() => {
                         setStatus(null);
                         recorder.start(isMotionLetter(letter) ? SAMPLE_LIMITS.motionTakeMs : undefined);
@@ -621,7 +642,7 @@ export default function ContributeScreen() {
                       <Text style={styles.primaryButtonText}>
                         {busy ? 'Recording…' : label === 'not-sign' ? `Record not-a-sign (near ${letter})` : `Record letter ${letter}`}
                       </Text>
-                    </Pressable>
+                    </Tappable>
                   )}
                 </View>
               </View>
@@ -655,7 +676,7 @@ export default function ContributeScreen() {
                 {`Saved on this device: ${localTakes.length}`}
               </Text>
               <View style={styles.buttonRow}>
-                <Pressable
+                <Tappable
                   onPress={() => downloadTakesJson(localTakes)}
                   accessibilityRole="button"
                   style={[styles.secondaryButton, styles.flexButton]}
@@ -663,14 +684,14 @@ export default function ContributeScreen() {
                   <Text style={styles.secondaryButtonText}>
                     Download my takes (JSON)
                   </Text>
-                </Pressable>
-                <Pressable
+                </Tappable>
+                <Tappable
                   onPress={handleClearLocal}
                   accessibilityRole="button"
                   style={[styles.secondaryButton, styles.flexButton]}
                 >
                   <Text style={styles.secondaryButtonText}>Clear</Text>
-                </Pressable>
+                </Tappable>
               </View>
             </View>
           </View>
@@ -680,135 +701,143 @@ export default function ContributeScreen() {
   );
 }
 
+/* Selected pills and letters are ink with white text, like the selected story tab. */
+const selectable = {
+  backgroundColor: colors.card,
+  borderWidth: 2,
+  borderColor: colors.lineStrong,
+} as const;
+const selected = { backgroundColor: colors.ink, borderColor: colors.ink } as const;
+
 const styles = StyleSheet.create({
   scrollContent: {
     alignItems: 'center',
-    padding: 20,
-    paddingBottom: 32,
+    padding: layout.pagePad,
+    paddingBottom: space.xxxl,
   },
-  scrollContentSmall: { padding: 10, paddingBottom: 12 },
-  page: { width: '100%', maxWidth: 720, gap: 16 },
+  scrollContentSmall: { padding: 10, paddingBottom: space.md },
+  page: { width: '100%', maxWidth: 720, gap: space.lg },
   pageWide: { maxWidth: 1080 },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 3,
-  },
+  card: { ...cardStyle, padding: space.xl },
   cardSmall: { padding: 14 },
 
   /* Capture blocks */
   blocksRow: {
     flexDirection: 'row',
-    gap: 24,
+    gap: space.xxl,
     alignItems: 'flex-start',
   },
   pickBlockWide: { flex: 1, minWidth: 0 },
 
   /* Intro */
   title: {
-    fontSize: 26,
-    fontWeight: '900',
-    color: '#2B2D42',
-    marginBottom: 10,
+    fontSize: fontSize.h1,
+    fontWeight: fontWeight.black,
+    color: colors.ink,
+    marginBottom: space.sm,
   },
-  titleSmall: { fontSize: 22, marginBottom: 6 },
-  paragraph: { fontSize: 15, color: '#2B2D42', lineHeight: 22 },
-  paragraphSmall: { lineHeight: 20 },
+  titleSmall: { fontSize: fontSize.h2, marginBottom: 6 },
+  paragraph: { fontSize: fontSize.md, color: colors.ink, lineHeight: lineHeight.md },
+  paragraphSmall: { lineHeight: 21 },
   subheading: {
-    fontSize: 17,
-    fontWeight: '900',
-    color: '#2B2D42',
-    marginTop: 18,
-    marginBottom: 8,
+    fontSize: fontSize.lg,
+    fontWeight: fontWeight.black,
+    color: colors.ink,
+    marginTop: space.xl,
+    marginBottom: space.sm,
   },
-  subheadingSmall: { marginTop: 10, marginBottom: 4 },
-  bulletList: { gap: 4 },
-  bullet: { fontSize: 14, color: '#2B2D42', lineHeight: 20 },
+  subheadingSmall: { marginTop: 10, marginBottom: space.xs },
+  bulletList: { gap: space.xs },
+  bullet: { fontSize: fontSize.sm, color: colors.ink, lineHeight: lineHeight.sm },
   privacyLine: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#17746C',
-    marginTop: 8,
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.medium,
+    color: colors.tealDeep,
+    marginTop: space.sm,
   },
   question: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#2B2D42',
-    marginTop: 18,
-    marginBottom: 8,
+    fontSize: fontSize.md,
+    fontWeight: fontWeight.bold,
+    color: colors.ink,
+    marginTop: space.xl,
+    marginBottom: space.sm,
   },
-  questionIntroSmall: { marginTop: 12, marginBottom: 6 },
+  questionIntroSmall: { marginTop: space.md, marginBottom: 6 },
   questionCaptureSmall: { marginTop: 10, marginBottom: 6 },
-  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  pillRowTight: { gap: 4, flexWrap: 'nowrap' },
+  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  pillRowTight: { gap: space.xs, flexWrap: 'nowrap' },
   pill: {
-    borderRadius: 999,
-    borderWidth: 2,
-    borderColor: '#F0E6D2',
-    backgroundColor: '#FFF9EC',
-    minHeight: 44,
+    ...selectable,
+    borderColor: colors.yellow,
+    borderRadius: radius.pill,
+    minHeight: layout.hit,
     justifyContent: 'center',
     paddingHorizontal: 14,
   },
   pillSmall: { paddingHorizontal: 6 },
-  pillSelected: { backgroundColor: '#3A86FF', borderColor: '#3A86FF' },
-  pillText: { fontSize: 14, fontWeight: '700', color: '#2B2D42' },
-  pillTextSmall: { fontSize: 12 },
-  pillTextSelected: { color: '#FFFFFF' },
+  pillSelected: selected,
+  pillText: { fontSize: fontSize.sm, fontWeight: fontWeight.medium, color: colors.ink },
+  pillTextSmall: { fontSize: fontSize.xs },
+  pillTextSelected: { color: colors.onDark },
   consentRow: {
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: 14,
-    minHeight: 44,
+    minHeight: layout.hit,
     gap: 10,
   },
-  consentRowSmall: { marginTop: 8 },
+  consentRowSmall: { marginTop: space.sm },
   checkbox: {
+    ...selectable,
     width: 24,
     height: 24,
-    borderRadius: 7,
-    borderWidth: 2,
-    borderColor: '#B0A99F',
-    backgroundColor: '#FFFFFF',
+    borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkboxChecked: { backgroundColor: '#2EC4B6', borderColor: '#2EC4B6' },
-  checkboxMark: { color: '#FFFFFF', fontSize: 14, fontWeight: '900', lineHeight: 16 },
-  consentText: { flex: 1, fontSize: 14, fontWeight: '700', color: '#2B2D42' },
+  checkboxChecked: selected,
+  checkboxMark: { color: colors.onDark, fontSize: fontSize.sm, fontWeight: fontWeight.black, lineHeight: 16 },
+  consentText: { flex: 1, fontSize: fontSize.sm, fontWeight: fontWeight.medium, color: colors.ink },
 
-  /* Buttons */
+  /* Buttons: the same look as ui/Button, kept as styles for the tuned small-phone margins */
   primaryButton: {
-    backgroundColor: '#FF6B6B',
-    borderRadius: 999,
-    paddingVertical: 14,
-    paddingHorizontal: 20,
+    backgroundColor: colors.teal,
+    borderRadius: radius.xl,
+    minHeight: layout.button,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.xl,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 16,
+    marginTop: space.lg,
   },
   primaryButtonSmall: { marginTop: 10 },
-  recordButtonSmall: { marginTop: 8 },
-  reviewButtonSmall: { marginTop: 8 },
-  primaryButtonDisabled: { backgroundColor: '#D9D2C6' },
-  primaryButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '900' },
+  recordButtonSmall: { marginTop: space.sm },
+  reviewButtonSmall: { marginTop: space.sm },
+  primaryButtonDisabled: { backgroundColor: colors.disabled },
+  primaryButtonText: {
+    color: colors.ink,
+    fontSize: fontSize.md,
+    fontWeight: fontWeight.black,
+    textAlign: 'center',
+  },
   secondaryButton: {
-    backgroundColor: '#FFF9EC',
-    borderRadius: 999,
+    backgroundColor: colors.card,
+    borderRadius: radius.xl,
     borderWidth: 2,
-    borderColor: '#F0E6D2',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    borderColor: colors.yellow,
+    minHeight: layout.button,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 16,
+    marginTop: space.lg,
   },
-  secondaryButtonText: { color: '#2B2D42', fontSize: 14, fontWeight: '800' },
+  secondaryButtonText: {
+    color: colors.ink,
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.bold,
+    textAlign: 'center',
+  },
   buttonRow: { flexDirection: 'row', gap: 10 },
   flexButton: { flex: 1 },
 
@@ -817,60 +846,55 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
-    marginBottom: 12,
+    gap: space.md,
+    marginBottom: space.md,
   },
-  headerTitle: { flex: 1, fontSize: 18, fontWeight: '900', color: '#2B2D42' },
-  headerTitleSmall: { fontSize: 15, marginBottom: 8 },
-  linkButtonWrap: { paddingVertical: 14, marginVertical: -10, paddingHorizontal: 4 },
-  linkButton: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#3A86FF',
-    textDecorationLine: 'underline',
-  },
+  headerTitle: { flex: 1, fontSize: fontSize.lg, fontWeight: fontWeight.black, color: colors.ink },
+  headerTitleSmall: { fontSize: fontSize.md, marginBottom: space.sm },
+  linkButtonWrap: { paddingVertical: 14, marginVertical: -10, paddingHorizontal: space.xs },
+  linkButton: { ...linkStyle },
 
   /* Banner */
   banner: {
-    borderRadius: 12,
+    borderRadius: radius.md,
     paddingVertical: 10,
-    paddingHorizontal: 12,
-    marginBottom: 12,
+    paddingHorizontal: space.md,
+    marginBottom: space.md,
   },
-  bannerError: { backgroundColor: '#FFE3E0' },
-  bannerSuccess: { backgroundColor: '#DFF7F3' },
-  bannerInfo: { backgroundColor: '#FFE8A3' },
-  bannerText: { fontSize: 13, fontWeight: '800', color: '#2B2D42' },
+  bannerError: { backgroundColor: colors.coralTint },
+  bannerSuccess: { backgroundColor: colors.tealTint },
+  bannerInfo: { backgroundColor: colors.yellowSoft },
+  bannerText: { fontSize: fontSize.sm, fontWeight: fontWeight.bold, color: colors.ink },
 
   /* Letter picker */
-  letterGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  letterGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   letterGridSmall: { gap: 3, justifyContent: 'flex-start' },
   letterButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: '#FFF9EC',
-    borderWidth: 2,
-    borderColor: '#F0E6D2',
+    ...selectable,
+    borderColor: colors.line,
+    backgroundColor: colors.bg,
+    width: layout.hit,
+    height: layout.hit,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  letterButtonSelected: { backgroundColor: '#FF6B6B', borderColor: '#FF6B6B' },
-  letterButtonText: { fontSize: 17, fontWeight: '900', color: '#2B2D42' },
-  letterButtonTextSelected: { color: '#FFFFFF' },
+  letterButtonSelected: selected,
+  letterButtonText: { fontSize: fontSize.lg, fontWeight: fontWeight.black, color: colors.ink },
+  letterButtonTextSelected: { color: colors.onDark },
   letterBadge: {
     position: 'absolute',
     top: 1,
     right: 3,
-    fontSize: 10,
-    fontWeight: '900',
-    color: '#2EC4B6',
+    fontSize: fontSize.micro,
+    fontWeight: fontWeight.black,
+    color: colors.tealDeep,
   },
-  letterBadgeSelected: { color: '#FFFFFF' },
-  caption: { fontSize: 13, color: '#7A6A55', marginTop: 8, lineHeight: 18 },
+  letterBadgeSelected: { color: colors.onDark },
+  caption: { fontSize: fontSize.sm, color: colors.inkSoft, marginTop: space.sm, lineHeight: lineHeight.sm },
 
   /* Camera */
-  cameraWrap: { marginTop: 16 },
+  cameraWrap: { marginTop: space.lg },
   cameraWrapSmall: { marginTop: 10 },
   countdownOverlay: {
     position: 'absolute',
@@ -882,73 +906,76 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   countdownNumber: {
-    fontSize: 96,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    textShadowColor: 'rgba(0, 0, 0, 0.6)',
+    fontSize: fontSize.jumbo,
+    fontWeight: fontWeight.black,
+    color: colors.onDark,
+    textShadowColor: colors.glass,
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 8,
   },
   recBadge: {
     position: 'absolute',
-    top: 12,
-    right: 12,
-    backgroundColor: '#FF3B30',
-    borderRadius: 999,
-    paddingVertical: 4,
+    top: space.md,
+    right: space.md,
+    backgroundColor: colors.nightDeep,
+    borderWidth: 2,
+    borderColor: colors.recording,
+    borderRadius: radius.pill,
+    paddingVertical: space.xs,
     paddingHorizontal: 10,
   },
-  recBadgeText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
+  recBadgeText: { color: colors.onDark, fontSize: fontSize.xs, fontWeight: fontWeight.black },
   recProgressTrack: {
     position: 'absolute',
-    left: 12,
-    right: 12,
-    bottom: 12,
+    left: space.md,
+    right: space.md,
+    bottom: space.md,
     height: 8,
-    borderRadius: 4,
-    backgroundColor: 'rgba(255, 255, 255, 0.4)',
+    borderRadius: radius.pill,
+    backgroundColor: colors.trackOnDark,
     overflow: 'hidden',
   },
-  recProgressFill: { height: 8, borderRadius: 4, backgroundColor: '#FF6B6B' },
+  recProgressFill: { height: 8, borderRadius: radius.pill, backgroundColor: colors.coral },
   liveLine: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#2B2D42',
-    marginTop: 12,
+    fontSize: fontSize.md,
+    fontWeight: fontWeight.bold,
+    color: colors.ink,
+    marginTop: space.md,
   },
-  liveLineSmall: { marginTop: 8, fontSize: 13 },
+  liveLineSmall: { marginTop: space.sm, fontSize: fontSize.sm },
 
   /* Panels */
   panel: {
-    marginTop: 16,
-    padding: 16,
-    borderRadius: 16,
-    backgroundColor: '#FFF9EC',
+    marginTop: space.lg,
+    padding: space.lg,
+    borderRadius: radius.lg,
+    backgroundColor: colors.bg,
     borderWidth: 2,
-    borderColor: '#F0E6D2',
+    borderColor: colors.line,
   },
-  reviewPanelSmall: { marginTop: 8, padding: 10 },
-  panelTitle: { fontSize: 15, fontWeight: '900', color: '#2B2D42' },
-  panelLine: { fontSize: 14, color: '#2B2D42', marginTop: 8 },
-  reviewHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  reviewPanelSmall: { marginTop: space.sm, padding: 10 },
+  panelTitle: { fontSize: fontSize.md, fontWeight: fontWeight.black, color: colors.ink },
+  panelLine: { fontSize: fontSize.sm, color: colors.ink, marginTop: space.sm },
+  reviewHeader: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   simTag: {
-    backgroundColor: '#FFE8A3',
-    borderRadius: 999,
-    paddingVertical: 2,
-    paddingHorizontal: 8,
+    backgroundColor: colors.yellowSoft,
+    borderRadius: radius.pill,
+    paddingVertical: space.xxs,
+    paddingHorizontal: space.sm,
   },
-  simTagText: { fontSize: 11, fontWeight: '800', color: '#7A6A55' },
+  simTagText: { fontSize: fontSize.micro, fontWeight: fontWeight.bold, color: colors.inkSoft },
   noteInput: {
-    marginTop: 12,
+    marginTop: space.md,
     borderWidth: 2,
-    borderColor: '#F0E6D2',
-    borderRadius: 12,
-    backgroundColor: '#FFFFFF',
-    minHeight: 44,
+    borderColor: colors.lineStrong,
+    borderRadius: radius.md,
+    backgroundColor: colors.card,
+    minHeight: layout.hit,
     paddingVertical: 10,
-    paddingHorizontal: 12,
-    fontSize: 14,
-    color: '#2B2D42',
+    paddingHorizontal: space.md,
+    // 16px or larger stops iOS Safari zooming in on focus.
+    fontSize: fontSize.md,
+    color: colors.ink,
   },
-  sessionLine: { fontSize: 14, color: '#7A6A55', marginTop: 6 },
+  sessionLine: { fontSize: fontSize.sm, color: colors.inkSoft, marginTop: 6 },
 });

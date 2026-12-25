@@ -31,6 +31,10 @@ export const colors = {
   yellow: '#FFD166',
   blue: '#3A86FF',
 
+  /* Two more story colours, for card edges only */
+  orange: '#FB8500',
+  purple: '#9B5DE5',
+
   /** A coral that carries large white letters (letter badges): 3.6:1. */
   coralBold: '#EB5050',
 
@@ -89,7 +93,7 @@ export const radius = {
 export const fontSize = {
   micro: 11,
   xs: 12,
-  /** Only inside the fixed-height phone camera bar, where 14 would add a line. */
+  /** Only in the fixed-height parts of Sign Stories (camera bar, compact cards), where 14 would add a line. */
   tight: 13,
   sm: 14,
   md: 16,
