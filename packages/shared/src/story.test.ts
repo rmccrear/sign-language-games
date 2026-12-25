@@ -44,6 +44,15 @@ function errorsOf(result: SceneValidation): string[] {
 }
 
 describe('validateScene', () => {
+  test('rejects a scene whose prompt is missing or blank', () => {
+    const scene = getScene(INTRO_SCENE_ID)!;
+    for (const prompt of ['', '   ', undefined]) {
+      const result = validateScene({ ...scene, prompt } as StoryScene);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.errors.join(' ')).toContain('non-empty prompt');
+    }
+  });
+
   test('accepts a well-formed scene', () => {
     expect(validateScene(makeScene(validChoices()))).toEqual({ ok: true });
   });

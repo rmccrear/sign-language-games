@@ -6,7 +6,6 @@ import { loadView } from '@sign-language-games/shared';
 import type { HandLandmarks } from './useHandTracker';
 import {
   loadVision,
-  preloadHandTracker,
   useHandTracker,
   useHandTrackerLoad,
 } from './useHandTracker';
@@ -125,7 +124,7 @@ function WebHandCamera({
   // Re-render every 500ms while loading so the warmup easing / slow warnings move.
   const [, setTick] = useState(0);
   useEffect(() => {
-    if (trackerStatus === 'ready') return;
+    if (trackerStatus === 'ready' || trackerStatus === 'error') return;
     const id = setInterval(() => setTick((t) => t + 1), LOAD_TICK_MS);
     return () => clearInterval(id);
   }, [trackerStatus]);
@@ -351,7 +350,6 @@ function WebHandCamera({
             <Pressable
               accessibilityRole="button"
               onPress={() => {
-                preloadHandTracker();
                 if (typeof window !== 'undefined') window.location.reload();
               }}
               style={styles.retryButton}

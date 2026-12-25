@@ -258,6 +258,10 @@ export function validateScene(
   const sceneLabel = scene && typeof scene.id === 'string' && scene.id.length > 0 ? scene.id : 'unknown';
   const choices: readonly StoryChoice[] = Array.isArray(scene?.choices) ? scene.choices : [];
 
+  if (typeof scene?.prompt !== 'string' || scene.prompt.trim().length === 0) {
+    errors.push(`scene "${sceneLabel}" must have a non-empty prompt`);
+  }
+
   if (choices.length !== CHOICE_IDS.length) {
     errors.push(
       `scene "${sceneLabel}" must have exactly ${CHOICE_IDS.length} choices, found ${choices.length}`,

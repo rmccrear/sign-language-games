@@ -4,6 +4,7 @@
  * the web-only keyboard simulation (a/b/c/d keys, same pattern as
  * useSignInput).
  */
+import { isTypingKey } from '../hand/keyboard';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import {
@@ -241,13 +242,6 @@ export function useTakeRecorder(): UseTakeRecorderResult {
     let frame = 0;
     const heldRef = { current: null as SignLetter | null };
 
-    const isTypingTarget = (target: EventTarget | null): boolean => {
-      return (
-        target instanceof HTMLElement &&
-        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')
-      );
-    };
-
     const markSimulated = () => {
       if (phaseRef.current === 'recording' && !simulatedRef.current) {
         simulatedRef.current = true;
@@ -257,7 +251,7 @@ export function useTakeRecorder(): UseTakeRecorderResult {
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return;
-      if (isTypingTarget(e.target)) return;
+      if (isTypingKey(e)) return;
       const letter = SIM_KEYS[e.key.toLowerCase()];
       if (!letter) return;
       if (heldRef.current !== null) return; // a key is already held
@@ -275,11 +269,9 @@ export function useTakeRecorder(): UseTakeRecorderResult {
       }, 33);
     };
 
-    const onKeyUp = (e: KeyboardEvent) => {
-      const letter = SIM_KEYS[e.key.toLowerCase()];
-      if (!letter) return;
-      if (heldRef.current !== letter) return;
-
+    /** Ends the simulated sign, as lifting the key does. */
+    const release = () => {
+      if (heldRef.current === null) return;
       heldRef.current = null;
       if (interval !== null) {
         clearInterval(interval);
@@ -288,12 +280,19 @@ export function useTakeRecorder(): UseTakeRecorderResult {
       onHandRef.current(null, null);
     };
 
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (SIM_KEYS[e.key.toLowerCase()] === heldRef.current) release();
+    };
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    // A key let go while another window has focus sends no keyup here.
+    window.addEventListener('blur', release);
 
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', release);
       if (interval !== null) clearInterval(interval);
       heldRef.current = null;
     };

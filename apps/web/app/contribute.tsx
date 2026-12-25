@@ -167,15 +167,21 @@ export default function ContributeScreen() {
     }
 
     setSaving(true);
-    setLocalTakes(addLocalTake(take));
+    const local = addLocalTake(take);
+    setLocalTakes(local.takes);
 
     const result = await submitTake(take);
     if (result.ok) {
       setStatus({ kind: 'success', text: 'Sent ✓' });
-    } else {
+    } else if (local.saved) {
       setStatus({
         kind: 'info',
         text: `Saved on this device only (${result.error})`,
+      });
+    } else {
+      setStatus({
+        kind: 'error',
+        text: `Not saved: it could not be sent (${result.error}) and this browser's storage is full. Download your takes, clear them, then record it again.`,
       });
     }
 
@@ -592,11 +598,14 @@ export default function ContributeScreen() {
                         </Pressable>
                         <Pressable
                           onPress={() => recorder.discard()}
+                          disabled={saving}
                           accessibilityRole="button"
+                          accessibilityState={{ disabled: saving }}
                           style={[
                             styles.secondaryButton,
                             styles.flexButton,
                             small ? styles.reviewButtonSmall : null,
+                            saving ? styles.primaryButtonDisabled : null,
                           ]}
                         >
                           <Text style={styles.secondaryButtonText}>Discard</Text>
