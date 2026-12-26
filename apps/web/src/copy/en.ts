@@ -244,6 +244,13 @@ export const copy = {
     cameraViewA11y: 'Camera view',
     loadingTrackerA11y: 'Loading hand tracking',
     tryAgain: 'Try again',
+    ios: {
+      off: 'The camera is off for this app. Turn it on in Settings to play.',
+      offCompact: 'Camera is off.',
+      none: 'No front camera here.',
+      paused: 'The camera is paused.',
+      openSettings: 'Open Settings',
+    },
   },
 
   motion: {

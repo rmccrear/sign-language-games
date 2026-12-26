@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ViewStyle } from 'react-native';
 import {
   SIGN_LETTERS,
@@ -19,6 +19,9 @@ import {
   type StatsEvent,
 } from '../../modules/hand-camera';
 import type { HandCameraProps } from './HandCamera';
+import { copy } from '../copy/en';
+import { Tappable } from '../ui/Tappable';
+import { colors, fontSize, fontWeight, layout, radius, space } from '../ui/theme';
 
 /**
  * iOS version of HandCamera.tsx (Metro picks this file on iOS). The camera and
@@ -26,8 +29,8 @@ import type { HandCameraProps } from './HandCamera';
  * and the landmarks passed to onHand are the same as on the web.
  */
 
-const BORDER_COLORS = { none: '#94A3B8', good: '#34D399', bad: '#FF7A6B' } as const;
-const SKELETON_COLORS = { none: '#7DD3FC', good: '#34D399', bad: '#FF7A6B' } as const;
+const BORDER_COLORS = { none: colors.nightLine, good: colors.good, bad: colors.bad } as const;
+const SKELETON_COLORS = { none: colors.skeleton, good: colors.good, bad: colors.bad } as const;
 
 /** Same timings as the web version: see HandCamera.tsx for the reasons. */
 const FOUND_HAND_MS = 300;
@@ -119,21 +122,19 @@ export function HandCamera({
     switch (status) {
       case 'requesting':
       case 'loading':
-        return 'Starting camera…';
+        return copy.camera.startingCamera;
       case 'denied':
-        return compact ? 'Camera is off.' : 'The camera is off for this app. Turn it on in Settings to play.';
+        return compact ? copy.camera.ios.offCompact : copy.camera.ios.off;
       case 'unavailable':
-        return 'No front camera here.';
+        return copy.camera.ios.none;
       case 'interrupted':
-        return 'The camera is paused.';
+        return copy.camera.ios.paused;
       case 'error':
-        return message ?? 'Could not start the camera.';
+        return message ?? copy.camera.cameraErrorFallback;
       case 'ready':
         if (handVisible) return null;
-        if (idle) return 'Rest your hand for now';
-        return handMissing
-          ? "Can't see your hand? Move it back a little ✋"
-          : 'Hold your hand up to the camera ✋';
+        if (idle) return copy.camera.restHand;
+        return handMissing ? copy.camera.missingHand : copy.camera.holdHandUp;
     }
   })();
 
@@ -141,6 +142,8 @@ export function HandCamera({
 
   return (
     <View
+      role="group"
+      aria-label={copy.camera.cameraViewA11y}
       style={[
         styles.container,
         sizeStyle,
@@ -188,15 +191,20 @@ export function HandCamera({
           ]}
           pointerEvents="box-none"
         >
-          <Text style={[styles.statusText, compact && styles.statusTextCompact]}>{statusText}</Text>
+          <Text
+            style={[styles.statusText, compact && styles.statusTextCompact]}
+            accessibilityLiveRegion="polite"
+          >
+            {statusText}
+          </Text>
           {status === 'denied' ? (
-            <Pressable
+            <Tappable
               accessibilityRole="button"
               onPress={() => void Linking.openSettings()}
-              style={[styles.button, compact && styles.buttonCompact]}
+              style={styles.button}
             >
-              <Text style={styles.buttonText}>Open Settings</Text>
-            </Pressable>
+              <Text style={styles.buttonText}>{copy.camera.ios.openSettings}</Text>
+            </Tappable>
           ) : null}
         </View>
       ) : null}
@@ -244,7 +252,7 @@ function SimulatedSigns({ onHand }: { onHand: (hand: HandLandmarks | null) => vo
   return (
     <ScrollView horizontal style={styles.simulated} keyboardShouldPersistTaps="always">
       {SIGN_LETTERS.map((l) => (
-        <Pressable
+        <Tappable
           key={l}
           accessibilityRole="button"
           accessibilityLabel={`Simulate ${l}`}
@@ -252,7 +260,7 @@ function SimulatedSigns({ onHand }: { onHand: (hand: HandLandmarks | null) => vo
           style={[styles.simulatedKey, l === letter && styles.simulatedKeyOn]}
         >
           <Text style={styles.simulatedText}>{l}</Text>
-        </Pressable>
+        </Tappable>
       ))}
     </ScrollView>
   );
@@ -262,58 +270,67 @@ const styles = StyleSheet.create({
   container: {
     aspectRatio: 4 / 3,
     alignSelf: 'center',
-    borderRadius: 20,
-    borderWidth: 4,
+    borderRadius: radius.xl,
+    borderWidth: 3,
     overflow: 'hidden',
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.night,
   },
   alignTop: { alignSelf: 'flex-start' },
   statusOverlay: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 16,
-    gap: 8,
+    padding: space.lg,
+    gap: space.sm,
   },
   statusOverlayCompact: { padding: 6, gap: 4 },
   statusOverlayTop: { justifyContent: 'flex-start' },
   statusOverlayBelowBadge: { paddingTop: 84 },
   statusText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
+    color: colors.onDark,
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.medium,
     textAlign: 'center',
-    backgroundColor: 'rgba(15, 23, 42, 0.75)',
-    borderRadius: 12,
+    backgroundColor: colors.glass,
+    borderRadius: radius.pill,
     overflow: 'hidden',
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  statusTextCompact: { fontSize: 11, paddingHorizontal: 6, paddingVertical: 3 },
-  button: { backgroundColor: '#FFD166', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 10 },
-  buttonCompact: { paddingHorizontal: 8, paddingVertical: 5 },
-  buttonText: { color: '#2B2D42', fontWeight: '800' },
+  statusTextCompact: {
+    fontSize: fontSize.micro,
+    paddingHorizontal: space.sm,
+    borderRadius: radius.md,
+  },
+  button: {
+    minHeight: layout.hit,
+    justifyContent: 'center',
+    paddingHorizontal: space.lg,
+    borderRadius: radius.pill,
+    backgroundColor: colors.yellow,
+  },
+  buttonText: { color: colors.ink, fontSize: fontSize.sm, fontWeight: fontWeight.black },
   overlay: StyleSheet.absoluteFill,
   debugBadge: {
     position: 'absolute',
     top: 52,
     left: 8,
-    backgroundColor: 'rgba(15, 23, 42, 0.75)',
-    borderRadius: 8,
+    backgroundColor: colors.glass,
+    borderRadius: radius.sm,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
-  debugText: { color: '#FFFFFF', fontSize: 12, fontVariant: ['tabular-nums'] },
+  debugText: { color: colors.onDark, fontSize: fontSize.xs, fontVariant: ['tabular-nums'] },
   simulated: { position: 'absolute', top: 4, left: 4, right: 4, maxHeight: 40 },
   simulatedKey: {
     width: 32,
     height: 36,
     marginRight: 4,
-    borderRadius: 8,
+    borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.card,
   },
-  simulatedKeyOn: { backgroundColor: '#34D399' },
-  simulatedText: { fontWeight: '800', color: '#2B2D42' },
+  simulatedKeyOn: { backgroundColor: colors.good },
+  simulatedText: { fontWeight: fontWeight.bold, color: colors.ink },
 });

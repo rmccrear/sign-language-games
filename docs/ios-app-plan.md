@@ -72,7 +72,7 @@ Dec 25, 2026:
 | Same letters as the reference landmarks | 679 of 687 test images. Correct on 94.8%, against 95.2%. This used Google's Mac build of the same version, on single images. |
 | MediaPipe's reports to Google are refused | Yes. It tried once in 70 seconds of tracking and was refused. Tested on the Mac build with the app's own blocker. |
 | Progress survives a restart | Yes, in the simulator |
-| Hold It! and Spelling Stories open and take simulated signs | Yes, in the simulator |
+| Hold It!, Sign Stories and Spelling Stories take simulated signs | Yes, in the simulator |
 | Speed, heat, real hands, either hand, J and Z, airplane mode | **Not tested.** Needs a real iPhone. |
 
 ## Phases

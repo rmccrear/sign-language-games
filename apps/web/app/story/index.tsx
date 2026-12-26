@@ -1525,9 +1525,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: space.sm,
     marginBottom: 10,
   },
   counter: {
+    // A long plot title wraps instead of pushing the button off the card.
+    flexShrink: 1,
     backgroundColor: colors.yellow,
     color: colors.ink,
     fontSize: fontSize.tight,

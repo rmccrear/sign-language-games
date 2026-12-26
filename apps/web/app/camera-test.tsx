@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 import { rankLetters, trueShape, type HandLandmarks } from '@sign-language-games/shared';
 import { HandCamera } from '../src/hand/HandCamera';
+import { colors } from '../src/ui/theme';
 
 /**
  * Checks the camera and hand tracking on a real phone (docs/ios-app-plan.md,
@@ -37,6 +38,6 @@ export default function CameraTest() {
 
 const styles = StyleSheet.create({
   page: { padding: 20, gap: 12, alignItems: 'center' },
-  letter: { fontSize: 96, fontWeight: '900', color: '#2B2D42' },
-  line: { fontSize: 16, color: '#2B2D42', fontVariant: ['tabular-nums'] },
+  letter: { fontSize: 96, fontWeight: '900', color: colors.ink },
+  line: { fontSize: 16, color: colors.ink, fontVariant: ['tabular-nums'] },
 });
