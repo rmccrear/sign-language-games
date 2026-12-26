@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { LESSONS, getLesson } from '@sign-language-games/shared';
 import { useProgress } from '../../src/progress/ProgressProvider';
+import { copy } from '../../src/copy/en';
 import XpToast from '../../src/progress/XpToast';
 import { SIGN_IMAGES, fitSign } from '../../src/lib/signImages';
 import { PageScroll } from '../../src/nav/PageScroll';
@@ -59,18 +60,16 @@ export default function LearnLetter() {
               🤷
             </Text>
             <Text style={styles.missingTitle} role="heading" aria-level={1}>
-              No card for “{upper || '?'}” yet
+              {copy.learn.missingTitle(upper)}
             </Text>
-            <Text style={styles.missingText}>
-              That letter is not in the deck right now. Try one of these:
-            </Text>
+            <Text style={styles.missingText}>{copy.learn.missingText}</Text>
             <View style={styles.row}>
               {LESSONS.map((l) => (
                 <Link key={l.letter} href={`/learn/${l.letter}`} asChild>
                   <Tappable
                     style={styles.miniLink}
                     accessibilityRole="link"
-                    accessibilityLabel={`Sign card ${l.letter}`}
+                    accessibilityLabel={copy.learn.signCardA11y(l.letter)}
                   >
                     <Text style={styles.miniLinkText}>{l.letter}</Text>
                   </Tappable>
@@ -105,35 +104,35 @@ export default function LearnLetter() {
               source={SIGN_IMAGES[lesson.letter]}
               style={heroImageSize}
               resizeMode="contain"
-              accessibilityLabel={`${lesson.letter} handshape ${lesson.emoji}`}
+              accessibilityLabel={copy.learn.handshapeA11y(lesson.letter, lesson.emoji)}
             />
-            <Text style={styles.bigLetter} role="heading" aria-level={1} aria-label={`Letter ${lesson.letter}`}>
+            <Text style={styles.bigLetter} role="heading" aria-level={1} aria-label={copy.learn.letterA11y(lesson.letter)}>
               {lesson.letter}
             </Text>
           </View>
-          <Text style={styles.heroCaption}>Handshape from the ASL chart</Text>
+          <Text style={styles.heroCaption}>{copy.learn.heroCaption}</Text>
           <Text style={styles.description}>{lesson.description}</Text>
 
           <View style={styles.tipBox}>
-            <Text style={styles.tipLabel}>✋ Signing tip</Text>
+            <Text style={styles.tipLabel}>{copy.learn.tipLabel}</Text>
             <Text style={styles.tipText}>{lesson.tip}</Text>
           </View>
 
           <View style={styles.mistakeBox}>
-            <Text style={styles.mistakeLabel}>⚠️ Common mistake</Text>
+            <Text style={styles.mistakeLabel}>{copy.learn.mistakeLabel}</Text>
             <Text style={styles.mistakeText}>{lesson.mistake}</Text>
           </View>
         </View>
       </PageScroll>
 
-      <View style={styles.footerBar} role="navigation" aria-label="Sign cards">
+      <View style={styles.footerBar} role="navigation" aria-label={copy.learn.navA11y}>
         <View style={styles.footerRow}>
           {prev ? (
             <Link href={`/learn/${prev.letter}`} asChild replace>
               <Button
                 variant="secondary"
                 accessibilityRole="link"
-                accessibilityLabel={`Previous sign: ${prev.letter}`}
+                accessibilityLabel={copy.learn.prevA11y(prev.letter)}
                 label={`← ${prev.letter}`}
                 style={styles.footSide}
               />
@@ -147,8 +146,8 @@ export default function LearnLetter() {
           <Link href={`/practice/${lesson.letter}`} asChild>
             <Button
               accessibilityRole="link"
-              accessibilityLabel={`Practice ${lesson.letter} on webcam`}
-              label={`🎯 Practice ${lesson.letter}`}
+              accessibilityLabel={copy.learn.practiceA11y(lesson.letter)}
+              label={copy.learn.practiceLabel(lesson.letter)}
               style={styles.footPractice}
             />
           </Link>
@@ -158,7 +157,7 @@ export default function LearnLetter() {
               <Button
                 variant="secondary"
                 accessibilityRole="link"
-                accessibilityLabel={`Next sign: ${next.letter}`}
+                accessibilityLabel={copy.learn.nextA11y(next.letter)}
                 label={`${next.letter} →`}
                 style={styles.footSide}
               />

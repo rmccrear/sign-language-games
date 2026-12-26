@@ -8,6 +8,7 @@ import {
 } from '@sign-language-games/shared';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { PageScroll } from '../nav/PageScroll';
+import { copy } from '../copy/en';
 import { Tappable } from '../ui/Tappable';
 import { colors, fontSize, fontWeight, layout, lineHeight, radius, shadow, space } from '../ui/theme';
 
@@ -53,8 +54,8 @@ function StoryCard({
 }: StoryCardProps) {
   const found = endingIds ? endingIds.filter((ending) => endings.includes(ending)).length : 0;
   const label = endingIds
-    ? `${title}: ${blurb} ${found} of ${endingIds.length} endings found`
-    : `${title}: ${blurb}`;
+    ? copy.genrePicker.cardA11yWithEndings(title, blurb, found, endingIds.length)
+    : copy.genrePicker.cardA11y(title, blurb);
 
   return (
     <Tappable
@@ -71,7 +72,7 @@ function StoryCard({
           <Text style={styles.cardTitle}>{title}</Text>
           {endingIds ? (
             <Text style={styles.endings}>
-              🏁 {found}/{endingIds.length} endings
+              {copy.genrePicker.endings(found, endingIds.length)}
             </Text>
           ) : null}
         </View>
@@ -109,7 +110,7 @@ function ModeTab({ label, selected, pill = false, onSelect }: ModeTabProps) {
       </Text>
       {pill ? (
         <View style={styles.pill}>
-          <Text style={styles.pillText}>Advanced</Text>
+          <Text style={styles.pillText}>{copy.genrePicker.advancedPill}</Text>
         </View>
       ) : null}
     </Tappable>
@@ -152,20 +153,18 @@ export function GenrePicker({ mode, endings, onPick, onMode }: GenrePickerProps)
         }));
 
   const subtitle =
-    mode === 'spelling'
-      ? 'Pick a story. Spell a whole word to choose what happens.'
-      : 'Pick a story. Sign one letter to choose what happens.';
+    mode === 'spelling' ? copy.genrePicker.subtitleSpelling : copy.genrePicker.subtitleLetters;
 
   return (
     <PageScroll style={styles.root} contentContainerStyle={styles.scroll}>
-      <View role="tablist" aria-label="Story type" style={styles.tablist}>
+      <View role="tablist" aria-label={copy.genrePicker.tablistA11y} style={styles.tablist}>
         <ModeTab
-          label="🗺️ Sign a letter"
+          label={copy.genrePicker.tabLetters}
           selected={mode === 'letters'}
           onSelect={() => onMode('letters')}
         />
         <ModeTab
-          label="🔤 Spell a word"
+          label={copy.genrePicker.tabSpelling}
           selected={mode === 'spelling'}
           pill={!compact}
           onSelect={() => onMode('spelling')}

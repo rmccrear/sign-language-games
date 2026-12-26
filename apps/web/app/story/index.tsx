@@ -43,6 +43,7 @@ import {
 } from 'react-native';
 
 import { DebugOverlay } from '../../src/hand/DebugOverlay';
+import { copy } from '../../src/copy/en';
 import { HandCamera } from '../../src/hand/HandCamera';
 import { motionCue, motionTrail } from '../../src/hand/motionCue';
 import { useSignInput } from '../../src/hand/useSignInput';
@@ -79,8 +80,7 @@ const STORY_HOLD_MS = 1500;
 /** Spelling takes several signs per choice, so each one is held for less. */
 const SPELL_HOLD_MS = 750;
 /** Facing the camera matters most: a fist that leans toward or away from it is often misread. Sideways tilt is fine. */
-const PLACEMENT_TIP =
-  "Keep your whole hand in the frame, about an arm's length away. Face your palm straight at the camera and don't angle it away.";
+const PLACEMENT_TIP = copy.story.placementTip;
 /** Each new scene starts with time to read: signs are hidden and signing is off. */
 const READ_SECONDS = 5;
 /** Spelling Stories: the pause that shows a new branch has started. */
@@ -238,7 +238,9 @@ export default function Story() {
 /** The page header names the mode, so the page itself does not need a title. */
 function StoryHeader({ mode }: { mode: StoryMode }) {
   return (
-    <Stack.Screen options={{ title: mode === 'spelling' ? 'Spelling Stories' : 'Sign Stories' }} />
+    <Stack.Screen
+      options={{ title: mode === 'spelling' ? copy.story.headerSpelling : copy.story.headerLetters }}
+    />
   );
 }
 
@@ -458,7 +460,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
       } catch (e) {
         if (request !== requestRef.current) return;
         console.warn('Story scene failed:', e);
-        setError('Could not reach the story writer. Check your connection and try again.');
+        setError(copy.story.writerError);
       } finally {
         if (request === requestRef.current) setGenerating(false);
       }
@@ -505,7 +507,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
       requestRef.current += 1;
       setGenerating(false);
       dispatch({ type: 'ending-reached', sceneId: nextSceneId });
-      setCelebrate('🎉 Scene complete!');
+      setCelebrate(copy.story.sceneComplete);
       setStep((current) => current + 1);
       setSceneId(nextSceneId);
     },
@@ -550,7 +552,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
       if (tier === 'close') {
         const hint0 = grade?.hints[0];
         const hint1 = grade?.hints[1] ?? '';
-        setCoach(hint0 ? `${hint0} ${hint1}`.trim() : 'Close!');
+        setCoach(hint0 ? `${hint0} ${hint1}`.trim() : copy.story.closeFallback);
       }
 
       if (next.done !== null) {
@@ -667,11 +669,13 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
   const undoButton = canUndo && spell ? (
     <Tappable
       accessibilityRole="button"
-      accessibilityLabel={`Undo the last letter, ${spell.typed.slice(-1)}`}
+      accessibilityLabel={copy.story.undoA11y(spell.typed.slice(-1))}
       onPress={undoLetter}
       style={styles.undoButton}
     >
-      <Text style={styles.undoButtonText}>{narrow ? '↩ Undo' : '↩ Undo last letter'}</Text>
+      <Text style={styles.undoButtonText}>
+        {narrow ? copy.story.undoNarrow : copy.story.undoWide}
+      </Text>
     </Tappable>
   ) : null;
 
@@ -718,7 +722,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
     return { letter: nextLetter, ...(compact ? fitSign(nextLetter, 34, 34) : fitSign(nextLetter, 40, 40)) };
   };
 
-  const lettersSoFar = `Letters so far: ${spellingLetters(spellingChapter(sceneId) ?? 1).join(' ')}`;
+  const lettersSoFar = copy.story.lettersSoFar(spellingLetters(spellingChapter(sceneId) ?? 1).join(' '));
 
   /**
    * The one status message, shown beside the camera (narrow) or under it
@@ -740,22 +744,24 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
             // the 44 px button never adds a line to the bar.
             <View style={styles.nextRow}>
               <View style={styles.nextColumnNarrow}>
-                <Text style={[styles.nextSign, styles.nextSignNarrow]}>Now sign {nextLetters.join(' or ')}</Text>
+                <Text style={[styles.nextSign, styles.nextSignNarrow]}>
+                  {copy.story.nowSign(nextLetters.join(' or '))}
+                </Text>
                 <Text style={styles.doneLetters} numberOfLines={1}>
-                  Done: {[...spell.typed].join(' ')} ✓
+                  {copy.story.doneLetters(`${[...spell.typed].join(' ')} ✓`)}
                 </Text>
               </View>
               {undoButton}
             </View>
           ) : (
             <Text style={[styles.nextSign, styles.statusCentered]}>
-              Now sign {nextLetters.join(' or ')}
+              {copy.story.nowSign(nextLetters.join(' or '))}
             </Text>
           )}
           {narrow ? null : (
             <View style={[styles.nextRow, styles.doneRowWide]}>
               <Text style={styles.doneLetters}>
-                Done: {[...spell.typed].map((l) => `${l} ✓`).join('  ')}
+                {copy.story.doneLetters([...spell.typed].map((l) => `${l} ✓`).join('  '))}
               </Text>
               {undoButton}
             </View>
@@ -769,28 +775,28 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
       spell &&
       spell.typed.length > 0 &&
       spellExpected(spell).some((l) => l === lastTyped) ? (
-        <Text style={coachStyle}>Double letter — keep holding {lastTyped}</Text>
+        <Text style={coachStyle}>{copy.story.doubleLetter(lastTyped)}</Text>
       ) : null;
     // A phone bar has room for one extra line: the double-letter cue wins.
     const coachLine = narrow && doubleLine ? null : coachText;
 
     if (ended !== null) {
-      return <Text style={textStyle}>Well done! 🎉</Text>;
+      return <Text style={textStyle}>{copy.story.endedStatus}</Text>;
     }
 
     if (storyBreak !== null) {
-      return <Text style={textStyle}>✋ Rest your hand — new scene coming…</Text>;
+      return <Text style={textStyle}>{copy.story.storyBreakStatus}</Text>;
     }
 
     if (reading) {
-      return <Text style={textStyle}>📖 Read first — sign in {readSecondsLeft}…</Text>;
+      return <Text style={textStyle}>{copy.story.readFirst(readSecondsLeft)}</Text>;
     }
 
     if (input.waitingForRelease && justUndone) {
       return (
         <>
           {spellingLine}
-          <Text style={textStyle}>Drop your hand, then sign the letter again ✋</Text>
+          <Text style={textStyle}>{copy.story.afterUndoStatus}</Text>
         </>
       );
     }
@@ -799,7 +805,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
       return (
         <>
           {spellingLine}
-          <Text style={textStyle}>Drop your hand to sign the next choice ✋</Text>
+          <Text style={textStyle}>{copy.story.betweenChoicesStatus}</Text>
           {coachLine}
           {doubleLine}
         </>
@@ -826,13 +832,13 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
           <Text style={textStyle}>
             {`${activeLetter}: ${
               holdCue(holdProgress, spellMode ? input.currentGrade?.tier : undefined) ??
-              'Good, hold it there…'
+              copy.story.holdThere
             }`}
           </Text>
           <View
             style={trackStyle}
             role="progressbar"
-            aria-label={`Holding ${activeLetter}`}
+            aria-label={copy.story.holdingA11y(activeLetter)}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(holdProgress * 100)}
@@ -853,7 +859,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
           {spellingLine}
           {/* While spelling, the specific tip replaces the general line, so the status stays short. */}
           {spellMode && input.current.hints[0] ? null : (
-            <Text style={textStyle}>I see your hand — make a handshape</Text>
+            <Text style={textStyle}>{copy.story.handSpotted}</Text>
           )}
           {input.current.hints[0] ? (
             <Text style={hintStyle}>{input.current.hints[0]}</Text>
@@ -867,7 +873,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
     return (
       <>
         {spellingLine}
-        <Text style={textStyle}>Raise your hand into the frame 👋</Text>
+        <Text style={textStyle}>{copy.story.raiseHand}</Text>
         {coachLine}
         {doubleLine}
       </>
@@ -883,7 +889,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
       */}
       <View
         role="region"
-        aria-label="Your camera and sign status"
+        aria-label={copy.story.cameraRegionA11y}
         style={
           narrow
             ? [styles.cameraBar, hintOverBar && [
@@ -940,7 +946,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
             <View style={styles.barHintSide}>
               <Tappable
                 accessibilityRole="button"
-                accessibilityLabel="Close the hint"
+                accessibilityLabel={copy.story.closeHintA11y}
                 onPress={() => setHintOpen(false)}
                 style={styles.barHintClose}
               >
@@ -949,11 +955,14 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
               {heldBack.length > 0 ? (
                 <Tappable
                   accessibilityRole="button"
-                  accessibilityLabel={`Show the ${heldBack.join(', ')} handshape ${heldBack.length === 1 ? 'picture' : 'pictures'}`}
+                  accessibilityLabel={copy.story.showHintPicturesA11y(
+                    heldBack.join(', '),
+                    heldBack.length === 1,
+                  )}
                   onPress={peekPicture}
                   style={styles.barHintPeek}
                 >
-                  <Text style={styles.barHintPeekText}>👀{'\n'}peek</Text>
+                  <Text style={styles.barHintPeekText}>{copy.story.barHintPeek}</Text>
                 </Tappable>
               ) : hintLetters.length === 1 && hintLetters[0] ? (
                 <SignImage letter={hintLetters[0]} {...fitSign(hintLetters[0], BAR_PICTURE, BAR_PICTURE)} />
@@ -974,7 +983,9 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                 {PLACEMENT_TIP}
               </Text>
             )}
-            <Text style={[styles.noCameraHint, resting && styles.signHidden]}>No camera? Hold a letter key (like A) to simulate a sign.</Text>
+            <Text style={[styles.noCameraHint, resting && styles.signHidden]}>
+              {copy.story.noCameraHint}
+            </Text>
           </>
         )}
       </View>
@@ -982,20 +993,24 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
       <PageScroll
         ref={storyScrollRef}
         contentContainerStyle={[styles.scroll, compact && styles.scrollCompact]}
-        moreLabel="More choices"
+        moreLabel={copy.story.moreChoices}
         extraBelow={extrasHeight + SCROLL_END}
       >
         <View style={[styles.column, !narrow && styles.columnWide]}>
           <View style={styles.genreBar}>
             <Text style={styles.genreName}>
-              {`${story.emoji} ${story.title} · 🏁 ${endingIds.filter((id) => progress.endings.includes(id)).length}/${endingIds.length}${narrow ? '' : ' endings'}`}
+              {`${story.emoji} ${story.title} · ${copy.story.endingsCount(
+                endingIds.filter((id) => progress.endings.includes(id)).length,
+                endingIds.length,
+                narrow,
+              )}`}
             </Text>
             <Tappable accessibilityRole="button" onPress={onChangeStory} style={styles.changeStory}>
-              <Text style={styles.changeStoryText}>Change story</Text>
+              <Text style={styles.changeStoryText}>{copy.story.changeStory}</Text>
             </Tappable>
             {step > 1 || isGenerated ? (
               <Tappable accessibilityRole="button" onPress={backToStart} style={styles.changeStory}>
-                <Text style={styles.changeStoryText}>Start over</Text>
+                <Text style={styles.changeStoryText}>{copy.story.startOver}</Text>
               </Tappable>
             ) : null}
           </View>
@@ -1012,10 +1027,10 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
               </View>
             ) : !scene ? (
               <View style={styles.promptCard}>
-                <Text style={styles.promptText}>The adventure needs a fresh start…</Text>
+                <Text style={styles.promptText}>{copy.story.needsFreshStart}</Text>
                 {spellMode ? null : (
                   <Button
-                    label={generating ? 'Generating… ✨' : 'Generate new scene ✨'}
+                    label={generating ? copy.story.generating : copy.story.generateNewScene}
                     onPress={() => void generateScene(null)}
                     disabled={generating}
                     style={styles.backButton}
@@ -1024,16 +1039,20 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
               </View>
             ) : ended !== null ? (
               <View style={styles.outcomeCard}>
-                <Text style={styles.outcomeKicker}>The end</Text>
+                <Text style={styles.outcomeKicker}>{copy.story.theEnd}</Text>
                 <Text style={styles.outcomeTitle} role="heading" aria-level={2}>
                   {ended}
                 </Text>
                 <Text style={styles.outcomeText}>
-                  {`You spelled ${spelled.length} words: ${spelled.join(', ')}`}
+                  {copy.story.wordsSpelled(spelled.length, spelled.join(', '))}
                 </Text>
                 <View style={styles.outcomeActions}>
-                  <Button label="Play again" onPress={backToStart} />
-                  <Button variant="secondary" label="Choose another story" onPress={onChangeStory} />
+                  <Button label={copy.story.playAgain} onPress={backToStart} />
+                  <Button
+                    variant="secondary"
+                    label={copy.story.chooseAnotherStory}
+                    onPress={onChangeStory}
+                  />
                 </View>
               </View>
             ) : storyBreak !== null ? (
@@ -1052,14 +1071,14 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
               <>
                 {spellMode && reading && !compact ? (
                   <View style={styles.readBanner}>
-                    <Text style={styles.readBannerTitle}>📖 Time to read</Text>
-                    <Text style={styles.readBannerCount}>{`Spell in ${readSecondsLeft}`}</Text>
+                    <Text style={styles.readBannerTitle}>{copy.story.timeToRead}</Text>
+                    <Text style={styles.readBannerCount}>{copy.story.spellIn(readSecondsLeft)}</Text>
                     <Tappable
                       accessibilityRole="button"
                       onPress={() => setReadSecondsLeft(0)}
                       style={styles.readBannerButton}
                     >
-                      <Text style={styles.readBannerButtonText}>I'm ready</Text>
+                      <Text style={styles.readBannerButtonText}>{copy.story.imReady}</Text>
                     </Tappable>
                   </View>
                 ) : null}
@@ -1068,10 +1087,8 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                   <View style={[styles.promptTop, compact && styles.promptTopCompact]}>
                     <Text style={styles.counter}>
                       {spellMode
-                        ? `Chapter ${spellingChapter(scene.id)} of ${LETTER_PACKS.length}`
-                        : isGenerated
-                          ? `✨ Scene ${step}`
-                          : `Scene ${step}`}
+                        ? copy.story.chapterOf(spellingChapter(scene.id), LETTER_PACKS.length)
+                        : copy.story.sceneNumber(step, isGenerated)}
                     </Text>
                     {reading && spellMode && compact ? (
                       <Tappable
@@ -1080,23 +1097,25 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                         style={styles.readyButton}
                       >
                         <View style={styles.readyPill}>
-                          <Text style={styles.readyButtonText}>{`I'm ready · ${readSecondsLeft}`}</Text>
+                          <Text style={styles.readyButtonText}>
+                            {copy.story.imReadyCount(readSecondsLeft)}
+                          </Text>
                         </View>
                       </Tappable>
                     ) : spellMode && narrow && hintShown && !hintOpen ? (
                       <Tappable
                         accessibilityRole="button"
-                        accessibilityLabel="Show a hint for the next letter"
+                        accessibilityLabel={copy.story.showHintA11y}
                         onPress={() => setHintOpen(true)}
                         style={styles.readyButton}
                       >
                         <View style={[styles.readyPill, styles.generatePill]}>
-                          <Text style={styles.readyButtonText}>💡 Hint</Text>
+                          <Text style={styles.readyButtonText}>{copy.story.hintPill}</Text>
                         </View>
                       </Tappable>
                     ) : spellMode ? (
                       <Text style={styles.counterHint}>
-                        {reading ? 'Read the story' : 'Spell your answer'}
+                        {reading ? copy.story.readTheStory : copy.story.spellYourAnswer}
                       </Text>
                     ) : continuing ? null : (
                       <Tappable
@@ -1107,7 +1126,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                       >
                         <View style={[styles.readyPill, styles.generatePill]}>
                           <Text style={styles.readyButtonText}>
-                            {generating ? 'Generating… ✨' : 'Generate new scene ✨'}
+                            {generating ? copy.story.generating : copy.story.generateNewScene}
                           </Text>
                         </View>
                       </Tappable>
@@ -1132,18 +1151,18 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
 
                 {continuing ? (
                   <View style={styles.outcomeCard}>
-                    <Text style={styles.outcomeKicker}>You chose</Text>
+                    <Text style={styles.outcomeKicker}>{copy.story.youChose}</Text>
                     <Text style={styles.outcomeTitle}>{continuing.choice}</Text>
                     {generating ? (
                       <>
-                        <Text style={styles.outcomeText}>What happens next? ✨</Text>
+                        <Text style={styles.outcomeText}>{copy.story.whatHappensNext}</Text>
                         <ActivityIndicator color={colors.coralBold} />
                       </>
                     ) : (
                       <>
-                        <Text style={styles.outcomeText}>The next scene did not load.</Text>
+                        <Text style={styles.outcomeText}>{copy.story.sceneDidNotLoad}</Text>
                         <Button
-                          label="Try again"
+                          label={copy.story.tryAgain}
                           onPress={() => void generateScene(continuing)}
                           style={styles.backButton}
                         />
@@ -1219,18 +1238,18 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                               {compact ? null : (
                                 <View style={[styles.signPill, { backgroundColor: tagBg }]}>
                                   <Text style={[styles.signPillText, { color: tagColor }]}>
-                                    Sign {id}
+                                    {copy.story.signPill(id)}
                                   </Text>
                                 </View>
                               )}
                               {phase === 2 && !peeked.has(id) ? (
                                 <Tappable
                                   accessibilityRole="button"
-                                  accessibilityLabel={`Show the ${id} handshape picture`}
+                                  accessibilityLabel={copy.story.showPictureA11y(id)}
                                   onPress={() => setPeeked((prev) => new Set(prev).add(id))}
                                   style={styles.peekButton}
                                 >
-                                  <Text style={styles.peekLink}>👀 peek</Text>
+                                  <Text style={styles.peekLink}>{copy.story.peekLink}</Text>
                                 </Tappable>
                               ) : null}
                             </View>
@@ -1262,20 +1281,20 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                                   ]}
                                 >
                                   {spellMode
-                                    ? `✋ Spell ${word} to…`
+                                    ? copy.story.kickerSpell(word)
                                     : phase === 1
-                                      ? `✋ Sign ${id} to…`
-                                      : `🧠 Sign ${id} from memory to…`}
+                                      ? copy.story.kickerSign(id)
+                                      : copy.story.kickerMemory(id)}
                                 </Text>
                                 {spellMode ? null : (
                                   <Tappable
                                     accessibilityRole="button"
-                                    accessibilityLabel={`Choose ${id} without signing: ${choice.text}`}
+                                    accessibilityLabel={copy.story.tapWithoutSigningA11y(id, choice.text)}
                                     onPress={() => choose(id)}
                                     style={styles.tapButton}
                                   >
                                     <Text style={styles.tapLink}>
-                                      {narrow ? 'or tap' : 'or tap to choose'}
+                                      {narrow ? copy.story.orTap : copy.story.orTapToChoose}
                                     </Text>
                                   </Tappable>
                                 )}
@@ -1306,7 +1325,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                               <View style={styles.tagRow}>
                                 <View style={[styles.tag, { backgroundColor: tagBg }]}>
                                   <Text style={[styles.tagText, { color: tagColor }]}>
-                                    {cue ? `${id} for ${cue.match}` : choice.intent}
+                                    {cue ? copy.story.letterForCue(id, cue.match) : choice.intent}
                                   </Text>
                                 </View>
                               </View>
@@ -1329,7 +1348,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                                     { color: tagColor },
                                   ]}
                                 >
-                                  Hold it…
+                                  {copy.story.holdIt}
                                 </Text>
                               </>
                             ) : null}
@@ -1356,9 +1375,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                 <Text style={styles.phaseLegend}>{lettersSoFar}</Text>
               ) : null}
               <Text style={styles.phaseLegend}>
-                {spellMode
-                  ? 'Fingerspell a word to choose what happens next. Letters you are still learning show a picture. Stuck? A hint button appears.'
-                  : "Make a handshape and hold it to choose what happens next. Pictures fade away once you've practiced a sign — then it's from memory!"}
+                {spellMode ? copy.story.legendSpelling : copy.story.legendLetters}
               </Text>
               {narrow ? (
                 <Text style={[styles.placementTip, resting && styles.signHidden]}>

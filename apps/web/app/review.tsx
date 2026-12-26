@@ -17,6 +17,7 @@ import { motionCue, motionPercent, motionTrail } from '../src/hand/motionCue';
 import { useSignInput } from '../src/hand/useSignInput';
 import { PageScroll } from '../src/nav/PageScroll';
 import { todayLocal, useProgress } from '../src/progress/ProgressProvider';
+import { copy } from '../src/copy/en';
 import XpToast from '../src/progress/XpToast';
 import { SIGN_IMAGES, fitSign } from '../src/lib/signImages';
 import { Button } from '../src/ui/Button';
@@ -60,12 +61,7 @@ const MARK_GLYPH: Record<CardMark, string> = {
   skipped: '⏭',
 };
 
-const MARK_LABEL: Record<CardMark, string> = {
-  clean: 'from memory',
-  peeked: 'peeked',
-  back: 'comes back',
-  skipped: 'skipped',
-};
+const MARK_LABEL: Record<CardMark, string> = copy.review.marks;
 
 type DoneInfo = {
   title: string;
@@ -74,9 +70,9 @@ type DoneInfo = {
 };
 
 function caughtUpText(nextInDays: number | null): string {
-  if (nextInDays === null) return 'All caught up.';
-  if (nextInDays === 1) return 'All caught up. Next round tomorrow.';
-  return `All caught up. Next round in ${nextInDays} days.`;
+  if (nextInDays === null) return copy.review.caughtUpNone;
+  if (nextInDays === 1) return copy.review.caughtUpTomorrow;
+  return copy.review.caughtUpDays(nextInDays);
 }
 
 type RoundProps = {
@@ -170,7 +166,7 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
       }
       marksRef.current[i] = peeked ? 'peeked' : 'clean';
       setDoneInfo({
-        title: peeked ? `👍 ${card.letter}, with a peek` : `✅ ${card.letter} from memory!`,
+        title: peeked ? copy.review.donePeeked(card.letter) : copy.review.doneClean(card.letter),
         showAnswer: false,
       });
       setPhase('done');
@@ -292,8 +288,8 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
     marksRef.current[i] = peeked ? 'peeked' : 'back';
     setDoneInfo({
       title: card.graded
-        ? `Here is ${card.letter}. It comes back tomorrow.`
-        : `Here is ${card.letter}.`,
+        ? copy.review.missedGraded(card.letter)
+        : copy.review.missedFree(card.letter),
       showAnswer: true,
     });
     setPhase('done');
@@ -329,19 +325,19 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
   if (motion !== null) {
     status = motionCue(motion, showAllHints);
   } else if (closeNote) {
-    status = 'Close! Hold it once more.';
+    status = copy.review.closeHoldAgain;
   } else if (holdCueText !== null) {
     status = holdCueText;
   } else if (!showAllHints) {
-    status = score > 0 ? 'Not yet, adjust your hand' : 'Show your hand';
+    status = score > 0 ? copy.review.adjustHand : copy.review.showHand;
   } else if (holdProgress >= 1) {
-    status = 'Got it! ✓';
+    status = copy.review.gotIt;
   } else if (matched || holdProgress > 0) {
-    status = 'Good, hold it there…';
+    status = copy.review.holdThere;
   } else if (score > 0) {
-    status = firstHint !== undefined ? `Almost! ${firstHint}` : 'Almost!';
+    status = firstHint !== undefined ? copy.review.almostWithHint(firstHint) : copy.review.almost;
   } else {
-    status = 'Show your hand';
+    status = copy.review.showHand;
   }
 
   const motionGood =
@@ -376,7 +372,7 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
         source={SIGN_IMAGES[card.letter]}
         style={answerImageSize}
         resizeMode="contain"
-        accessibilityLabel={`${card.letter} handshape`}
+        accessibilityLabel={copy.review.handshapeA11y(card.letter)}
       />
       {lesson ? (
         <Text style={[styles.tipText, narrow && styles.tipTextNarrow]}>{lesson.tip}</Text>
@@ -388,9 +384,9 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
     <Button
       variant="accent"
       grow
-      label="👀 Peek"
+      label={copy.review.peekLabel}
       accessibilityLabel={
-        peeked ? `${card.letter} handshape shown` : `Peek at the handshape for ${card.letter}`
+        peeked ? copy.review.peekShownA11y(card.letter) : copy.review.peekA11y(card.letter)
       }
       disabled={peeked}
       onPress={handlePeek}
@@ -400,43 +396,39 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
   const cardContent =
     phase === 'signing' ? (
       <View style={[styles.card, narrow && styles.cardNarrow]}>
-        <Text style={styles.progressText}>
-          Sign {i + 1} of {n}
-        </Text>
+        <Text style={styles.progressText}>{copy.review.signProgress(i + 1, n)}</Text>
         <View style={styles.badgeRow}>
           <LetterBadge letter={card.letter} small={narrow} />
         </View>
         <Text style={[styles.memoryText, narrow && styles.tipTextNarrow]}>
-          Sign it from memory
+          {copy.review.signFromMemory}
         </Text>
         {peeked ? peekBlock : null}
         <View style={styles.actionRow}>
           {peekButton}
           <Tappable
             accessibilityRole="button"
-            accessibilityLabel={`Skip ${card.letter}, it stays due`}
+            accessibilityLabel={copy.review.skipA11y(card.letter)}
             onPress={handleSkip}
             style={styles.skipButton}
           >
-            <Text style={styles.skipText}>Skip</Text>
+            <Text style={styles.skipText}>{copy.review.skipLabel}</Text>
           </Tappable>
         </View>
       </View>
     ) : phase === 'retry' ? (
       <View style={[styles.card, narrow && styles.cardNarrow]}>
-        <Text style={styles.progressText}>
-          Sign {i + 1} of {n}
-        </Text>
+        <Text style={styles.progressText}>{copy.review.signProgress(i + 1, n)}</Text>
         <View style={styles.badgeRow}>
           <LetterBadge letter={card.letter} small={narrow} />
         </View>
-        <Text style={styles.retryTitle}>Not yet.</Text>
+        <Text style={styles.retryTitle}>{copy.review.retryTitle}</Text>
         {peeked ? peekBlock : null}
         <View style={styles.actionRow}>
           <Button
             grow
-            label="One more try"
-            accessibilityLabel={`Try signing ${card.letter} again`}
+            label={copy.review.oneMoreTry}
+            accessibilityLabel={copy.review.tryAgainA11y(card.letter)}
             onPress={handleTryAgain}
           />
           {peekButton}
@@ -454,8 +446,8 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
         </Text>
         {doneInfo.showAnswer ? peekBlock : null}
         <Button
-          label={isLast ? 'Finish' : 'Next →'}
-          accessibilityLabel={isLast ? 'Finish the round' : 'Next card'}
+          label={isLast ? copy.review.finish : copy.review.next}
+          accessibilityLabel={isLast ? copy.review.finishA11y : copy.review.nextCardA11y}
           onPress={advance}
         />
       </View>
@@ -500,9 +492,7 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
         lead={
           <>
             {queue.mode === 'free' ? (
-              <Text style={styles.freeNote}>
-                Free round: nothing is due, so this doesn&apos;t change your schedule.
-              </Text>
+              <Text style={styles.freeNote}>{copy.review.freeRoundNote}</Text>
             ) : null}
             {cardContent}
           </>
@@ -553,14 +543,12 @@ export default function ReviewScreen() {
         <PageScroll contentContainerStyle={styles.content}>
           <View style={[styles.card, narrow && styles.cardNarrow]}>
             <Text style={[styles.title, narrow && styles.titleNarrow]} role="heading" aria-level={1}>
-              Nothing to review yet
+              {copy.review.emptyTitle}
             </Text>
-            <Text style={styles.emptyText}>
-              Sign a letter exactly 3 times in Hold It! and it shows up here.
-            </Text>
+            <Text style={styles.emptyText}>{copy.review.emptyText}</Text>
             <Button
-              label="Practice A"
-              accessibilityLabel="Practice A in Hold It"
+              label={copy.review.practiceA}
+              accessibilityLabel={copy.review.practiceAA11y}
               onPress={() => router.push('/practice/A')}
             />
           </View>
@@ -576,7 +564,7 @@ export default function ReviewScreen() {
         <PageScroll contentContainerStyle={styles.content}>
           <View style={[styles.card, narrow && styles.cardNarrow]}>
             <Text style={[styles.title, narrow && styles.titleNarrow]} role="heading" aria-level={1}>
-              Round done! 🎉
+              {copy.review.roundDone}
             </Text>
             <View style={styles.tiles}>
               {queue.cards.map((c, idx) => {
@@ -597,8 +585,8 @@ export default function ReviewScreen() {
             {/* One main action: another round while signs are ready, otherwise the stories. */}
             {summary.dueCount > 0 ? (
               <Button
-                label="More ready. Another round?"
-                accessibilityLabel="Start another review round"
+                label={copy.review.playAnotherRound}
+                accessibilityLabel={copy.review.anotherRoundA11y}
                 onPress={handleAnotherRound}
               />
             ) : (
@@ -606,14 +594,14 @@ export default function ReviewScreen() {
             )}
             <Button
               variant={summary.dueCount > 0 ? 'secondary' : 'primary'}
-              label="Sign Stories"
-              accessibilityLabel="Play Sign Stories"
+              label={copy.review.signStories}
+              accessibilityLabel={copy.review.playSignStoriesA11y}
               onPress={() => router.push('/story')}
             />
             <Button
               variant="secondary"
-              label="Home"
-              accessibilityLabel="Go to Home"
+              label={copy.review.home}
+              accessibilityLabel={copy.review.goHomeA11y}
               onPress={() => router.replace('/')}
             />
           </View>

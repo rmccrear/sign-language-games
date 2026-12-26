@@ -11,6 +11,7 @@ import {
   useHandTrackerLoad,
 } from './useHandTracker';
 import { useWebcam } from './useWebcam';
+import { copy } from '../copy/en';
 import { Tappable } from '../ui/Tappable';
 import { colors, fontSize, fontWeight, layout, radius, space } from '../ui/theme';
 
@@ -84,10 +85,8 @@ export function HandCamera(props: HandCameraProps) {
   if (Platform.OS !== 'web') {
     return (
       <View style={styles.nativeCard}>
-        <Text style={styles.nativeTitle}>Webcam practice works in the web version</Text>
-        <Text style={styles.nativeBody}>
-          Open this activity in a browser to practice signs with your camera.
-        </Text>
+        <Text style={styles.nativeTitle}>{copy.camera.nativeTitle}</Text>
+        <Text style={styles.nativeBody}>{copy.camera.nativeBody}</Text>
       </View>
     );
   }
@@ -267,25 +266,23 @@ function WebHandCamera({
   const compact = size != null && size < 200;
 
   const statusText = (() => {
-    if (cameraStatus === 'requesting') return 'Starting camera…';
+    if (cameraStatus === 'requesting') return copy.camera.startingCamera;
     if (cameraStatus === 'denied') {
       // The small frame in Sign Stories has no room for the full sentence.
       return compact
-        ? 'Camera is blocked. Allow it in your browser.'
-        : (cameraError ?? 'Camera permission denied.');
+        ? copy.camera.cameraBlockedCompact
+        : (cameraError ?? copy.camera.cameraDeniedFallback);
     }
     if (cameraStatus === 'unsupported') {
-      return cameraError ?? 'Webcam is not supported in this browser.';
+      return cameraError ?? copy.camera.cameraUnsupportedFallback;
     }
-    if (cameraStatus === 'error') return cameraError ?? 'Could not start the camera.';
+    if (cameraStatus === 'error') return cameraError ?? copy.camera.cameraErrorFallback;
 
     if (cameraStatus === 'ready') {
-      if (trackerStatus === 'error') return trackerError ?? 'Could not load hand tracking.';
+      if (trackerStatus === 'error') return trackerError ?? copy.camera.trackerErrorFallback;
       if (trackerStatus === 'ready' && !hand) {
-        if (idle) return 'Rest your hand for now';
-        return handMissing
-          ? "Can't see your hand? Move it back a little ✋"
-          : 'Hold your hand up to the camera ✋';
+        if (idle) return copy.camera.restHand;
+        return handMissing ? copy.camera.missingHand : copy.camera.holdHandUp;
       }
     }
 
@@ -294,10 +291,10 @@ function WebHandCamera({
 
   const cameraLine =
     cameraStatus === 'ready'
-      ? 'Camera ready ✓'
+      ? copy.camera.cameraReady
       : cameraStatus === 'error'
-        ? (cameraError ?? 'Camera unavailable')
-        : 'Waiting for camera permission…';
+        ? (cameraError ?? copy.camera.cameraUnavailable)
+        : copy.camera.waitingPermission;
 
   const barFillStyle: ViewStyle = {
     width: `${view.percent}%`,
@@ -312,7 +309,7 @@ function WebHandCamera({
   return (
     <View
       role="group"
-      aria-label="Camera view"
+      aria-label={copy.camera.cameraViewA11y}
       style={[
         styles.container,
         sizeStyle,
@@ -351,7 +348,7 @@ function WebHandCamera({
           <View
             style={styles.progressTrack}
             role="progressbar"
-            aria-label="Loading hand tracking"
+            aria-label={copy.camera.loadingTrackerA11y}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={view.percent}
@@ -372,7 +369,7 @@ function WebHandCamera({
               }}
               style={styles.retryButton}
             >
-              <Text style={styles.retryText}>Try again</Text>
+              <Text style={styles.retryText}>{copy.camera.tryAgain}</Text>
             </Tappable>
           ) : null}
         </View>
@@ -407,7 +404,7 @@ function WebHandCamera({
               onPress={retryCamera}
               style={[styles.retryButton, compact && styles.retryButtonCompact]}
             >
-              <Text style={styles.retryText}>Try again</Text>
+              <Text style={styles.retryText}>{copy.camera.tryAgain}</Text>
             </Tappable>
           ) : null}
         </View>

@@ -17,6 +17,7 @@ import { PlayLayout } from '../../src/hand/PlayLayout';
 import { motionCue, motionPercent, motionTrail } from '../../src/hand/motionCue';
 import { useSignInput } from '../../src/hand/useSignInput';
 import { todayLocal, useProgress } from '../../src/progress/ProgressProvider';
+import { copy } from '../../src/copy/en';
 import XpToast from '../../src/progress/XpToast';
 import { SIGN_IMAGES, fitSign } from '../../src/lib/signImages';
 import { Button } from '../../src/ui/Button';
@@ -232,17 +233,17 @@ export default function HoldItPractice() {
           : colors.yellow;
 
   const holdCueText = holdCue(holdProgress, input.currentGrade?.tier);
-  let status = 'Show your hand';
+  let status: string = copy.practice.showHand;
   if (motion !== null) {
     status = motionCue(motion);
   } else if (holdCueText !== null) {
     status = holdCueText;
   } else if (holdProgress >= 1) {
-    status = 'Got it! ✓';
+    status = copy.practice.gotIt;
   } else if (matched || holdProgress > 0) {
-    status = 'Good, hold it there…';
+    status = copy.practice.holdThere;
   } else if (score > 0) {
-    status = hints.length > 0 ? `Almost! ${hints[0]}` : 'Almost!';
+    status = hints.length > 0 ? copy.practice.almostWithHint(hints[0]!) : copy.practice.almost;
   }
 
   const targetImageSize = narrow
@@ -257,7 +258,7 @@ export default function HoldItPractice() {
           source={SIGN_IMAGES[lesson.letter]}
           style={targetImageSize}
           resizeMode="contain"
-          accessibilityLabel={`${lesson.letter} handshape ${lesson.emoji}`}
+          accessibilityLabel={copy.practice.handshapeA11y(lesson.letter, lesson.emoji)}
         />
         <Text style={[styles.tipText, narrow && styles.tipTextNarrow]}>{lesson.tip}</Text>
       </View>
@@ -267,11 +268,11 @@ export default function HoldItPractice() {
   const statsRow = (
     <View style={styles.statsRow}>
       <View style={[styles.statPill, styles.statStreak]}>
-        <Text style={styles.statLabel}>Streak</Text>
+        <Text style={styles.statLabel}>{copy.practice.streakLabel}</Text>
         <Text style={styles.statValue}>🔥 {streak}</Text>
       </View>
       <View style={[styles.statPill, styles.statBest]}>
-        <Text style={styles.statLabel}>Best time</Text>
+        <Text style={styles.statLabel}>{copy.practice.bestTimeLabel}</Text>
         <Text style={styles.statValue}>
           {bestTotalMs === null ? '—' : `${(bestTotalMs / 1000).toFixed(1)}s`}
         </Text>
@@ -314,18 +315,18 @@ export default function HoldItPractice() {
   const keyboardHint = (
     <Text style={styles.keyboardHint}>
       {motionLetter
-        ? `No camera? Hold the ${lesson.letter} key until it finishes drawing.`
-        : `No camera? Hold the letter's key (like ${lesson.letter}) to simulate a sign.`}
+        ? copy.practice.keyboardHintMotion(lesson.letter)
+        : copy.practice.keyboardHintStatic(lesson.letter)}
     </Text>
   );
 
   const successTitle = motionLetter
-    ? `✅ Perfect ${lesson.letter}! drawn in ${(lastHoldMs / 1000).toFixed(1)}s`
+    ? copy.practice.successMotion(lesson.letter, (lastHoldMs / 1000).toFixed(1))
     : lastExact
-      ? `✅ Perfect ${lesson.letter}! held ${(lastHoldMs / 1000).toFixed(1)}s`
+      ? copy.practice.successStatic(lesson.letter, (lastHoldMs / 1000).toFixed(1))
       : lastLookalike !== null && lastLookalike !== lesson.letter
-        ? `👍 Close! That looked like ${lastLookalike}`
-        : '👍 Close!';
+        ? copy.practice.closeLookalike(lastLookalike)
+        : copy.practice.closeGeneric;
 
   return (
     <View style={styles.screen}>
@@ -357,25 +358,27 @@ export default function HoldItPractice() {
               <Text style={styles.closeHint}>{lastHint}</Text>
             ) : null}
             {!lastExact ? (
-              <Text style={styles.closeCaption}>
-                Counts for XP — sign it exactly to level it up.
-              </Text>
+              <Text style={styles.closeCaption}>{copy.practice.closeXpCaption}</Text>
             ) : null}
             <Text style={styles.closeCaption}>
-              found it in {(lastTotalMs / 1000).toFixed(1)}s
+              {copy.practice.signedIn((lastTotalMs / 1000).toFixed(1))}
             </Text>
-            <Text style={styles.successSub}>Streak: {streak} 🔥</Text>
+            <Text style={styles.successSub}>{copy.practice.streakSub(streak)}</Text>
             {/* One main action; the rest are quieter so the next step is obvious. */}
-            <Button label="Next letter →" onPress={handleNext} />
-            <Button variant="secondary" label="Again" onPress={handleAgain} />
+            <Button label={copy.practice.nextLetter} onPress={handleNext} />
+            <Button variant="secondary" label={copy.practice.again} onPress={handleAgain} />
             {dueCount > 0 ? (
               <Button
                 variant="secondary"
-                label="🧠 Sign from memory"
+                label={copy.practice.signFromMemory}
                 onPress={() => router.push('/review')}
               />
             ) : null}
-            <Button variant="secondary" label="Try Sign Stories" onPress={() => router.push('/story')} />
+            <Button
+              variant="secondary"
+              label={copy.practice.trySignStories}
+              onPress={() => router.push('/story')}
+            />
           </View>
         </View>
       ) : null}
@@ -386,19 +389,21 @@ export default function HoldItPractice() {
             style={[styles.successCard, narrow && styles.successCardNarrow]}
             role="dialog"
             aria-modal
-            aria-label="Time's up"
+            aria-label={copy.practice.timeUpA11y}
           >
             <Text style={[styles.successTitle, narrow && styles.successTitleNarrow]} role="heading" aria-level={2}>
-              ⏰ Time&apos;s up!
+              {copy.practice.timeUpTitle}
             </Text>
             {timeoutLookalike ? (
               <Text style={styles.closeHint}>
-                It looked like {timeoutLookalike}, not {lesson.letter}.
+                {copy.practice.timeoutLookalike(timeoutLookalike, lesson.letter)}
               </Text>
             ) : null}
-            {timeoutHint ? <Text style={styles.closeCaption}>Tip: {timeoutHint}</Text> : null}
-            <Button label="Try again" onPress={handleAgain} />
-            <Button variant="secondary" label="Next letter →" onPress={handleNext} />
+            {timeoutHint ? (
+              <Text style={styles.closeCaption}>{copy.practice.timeoutTip(timeoutHint)}</Text>
+            ) : null}
+            <Button label={copy.practice.tryAgain} onPress={handleAgain} />
+            <Button variant="secondary" label={copy.practice.nextLetter} onPress={handleNext} />
           </View>
         </View>
       ) : null}

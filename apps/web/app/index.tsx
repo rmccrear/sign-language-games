@@ -11,6 +11,7 @@ import {
   type Mastery,
 } from '@sign-language-games/shared';
 import { todayLocal, useProgress } from '../src/progress/ProgressProvider';
+import { copy } from '../src/copy/en';
 import { SIGN_IMAGES, fitSign } from '../src/lib/signImages';
 import { PageScroll } from '../src/nav/PageScroll';
 import { Tappable } from '../src/ui/Tappable';
@@ -27,24 +28,19 @@ import {
 
 /** Tinted badges with dark text: readable at this size, unlike white on a bright fill. */
 const MASTERY_BADGE: Record<Mastery, { label: string; bg: string; fg: string }> = {
-  new: { label: 'new', bg: colors.line, fg: colors.inkSoft },
-  seen: { label: 'seen', bg: colors.blueTint, fg: colors.blueDeep },
-  practiced: { label: 'practiced', bg: colors.coralTint, fg: colors.coralDeep },
-  fluent: { label: 'fluent', bg: colors.tealTint, fg: colors.tealDeep },
+  new: { label: copy.home.mastery.new, bg: colors.line, fg: colors.inkSoft },
+  seen: { label: copy.home.mastery.seen, bg: colors.blueTint, fg: colors.blueDeep },
+  practiced: { label: copy.home.mastery.practiced, bg: colors.coralTint, fg: colors.coralDeep },
+  fluent: { label: copy.home.mastery.fluent, bg: colors.tealTint, fg: colors.tealDeep },
 };
 
 type Game = { href: Href; emoji: string; title: string; desc: string };
 
 const GAMES: Game[] = [
-  { href: '/learn/A', emoji: '📘', title: 'Sign Cards', desc: 'Learn each handshape' },
-  { href: '/practice/A', emoji: '🎯', title: 'Hold It!', desc: 'Sign on webcam to score' },
-  { href: '/story', emoji: '🗺️', title: 'Sign Stories', desc: 'Sign to choose your path' },
-  {
-    href: '/story?mode=spelling',
-    emoji: '🔤',
-    title: 'Spelling Stories',
-    desc: 'Advanced: spell a word',
-  },
+  { href: '/learn/A', emoji: '📘', ...copy.home.games.signCards },
+  { href: '/practice/A', emoji: '🎯', ...copy.home.games.holdIt },
+  { href: '/story', emoji: '🗺️', ...copy.home.games.signStories },
+  { href: '/story?mode=spelling', emoji: '🔤', ...copy.home.games.spellingStories },
 ];
 
 const GRID_GAP = space.sm + space.xxs;
@@ -74,34 +70,34 @@ export default function Home() {
       {/* Stats bar */}
       <View style={styles.statsBar}>
         <View style={styles.levelBlock}>
-          <Text style={styles.levelLabel}>⭐ Level {level.level}</Text>
+          <Text style={styles.levelLabel}>{copy.home.levelLabel(level.level)}</Text>
           <View
             style={styles.barTrack}
             role="progressbar"
-            aria-label={`Level ${level.level} progress`}
+            aria-label={copy.home.levelProgressA11y(level.level)}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={levelPct}
           >
             <View style={[styles.barFill, { width: `${levelPct}%` }]} />
           </View>
-          <Text style={styles.statLabel}>{level.forNext} XP to level {level.level + 1}</Text>
+          <Text style={styles.statLabel}>{copy.home.xpToNext(level.forNext, level.level + 1)}</Text>
         </View>
         <View style={styles.statDivider} />
         <View style={styles.stat}>
           <Text style={styles.statValue}>{progress.xp}</Text>
-          <Text style={styles.statLabel}>XP</Text>
+          <Text style={styles.statLabel}>{copy.home.xpLabel}</Text>
         </View>
         <View style={styles.statDivider} />
         <View style={styles.stat}>
           <Text style={styles.statValue}>🔥 {progress.streak}</Text>
-          <Text style={styles.statLabel}>streak days</Text>
+          <Text style={styles.statLabel}>{copy.home.streakLabel}</Text>
         </View>
       </View>
 
       {/* Games */}
       <Text style={styles.sectionTitle} role="heading" aria-level={2}>
-        🎮 Choose a game
+        {copy.home.chooseGameHeading}
       </Text>
       <View style={styles.grid}>
         {GAMES.map((game) => (
@@ -128,12 +124,12 @@ export default function Home() {
           <Tappable
             style={StyleSheet.flatten([styles.memoryCard, styles.memoryDue])}
             accessibilityRole="link"
-            accessibilityLabel={`From Memory: ${readyCount} sign${readyCount === 1 ? '' : 's'} ready`}
+            accessibilityLabel={copy.home.memoryReadyA11y(readyCount)}
           >
             <View style={styles.modeText}>
-              <Text style={styles.modeTitle}>🧠 From Memory</Text>
+              <Text style={styles.modeTitle}>{copy.home.memoryHeading}</Text>
               <Text style={[styles.modeDesc, styles.modeDescOnFill]}>
-                {`${readyCount} sign${readyCount === 1 ? '' : 's'} ready`}
+                {copy.home.memoryReady(readyCount)}
               </Text>
             </View>
             <Text style={styles.modeArrow} aria-hidden>
@@ -144,20 +140,18 @@ export default function Home() {
       ) : (
         <View style={styles.memoryCard}>
           <View style={styles.modeText}>
-            <Text style={styles.modeTitle}>🧠 From Memory</Text>
+            <Text style={styles.modeTitle}>{copy.home.memoryHeading}</Text>
             {scheduled > 0 ? (
               <>
                 <Text style={styles.modeDesc}>
-                  {summary.nextInDays === 1
-                    ? 'All caught up. Next round tomorrow.'
-                    : `All caught up. Next round in ${summary.nextInDays ?? 1} days.`}
+                  {copy.home.memoryCaughtUp(summary.nextInDays)}
                 </Text>
                 <Link href="/review" style={styles.memoryLink}>
-                  Play a free round
+                  {copy.home.playFreeRound}
                 </Link>
               </>
             ) : (
-              <Text style={styles.modeDesc}>Learn your first signs to open this.</Text>
+              <Text style={styles.modeDesc}>{copy.home.memoryEmpty}</Text>
             )}
           </View>
         </View>
@@ -168,7 +162,7 @@ export default function Home() {
   const deck = (
     <View style={{ width: contentWidth }}>
       <Text style={styles.sectionTitle} role="heading" aria-level={2}>
-        🗂️ Sign Deck
+        {copy.home.signDeckHeading}
       </Text>
         {LETTER_PACKS.map((packLetters, i) => {
           const lessons = lessonsInPack(i);
@@ -183,13 +177,12 @@ export default function Home() {
             return (
               <View key={i} style={styles.lockedPack}>
                 <View style={styles.lockedPackRow}>
-                  <Text style={styles.lockedPackTitle}>🔒 Pack {i + 1}</Text>
+                  <Text style={styles.lockedPackTitle}>{copy.home.lockedPackTitle(i + 1)}</Text>
                   <Text style={styles.lockedPackLetters}>{packLetters.join(' ')}</Text>
                 </View>
                 {prevPack ? (
                   <Text style={styles.lockCaption}>
-                    Unlocks after {MASTERY_HITS.practiced} exact signs of each:{' '}
-                    {prevPack.join(', ')}.
+                    {copy.home.lockedPackCaption(prevPack, MASTERY_HITS.practiced)}
                   </Text>
                 ) : null}
               </View>
@@ -208,16 +201,16 @@ export default function Home() {
               <View style={styles.packHeader}>
                 <View style={styles.packTitleRow}>
                   <Text style={styles.packTitle} role="heading" aria-level={3}>
-                    Pack {i + 1}
+                    {copy.home.packTitle(i + 1)}
                   </Text>
                   {isNewPack ? (
                     <View style={styles.newPill}>
-                      <Text style={styles.newPillText}>🎉 New!</Text>
+                      <Text style={styles.newPillText}>{copy.home.newPill}</Text>
                     </View>
                   ) : null}
                 </View>
                 <Text style={styles.packProgress}>
-                  {`Guided ${practiced}/${packLetters.length} · From memory ${recalled}/${packLetters.length}`}
+                  {copy.home.packProgress(practiced, recalled, packLetters.length)}
                 </Text>
               </View>
 
@@ -232,13 +225,13 @@ export default function Home() {
                         style={StyleSheet.flatten([styles.tile, { width: tileWidth }])}
                         hoverStyle={styles.tileHover}
                         accessibilityRole="link"
-                        accessibilityLabel={`Sign card ${lesson.letter}, ${badge.label}`}
+                        accessibilityLabel={copy.home.signCardA11y(lesson.letter, badge.label)}
                       >
                         <Image
                           source={SIGN_IMAGES[lesson.letter]}
                           style={imageSize}
                           resizeMode="contain"
-                          accessibilityLabel={`${lesson.letter} handshape ${lesson.emoji}`}
+                          accessibilityLabel={copy.home.handshapeA11y(lesson.letter, lesson.emoji)}
                         />
                         <Text style={styles.tileLetter}>{lesson.letter}</Text>
                         <View style={[styles.badge, { backgroundColor: badge.bg }]}>
@@ -261,19 +254,19 @@ export default function Home() {
         👋 ✋ 🤟
       </Text>
       <Text style={styles.title} role="heading" aria-level={1}>
-        Sign Language Games
+        {copy.home.title}
       </Text>
-      <Text style={styles.tagline}>Your hands are the controller</Text>
+      <Text style={styles.tagline}>{copy.home.tagline}</Text>
 
       <View style={twoColumns ? styles.columns : styles.stack}>
         {play}
         {deck}
       </View>
 
-      <Text style={styles.endings}>🏁 Endings collected: {progress.endings.length}</Text>
+      <Text style={styles.endings}>{copy.home.endingsCollected(progress.endings.length)}</Text>
 
       <Link href="/contribute" style={styles.helpLink}>
-        🤝 Help improve Sign Language Games!
+        {copy.home.helpImprove}
       </Link>
     </PageScroll>
   );

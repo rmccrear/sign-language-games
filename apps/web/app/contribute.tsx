@@ -19,6 +19,7 @@ import {
   type SignerFluency,
 } from '@sign-language-games/shared';
 import HandCamera from '../src/hand/HandCamera';
+import { copy } from '../src/copy/en';
 import { PageScroll } from '../src/nav/PageScroll';
 import useTakeRecorder from '../src/contribute/useTakeRecorder';
 import {
@@ -48,18 +49,11 @@ type Step = 'intro' | 'capture';
 
 type Status = { kind: 'success' | 'info' | 'error'; text: string };
 
-const FLUENCY_LABELS: Record<SignerFluency, string> = {
-  fluent: 'Deaf or fluent signer',
-  teacher: 'ASL teacher or interpreter',
-  learning: 'Still learning',
-};
+const FLUENCY_LABELS: Record<SignerFluency, string> = copy.contribute.fluency;
 
 const FLUENCY_ORDER: readonly SignerFluency[] = ['fluent', 'teacher', 'learning'];
 
-const HAND_LABELS: Record<DominantHand, string> = {
-  right: 'Right',
-  left: 'Left',
-};
+const HAND_LABELS: Record<DominantHand, string> = copy.contribute.hand;
 
 const HAND_ORDER: readonly DominantHand[] = ['right', 'left'];
 
@@ -172,7 +166,7 @@ export default function ContributeScreen() {
     if (take === null) {
       setStatus({
         kind: 'error',
-        text: 'Too few frames with a visible hand, try again',
+        text: copy.contribute.tooFewFrames,
       });
       return;
     }
@@ -182,11 +176,11 @@ export default function ContributeScreen() {
 
     const result = await submitTake(take);
     if (result.ok) {
-      setStatus({ kind: 'success', text: 'Sent ✓' });
+      setStatus({ kind: 'success', text: copy.contribute.sent });
     } else {
       setStatus({
         kind: 'info',
-        text: `Saved on this device only (${result.error})`,
+        text: copy.contribute.savedLocalOnly(result.error),
       });
     }
 
@@ -229,7 +223,7 @@ export default function ContributeScreen() {
       >
         <View style={styles.page}>
           <View style={[styles.card, small ? styles.cardSmall : null]}>
-            <Text style={styles.title}>Loading…</Text>
+            <Text style={styles.title}>{copy.contribute.loading}</Text>
           </View>
         </View>
       </PageScroll>
@@ -237,7 +231,7 @@ export default function ContributeScreen() {
   }
 
   const contributingAs =
-    profile.fluency !== undefined ? FLUENCY_LABELS[profile.fluency] : 'signer';
+    profile.fluency !== undefined ? FLUENCY_LABELS[profile.fluency] : copy.contribute.defaultRole;
 
   const reviewing = recorder.phase === 'review';
   // The camera shrinks so that Record, or Save after a take, always stays on screen.
@@ -256,13 +250,17 @@ export default function ContributeScreen() {
   const topLive = recorder.liveScores[0];
   const liveText =
     recorder.handVisible && topLive !== undefined
-      ? `App thinks: ${topLive.letter} ${Math.round(topLive.score * 100)}%`
-      : 'App thinks: —';
+      ? copy.contribute.liveDetected(topLive.letter, Math.round(topLive.score * 100))
+      : copy.contribute.liveNone;
 
   const thoughtText =
     thoughtSummary === null
-      ? 'App thought: nothing'
-      : `App thought: ${thoughtSummary.letter} in ${thoughtSummary.count} of ${recorder.frames.length} frames`;
+      ? copy.contribute.thoughtNone
+      : copy.contribute.thoughtSummary(
+          thoughtSummary.letter,
+          thoughtSummary.count,
+          recorder.frames.length,
+        );
 
   const sessionEntries = ALL_LETTERS.map(
     (l) => [l, sessionCounts[l] ?? 0] as const,
@@ -285,14 +283,12 @@ export default function ContributeScreen() {
         {step === 'intro' ? (
           <View style={[styles.card, small ? styles.cardSmall : null]}>
             <Text style={[styles.title, small ? styles.titleSmall : null]} role="heading" aria-level={1}>
-              Help improve Sign Language Games!
+              {copy.contribute.introTitle}
             </Text>
             <Text
               style={[styles.paragraph, small ? styles.paragraphSmall : null]}
             >
-              We are teaching the app to recognize fingerspelling from real signers. You
-              record a few letters on your webcam (about 2 seconds each,
-              or 4 for J and Z).
+              {copy.contribute.introParagraph}
             </Text>
 
             <Text
@@ -300,24 +296,18 @@ export default function ContributeScreen() {
               role="heading"
               aria-level={2}
             >
-              What we save
+              {copy.contribute.whatWeSaveHeading}
             </Text>
             <View style={styles.bulletList}>
-              <Text style={styles.bullet}>
-                • The positions of 21 points on your hand for each video frame
-              </Text>
-              <Text style={styles.bullet}>
-                • The letter and label you choose, your answers below, and a random anonymous id
-              </Text>
+              <Text style={styles.bullet}>{copy.contribute.whatWeSavePoints}</Text>
+              <Text style={styles.bullet}>{copy.contribute.whatWeSaveMeta}</Text>
             </View>
-            <Text style={styles.privacyLine}>
-              We never save video, photos, your name or your email. You can download your own takes at any time.
-            </Text>
+            <Text style={styles.privacyLine}>{copy.contribute.privacyLine}</Text>
 
             <Text
               style={[styles.question, small ? styles.questionIntroSmall : null]}
             >
-              How do you sign?
+              {copy.contribute.howDoYouSign}
             </Text>
             <View style={styles.pillRow}>
               {FLUENCY_ORDER.map((value) => (
@@ -333,7 +323,7 @@ export default function ContributeScreen() {
             <Text
               style={[styles.question, small ? styles.questionIntroSmall : null]}
             >
-              Which hand do you fingerspell with?
+              {copy.contribute.whichHand}
             </Text>
             <View style={styles.pillRow}>
               {HAND_ORDER.map((value) => (
@@ -358,9 +348,7 @@ export default function ContributeScreen() {
               <View style={[styles.checkbox, consent ? styles.checkboxChecked : null]}>
                 {consent ? <Text style={styles.checkboxMark}>✓</Text> : null}
               </View>
-              <Text style={styles.consentText}>
-                I agree to share hand-point data to help improve the app.
-              </Text>
+              <Text style={styles.consentText}>{copy.contribute.consentText}</Text>
             </Tappable>
 
             <Tappable
@@ -374,7 +362,7 @@ export default function ContributeScreen() {
                 !consent ? styles.primaryButtonDisabled : null,
               ]}
             >
-              <Text style={styles.primaryButtonText}>Start contributing</Text>
+              <Text style={styles.primaryButtonText}>{copy.contribute.startContributing}</Text>
             </Tappable>
           </View>
         ) : (
@@ -389,14 +377,16 @@ export default function ContributeScreen() {
                   numberOfLines={small ? 2 : undefined}
                 >
                   {/* A phone has no room for the banner, so the result goes here. */}
-                  {small && status !== null ? status.text : `Contributing as ${contributingAs}`}
+                  {small && status !== null
+                    ? status.text
+                    : copy.contribute.contributingAs(contributingAs)}
                 </Text>
                 <Tappable
                   onPress={() => setStep('intro')}
                   accessibilityRole="button"
                   style={styles.linkButtonWrap}
                 >
-                  <Text style={styles.linkButton}>Edit my info</Text>
+                  <Text style={styles.linkButton}>{copy.contribute.editMyInfo}</Text>
                 </Tappable>
               </View>
 
@@ -443,7 +433,7 @@ export default function ContributeScreen() {
                         key={l}
                         onPress={() => setLetter(l)}
                         accessibilityRole="button"
-                        accessibilityLabel={`Letter ${l}${recognized ? '' : ', not read by the app yet'}`}
+                        accessibilityLabel={copy.contribute.letterA11y(l, recognized)}
                         aria-pressed={selected}
                         style={[
                           styles.letterButton,
@@ -479,40 +469,35 @@ export default function ContributeScreen() {
                     small ? styles.questionCaptureSmall : null,
                   ]}
                 >
-                  What kind of example is this?
+                  {copy.contribute.whatKindOfExample}
                 </Text>
                 <View
                   style={[styles.pillRow, small ? styles.pillRowTight : null]}
                 >
                   <Pill
                     small={small}
-                    label="Good example"
+                    label={copy.contribute.labelGood}
                     selected={label === 'good'}
                     onPress={() => setLabel('good')}
                   />
                   <Pill
                     small={small}
-                    label="Common mistake"
+                    label={copy.contribute.labelMistake}
                     selected={label === 'mistake'}
                     onPress={() => setLabel('mistake')}
                   />
                   <Pill
                     small={small}
-                    label="Not a sign"
+                    label={copy.contribute.labelNotSign}
                     selected={label === 'not-sign'}
                     onPress={() => setLabel('not-sign')}
                   />
                 </View>
                 {label === 'mistake' && !reviewing ? (
-                  <Text style={styles.caption}>
-                    Show a mistake learners often make for this letter.
-                  </Text>
+                  <Text style={styles.caption}>{copy.contribute.mistakeCaption}</Text>
                 ) : null}
                 {label === 'not-sign' && !reviewing ? (
-                  <Text style={styles.caption}>
-                    Show a hand that should NOT count as any letter: resting, half-formed,
-                    or moving between two letters. The letter above is just the closest one.
-                  </Text>
+                  <Text style={styles.caption}>{copy.contribute.notSignCaption}</Text>
                 ) : null}
               </View>
 
@@ -537,7 +522,7 @@ export default function ContributeScreen() {
                     ) : null}
                     {recorder.phase === 'recording' ? (
                       <View style={styles.recBadge} pointerEvents="none">
-                        <Text style={styles.recBadgeText}>● REC</Text>
+                        <Text style={styles.recBadgeText}>{copy.contribute.recBadge}</Text>
                       </View>
                     ) : null}
                     {recorder.phase === 'recording' ? (
@@ -562,9 +547,7 @@ export default function ContributeScreen() {
                     </Text>
                   )}
                   {isMotionLetter(letter) && !reviewing ? (
-                    <Text style={styles.caption}>
-                      {letter} moves: hold the start shape still, draw the letter once, then stop.
-                    </Text>
+                    <Text style={styles.caption}>{copy.contribute.motionCaption(letter)}</Text>
                   ) : null}
 
                   {reviewing ? (
@@ -576,11 +559,11 @@ export default function ContributeScreen() {
                     >
                       <View style={styles.reviewHeader}>
                         <Text style={styles.panelTitle}>
-                          {`${recorder.frames.length} frames captured`}
+                          {copy.contribute.framesCaptured(recorder.frames.length)}
                         </Text>
                         {recorder.simulated ? (
                           <View style={styles.simTag}>
-                            <Text style={styles.simTagText}>simulated</Text>
+                            <Text style={styles.simTagText}>{copy.contribute.simulatedTag}</Text>
                           </View>
                         ) : null}
                       </View>
@@ -588,9 +571,9 @@ export default function ContributeScreen() {
                       <TextInput
                         value={note}
                         onChangeText={setNote}
-                        placeholder="Note (optional)"
+                        placeholder={copy.contribute.notePlaceholder}
                         placeholderTextColor={colors.inkSoft}
-                        accessibilityLabel="Note (optional)"
+                        accessibilityLabel={copy.contribute.notePlaceholder}
                         maxLength={SAMPLE_LIMITS.maxNote}
                         style={styles.noteInput}
                       />
@@ -609,7 +592,7 @@ export default function ContributeScreen() {
                             saving ? styles.primaryButtonDisabled : null,
                           ]}
                         >
-                          <Text style={styles.primaryButtonText}>Save take</Text>
+                          <Text style={styles.primaryButtonText}>{copy.contribute.saveTake}</Text>
                         </Tappable>
                         <Tappable
                           onPress={() => recorder.discard()}
@@ -620,7 +603,7 @@ export default function ContributeScreen() {
                             small ? styles.reviewButtonSmall : null,
                           ]}
                         >
-                          <Text style={styles.secondaryButtonText}>Discard</Text>
+                          <Text style={styles.secondaryButtonText}>{copy.contribute.discard}</Text>
                         </Tappable>
                       </View>
                     </View>
@@ -640,7 +623,11 @@ export default function ContributeScreen() {
                       ]}
                     >
                       <Text style={styles.primaryButtonText}>
-                        {busy ? 'Recording…' : label === 'not-sign' ? `Record not-a-sign (near ${letter})` : `Record letter ${letter}`}
+                        {busy
+                          ? copy.contribute.recording
+                          : label === 'not-sign'
+                            ? copy.contribute.recordNonSign(letter)
+                            : copy.contribute.recordLetter(letter)}
                       </Text>
                     </Tappable>
                   )}
@@ -649,31 +636,22 @@ export default function ContributeScreen() {
             </View>
 
             {label === 'not-sign' ? (
-              <Text style={styles.caption}>
-                Not a sign: try moving into and out of the letter you picked. If the app
-                confirms a letter, that&apos;s a false positive we can fix.
-              </Text>
+              <Text style={styles.caption}>{copy.contribute.notSignTip}</Text>
             ) : null}
-            <Text style={styles.caption}>
-              Letters without ✓ are ones the app can&apos;t read yet; your examples help
-              teach it.
-            </Text>
-            <Text style={styles.caption}>
-              No camera? Hold A, B, C or D on your keyboard to simulate a hand (for
-              testing).
-            </Text>
+            <Text style={styles.caption}>{copy.contribute.unrecognizedTip}</Text>
+            <Text style={styles.caption}>{copy.contribute.noCameraTip}</Text>
 
             <View style={styles.panel}>
-              <Text style={styles.panelTitle}>{`This session: ${sessionTotal} takes`}</Text>
+              <Text style={styles.panelTitle}>{copy.contribute.thisSession(sessionTotal)}</Text>
               {sessionEntries.length > 0 ? (
                 <Text style={styles.sessionLine}>
                   {sessionEntries.map(([l, count]) => `${l} ×${count}`).join('  ')}
                 </Text>
               ) : (
-                <Text style={styles.caption}>No takes yet this session.</Text>
+                <Text style={styles.caption}>{copy.contribute.noTakesYet}</Text>
               )}
               <Text style={styles.sessionLine}>
-                {`Saved on this device: ${localTakes.length}`}
+                {copy.contribute.savedOnDevice(localTakes.length)}
               </Text>
               <View style={styles.buttonRow}>
                 <Tappable
@@ -681,16 +659,14 @@ export default function ContributeScreen() {
                   accessibilityRole="button"
                   style={[styles.secondaryButton, styles.flexButton]}
                 >
-                  <Text style={styles.secondaryButtonText}>
-                    Download my takes (JSON)
-                  </Text>
+                  <Text style={styles.secondaryButtonText}>{copy.contribute.downloadTakes}</Text>
                 </Tappable>
                 <Tappable
                   onPress={handleClearLocal}
                   accessibilityRole="button"
                   style={[styles.secondaryButton, styles.flexButton]}
                 >
-                  <Text style={styles.secondaryButtonText}>Clear</Text>
+                  <Text style={styles.secondaryButtonText}>{copy.contribute.clear}</Text>
                 </Tappable>
               </View>
             </View>
