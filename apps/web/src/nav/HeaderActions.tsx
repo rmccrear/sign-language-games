@@ -1,7 +1,9 @@
 import { Link } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { FeedbackButton } from '../feedback/FeedbackWidget';
+import { Tappable } from '../ui/Tappable';
+import { colors, fontSize, fontWeight, layout, radius, space } from '../ui/theme';
 
 /** Right side of the header: feedback button plus an optional Home link. */
 export function HeaderActions({ home }: { home: boolean }) {
@@ -10,13 +12,9 @@ export function HeaderActions({ home }: { home: boolean }) {
       <FeedbackButton />
       {home ? (
         <Link href="/" dismissTo asChild>
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel="Home: all games"
-            style={StyleSheet.flatten([styles.home])}
-          >
+          <Tappable accessibilityRole="link" accessibilityLabel="Home: all games" style={styles.home}>
             <Text style={styles.homeText}>🏠 Home</Text>
-          </Pressable>
+          </Tappable>
         </Link>
       ) : null}
     </View>
@@ -27,16 +25,16 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingRight: 8,
+    gap: space.xs,
+    paddingRight: space.sm,
   },
   home: {
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 44,
-    paddingHorizontal: 14,
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
+    minHeight: layout.hit,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.pill,
+    backgroundColor: colors.card,
   },
-  homeText: { color: '#2B2D42', fontSize: 15, fontWeight: '900' },
+  homeText: { color: colors.ink, fontSize: fontSize.md, fontWeight: fontWeight.black },
 });

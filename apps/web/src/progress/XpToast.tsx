@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text } from 'react-native';
 
+import { colors, fontSize, fontWeight, radius, shadow, space } from '../ui/theme';
+
 type XpToastProps = {
   amount: number;
   visible: boolean;
@@ -35,6 +37,7 @@ export default function XpToast({ amount, visible }: XpToastProps) {
   return (
     <Animated.View
       pointerEvents="none"
+      accessibilityLiveRegion="polite"
       style={[styles.toast, { opacity, transform: [{ translateY }] }]}
     >
       <Text style={styles.text}>+{amount} XP</Text>
@@ -45,22 +48,18 @@ export default function XpToast({ amount, visible }: XpToastProps) {
 const styles = StyleSheet.create({
   toast: {
     position: 'absolute',
-    top: 18,
+    top: space.lg,
     alignSelf: 'center',
-    backgroundColor: '#2EC4B6',
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 4,
+    backgroundColor: colors.teal,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.xl,
+    borderRadius: radius.pill,
+    ...shadow.raised,
     zIndex: 10,
   },
   text: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '900',
+    color: colors.ink,
+    fontSize: fontSize.lg,
+    fontWeight: fontWeight.black,
   },
 });

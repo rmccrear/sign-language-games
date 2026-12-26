@@ -1,13 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Image,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import {
   buildReviewQueue,
   getLesson,
@@ -24,8 +17,27 @@ import { motionCue, motionPercent, motionTrail } from '../src/hand/motionCue';
 import { useSignInput } from '../src/hand/useSignInput';
 import { PageScroll } from '../src/nav/PageScroll';
 import { todayLocal, useProgress } from '../src/progress/ProgressProvider';
+import { copy } from '../src/copy/en';
 import XpToast from '../src/progress/XpToast';
 import { SIGN_IMAGES, fitSign } from '../src/lib/signImages';
+import { Button } from '../src/ui/Button';
+import { HintsCard } from '../src/ui/HintsCard';
+import { HoldMeter } from '../src/ui/HoldMeter';
+import { LetterBadge } from '../src/ui/LetterBadge';
+import { Tappable } from '../src/ui/Tappable';
+import {
+  cardStyle,
+  colors,
+  eyebrowStyle,
+  fontSize,
+  fontWeight,
+  layout,
+  lineHeight,
+  linkStyle,
+  radius,
+  shadow,
+  space,
+} from '../src/ui/theme';
 
 /** Seconds to sign a card from memory, counted from when the hand first appears. */
 const ATTEMPT_SECONDS = 10;
@@ -49,12 +61,7 @@ const MARK_GLYPH: Record<CardMark, string> = {
   skipped: '⏭',
 };
 
-const MARK_LABEL: Record<CardMark, string> = {
-  clean: 'from memory',
-  peeked: 'peeked',
-  back: 'comes back',
-  skipped: 'skipped',
-};
+const MARK_LABEL: Record<CardMark, string> = copy.review.marks;
 
 type DoneInfo = {
   title: string;
@@ -63,9 +70,9 @@ type DoneInfo = {
 };
 
 function caughtUpText(nextInDays: number | null): string {
-  if (nextInDays === null) return 'All caught up.';
-  if (nextInDays === 1) return 'All caught up. Next round tomorrow.';
-  return `All caught up. Next round in ${nextInDays} days.`;
+  if (nextInDays === null) return copy.review.caughtUpNone;
+  if (nextInDays === 1) return copy.review.caughtUpTomorrow;
+  return copy.review.caughtUpDays(nextInDays);
 }
 
 type RoundProps = {
@@ -159,7 +166,7 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
       }
       marksRef.current[i] = peeked ? 'peeked' : 'clean';
       setDoneInfo({
-        title: peeked ? `👍 ${card.letter}, with a peek` : `✅ ${card.letter} from memory!`,
+        title: peeked ? copy.review.donePeeked(card.letter) : copy.review.doneClean(card.letter),
         showAnswer: false,
       });
       setPhase('done');
@@ -281,8 +288,8 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
     marksRef.current[i] = peeked ? 'peeked' : 'back';
     setDoneInfo({
       title: card.graded
-        ? `Here is ${card.letter}. It comes back tomorrow.`
-        : `Here is ${card.letter}.`,
+        ? copy.review.missedGraded(card.letter)
+        : copy.review.missedFree(card.letter),
       showAnswer: true,
     });
     setPhase('done');
@@ -318,19 +325,19 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
   if (motion !== null) {
     status = motionCue(motion, showAllHints);
   } else if (closeNote) {
-    status = 'Close! Hold it once more.';
+    status = copy.review.closeHoldAgain;
   } else if (holdCueText !== null) {
     status = holdCueText;
   } else if (!showAllHints) {
-    status = score > 0 ? 'Not yet, adjust your hand' : 'Show your hand';
+    status = score > 0 ? copy.review.adjustHand : copy.review.showHand;
   } else if (holdProgress >= 1) {
-    status = 'Got it! ✓';
+    status = copy.review.gotIt;
   } else if (matched || holdProgress > 0) {
-    status = 'Good, hold it there…';
+    status = copy.review.holdThere;
   } else if (score > 0) {
-    status = firstHint !== undefined ? `Almost! ${firstHint}` : 'Almost!';
+    status = firstHint !== undefined ? copy.review.almostWithHint(firstHint) : copy.review.almost;
   } else {
-    status = 'Show your hand';
+    status = copy.review.showHand;
   }
 
   const motionGood =
@@ -351,13 +358,13 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
   const barColor =
     motion !== null
       ? motionGood
-        ? '#2EC4B6'
-        : '#FFD166'
+        ? colors.teal
+        : colors.yellow
       : matched
-        ? '#2EC4B6'
+        ? colors.teal
         : score > 0
-          ? '#FF6B6B'
-          : '#FFD166';
+          ? colors.coral
+          : colors.yellow;
 
   const peekBlock = (
     <View style={styles.peekInfo}>
@@ -365,7 +372,7 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
         source={SIGN_IMAGES[card.letter]}
         style={answerImageSize}
         resizeMode="contain"
-        accessibilityLabel={`${card.letter} handshape`}
+        accessibilityLabel={copy.review.handshapeA11y(card.letter)}
       />
       {lesson ? (
         <Text style={[styles.tipText, narrow && styles.tipTextNarrow]}>{lesson.tip}</Text>
@@ -374,86 +381,75 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
   );
 
   const peekButton = (
-    <Pressable
-      accessibilityRole="button"
+    <Button
+      variant="accent"
+      grow
+      label={copy.review.peekLabel}
       accessibilityLabel={
-        peeked ? `${card.letter} handshape shown` : `Peek at the handshape for ${card.letter}`
+        peeked ? copy.review.peekShownA11y(card.letter) : copy.review.peekA11y(card.letter)
       }
       disabled={peeked}
       onPress={handlePeek}
-      style={[styles.peekButton, peeked && styles.buttonDisabled]}
-    >
-      <Text style={styles.peekButtonText}>👀 Peek</Text>
-    </Pressable>
+    />
   );
 
   const cardContent =
     phase === 'signing' ? (
       <View style={[styles.card, narrow && styles.cardNarrow]}>
-        <Text style={styles.progressText}>
-          Sign {i + 1} of {n}
-        </Text>
+        <Text style={styles.progressText}>{copy.review.signProgress(i + 1, n)}</Text>
         <View style={styles.badgeRow}>
-          <View style={[styles.letterBadge, narrow && styles.letterBadgeNarrow]}>
-            <Text style={[styles.letterText, narrow && styles.letterTextNarrow]}>
-              {card.letter}
-            </Text>
-          </View>
+          <LetterBadge letter={card.letter} small={narrow} />
         </View>
         <Text style={[styles.memoryText, narrow && styles.tipTextNarrow]}>
-          Sign it from memory
+          {copy.review.signFromMemory}
         </Text>
         {peeked ? peekBlock : null}
         <View style={styles.actionRow}>
           {peekButton}
-          <Pressable
+          <Tappable
             accessibilityRole="button"
-            accessibilityLabel={`Skip ${card.letter}, it stays due`}
+            accessibilityLabel={copy.review.skipA11y(card.letter)}
             onPress={handleSkip}
             style={styles.skipButton}
           >
-            <Text style={styles.skipText}>Skip</Text>
-          </Pressable>
+            <Text style={styles.skipText}>{copy.review.skipLabel}</Text>
+          </Tappable>
         </View>
       </View>
     ) : phase === 'retry' ? (
       <View style={[styles.card, narrow && styles.cardNarrow]}>
-        <Text style={styles.progressText}>
-          Sign {i + 1} of {n}
-        </Text>
+        <Text style={styles.progressText}>{copy.review.signProgress(i + 1, n)}</Text>
         <View style={styles.badgeRow}>
-          <View style={[styles.letterBadge, narrow && styles.letterBadgeNarrow]}>
-            <Text style={[styles.letterText, narrow && styles.letterTextNarrow]}>
-              {card.letter}
-            </Text>
-          </View>
+          <LetterBadge letter={card.letter} small={narrow} />
         </View>
-        <Text style={styles.retryTitle}>Not yet.</Text>
+        <Text style={styles.retryTitle}>{copy.review.retryTitle}</Text>
         {peeked ? peekBlock : null}
         <View style={styles.actionRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Try signing ${card.letter} again`}
+          <Button
+            grow
+            label={copy.review.oneMoreTry}
+            accessibilityLabel={copy.review.tryAgainA11y(card.letter)}
             onPress={handleTryAgain}
-            style={[styles.button, styles.grow, { backgroundColor: '#2EC4B6' }]}
-          >
-            <Text style={styles.buttonText}>One more try</Text>
-          </Pressable>
+          />
           {peekButton}
         </View>
       </View>
     ) : doneInfo !== null ? (
       <View style={[styles.card, narrow && styles.cardNarrow]}>
-        <Text style={[styles.doneTitle, narrow && styles.doneTitleNarrow]}>{doneInfo.title}</Text>
-        {doneInfo.showAnswer ? peekBlock : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={isLast ? 'Finish the round' : 'Next card'}
-          onPress={advance}
-          style={[styles.button, { backgroundColor: '#3A86FF' }]}
+        <Text
+          style={[styles.title, narrow && styles.titleNarrow]}
+          role="heading"
+          aria-level={2}
+          accessibilityLiveRegion="polite"
         >
-          <Text style={styles.buttonText}>{isLast ? 'Finish' : 'Next →'}</Text>
-        </Pressable>
+          {doneInfo.title}
+        </Text>
+        {doneInfo.showAnswer ? peekBlock : null}
+        <Button
+          label={isLast ? copy.review.finish : copy.review.next}
+          accessibilityLabel={isLast ? copy.review.finishA11y : copy.review.nextCardA11y}
+          onPress={advance}
+        />
       </View>
     ) : null;
 
@@ -466,22 +462,12 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
         debug={showDebug}
       >
         {phase === 'signing' ? (
-          <View style={styles.overlay} pointerEvents="none">
-            <View style={styles.holdTrack}>
-              <View
-                style={[
-                  styles.holdFill,
-                  { width: `${pct}%` as `${number}%`, backgroundColor: barColor },
-                ]}
-              />
-            </View>
-            <Text style={styles.statusText}>{status}</Text>
-            {clockRunning ? (
-              <Text style={[styles.timerText, secondsLeft <= 3 && styles.timerTextLow]}>
-                ⏱ {Math.ceil(secondsLeft)}s
-              </Text>
-            ) : null}
-          </View>
+          <HoldMeter
+            percent={pct}
+            barColor={barColor}
+            status={status}
+            secondsLeft={clockRunning ? secondsLeft : null}
+          />
         ) : null}
       </HandCamera>
     </View>
@@ -497,14 +483,7 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
 
   const hintsCard =
     phase === 'signing' && !matched && motion === null && visibleHints.length > 0 ? (
-      <View style={styles.hintsCard}>
-        <Text style={styles.hintsTitle}>Hints</Text>
-        {visibleHints.map((hint, idx) => (
-          <Text key={`${idx}-${hint}`} style={styles.hintItem}>
-            • {hint}
-          </Text>
-        ))}
-      </View>
+      <HintsCard hints={visibleHints} />
     ) : null;
 
   return (
@@ -513,9 +492,7 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
         lead={
           <>
             {queue.mode === 'free' ? (
-              <Text style={styles.freeNote}>
-                Free round: nothing is due, so this doesn&apos;t change your schedule.
-              </Text>
+              <Text style={styles.freeNote}>{copy.review.freeRoundNote}</Text>
             ) : null}
             {cardContent}
           </>
@@ -565,18 +542,15 @@ export default function ReviewScreen() {
       <View style={styles.screen}>
         <PageScroll contentContainerStyle={styles.content}>
           <View style={[styles.card, narrow && styles.cardNarrow]}>
-            <Text style={styles.emptyTitle}>Nothing to review yet</Text>
-            <Text style={styles.emptyText}>
-              Sign a letter exactly 3 times in Hold It! and it shows up here.
+            <Text style={[styles.title, narrow && styles.titleNarrow]} role="heading" aria-level={1}>
+              {copy.review.emptyTitle}
             </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Practice A in Hold It"
+            <Text style={styles.emptyText}>{copy.review.emptyText}</Text>
+            <Button
+              label={copy.review.practiceA}
+              accessibilityLabel={copy.review.practiceAA11y}
               onPress={() => router.push('/practice/A')}
-              style={[styles.button, { backgroundColor: '#2EC4B6' }]}
-            >
-              <Text style={styles.buttonText}>Practice A</Text>
-            </Pressable>
+            />
           </View>
         </PageScroll>
       </View>
@@ -589,8 +563,8 @@ export default function ReviewScreen() {
       <View style={styles.screen}>
         <PageScroll contentContainerStyle={styles.content}>
           <View style={[styles.card, narrow && styles.cardNarrow]}>
-            <Text style={[styles.summaryTitle, narrow && styles.summaryTitleNarrow]}>
-              Round done! 🎉
+            <Text style={[styles.title, narrow && styles.titleNarrow]} role="heading" aria-level={1}>
+              {copy.review.roundDone}
             </Text>
             <View style={styles.tiles}>
               {queue.cards.map((c, idx) => {
@@ -608,34 +582,28 @@ export default function ReviewScreen() {
                 );
               })}
             </View>
+            {/* One main action: another round while signs are ready, otherwise the stories. */}
             {summary.dueCount > 0 ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Start another review round"
+              <Button
+                label={copy.review.playAnotherRound}
+                accessibilityLabel={copy.review.anotherRoundA11y}
                 onPress={handleAnotherRound}
-                style={[styles.button, { backgroundColor: '#2EC4B6' }]}
-              >
-                <Text style={styles.buttonText}>More ready. Another round?</Text>
-              </Pressable>
+              />
             ) : (
               <Text style={styles.caughtUpText}>{caughtUpText(summary.nextInDays)}</Text>
             )}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Play Sign Stories"
+            <Button
+              variant={summary.dueCount > 0 ? 'secondary' : 'primary'}
+              label={copy.review.signStories}
+              accessibilityLabel={copy.review.playSignStoriesA11y}
               onPress={() => router.push('/story')}
-              style={[styles.button, { backgroundColor: '#FFD166' }]}
-            >
-              <Text style={[styles.buttonText, styles.darkText]}>Sign Stories</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Go to Home"
+            />
+            <Button
+              variant="secondary"
+              label={copy.review.home}
+              accessibilityLabel={copy.review.goHomeA11y}
               onPress={() => router.replace('/')}
-              style={[styles.button, { backgroundColor: '#2B2D42' }]}
-            >
-              <Text style={styles.buttonText}>Home</Text>
-            </Pressable>
+            />
           </View>
         </PageScroll>
       </View>
@@ -654,288 +622,112 @@ export default function ReviewScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#FFF9EC',
-  },
+  screen: { flex: 1, backgroundColor: colors.bg },
   content: {
-    padding: 20,
-    paddingBottom: 32,
-    gap: 16,
+    padding: layout.pagePad,
+    paddingBottom: space.xxxl,
+    gap: space.lg,
   },
   card: {
+    ...cardStyle,
     width: '100%',
     maxWidth: 640,
     alignSelf: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 18,
-    gap: 14,
-    shadowColor: '#2B2D42',
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    padding: space.xl,
+    gap: space.md,
   },
-  cardNarrow: {
-    padding: 14,
-    gap: 10,
-  },
-  progressText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#8A7A66',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    textAlign: 'center',
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-  },
-  letterBadge: {
-    width: 96,
-    height: 96,
-    borderRadius: 20,
-    backgroundColor: '#FF6B6B',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  letterBadgeNarrow: {
-    width: 64,
-    height: 64,
-    borderRadius: 16,
-  },
-  letterText: {
-    fontSize: 56,
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-  letterTextNarrow: {
-    fontSize: 38,
-  },
+  cardNarrow: { padding: space.lg, gap: space.sm },
+  progressText: { ...eyebrowStyle, textAlign: 'center' },
+  badgeRow: { flexDirection: 'row', justifyContent: 'center' },
   memoryText: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#8A7A66',
+    fontSize: fontSize.lg,
+    fontWeight: fontWeight.bold,
+    color: colors.inkSoft,
     textAlign: 'center',
   },
-  peekInfo: {
-    alignItems: 'center',
-    gap: 8,
-  },
+  peekInfo: { alignItems: 'center', gap: space.sm },
   tipText: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#2B2D42',
-    lineHeight: 24,
+    fontSize: fontSize.lg,
+    fontWeight: fontWeight.medium,
+    color: colors.ink,
+    lineHeight: lineHeight.lg,
     textAlign: 'center',
   },
-  tipTextNarrow: {
-    fontSize: 15,
-    lineHeight: 21,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  peekButton: {
-    flex: 1,
-    minHeight: 56,
-    borderRadius: 20,
-    backgroundColor: '#FFD166',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-  },
-  peekButtonText: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#2B2D42',
-  },
-  buttonDisabled: {
-    opacity: 0.45,
-  },
+  tipTextNarrow: { fontSize: fontSize.md, lineHeight: lineHeight.md },
+  actionRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   skipButton: {
-    minHeight: 56,
-    paddingHorizontal: 12,
+    minHeight: layout.button,
+    minWidth: layout.hit,
+    paddingHorizontal: space.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  skipText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#8A7A66',
-    textDecorationLine: 'underline',
-  },
-  button: {
-    minHeight: 56,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-  },
-  buttonText: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-  grow: {
-    flex: 1,
-  },
+  skipText: { ...linkStyle, fontSize: fontSize.md, color: colors.inkSoft },
   retryTitle: {
-    fontSize: 22,
-    fontWeight: '900',
-    color: '#2B2D42',
+    fontSize: fontSize.h2,
+    fontWeight: fontWeight.black,
+    color: colors.ink,
     textAlign: 'center',
   },
-  doneTitle: {
-    fontSize: 26,
-    fontWeight: '900',
-    color: '#2B2D42',
+  title: {
+    fontSize: fontSize.h1,
+    fontWeight: fontWeight.black,
+    color: colors.ink,
     textAlign: 'center',
   },
-  doneTitleNarrow: {
-    fontSize: 22,
-  },
+  titleNarrow: { fontSize: fontSize.h2 },
   cameraCard: {
-    borderRadius: 20,
+    borderRadius: radius.xl,
     overflow: 'hidden',
-    backgroundColor: '#2B2D42',
+    backgroundColor: colors.night,
     alignItems: 'center',
-    shadowColor: '#2B2D42',
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 4,
-  },
-  overlay: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    padding: 16,
-    gap: 10,
-  },
-  holdTrack: {
-    height: 18,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.35)',
-    overflow: 'hidden',
-  },
-  holdFill: {
-    height: '100%',
-    borderRadius: 20,
-  },
-  statusText: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    textAlign: 'center',
-  },
-  timerText: {
-    marginTop: 4,
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    textAlign: 'center',
-  },
-  timerTextLow: {
-    color: '#FF6B6B',
-  },
-  hintsCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 16,
-    gap: 6,
-    borderWidth: 2,
-    borderColor: '#FFE7B0',
-  },
-  hintsTitle: {
-    fontSize: 15,
-    fontWeight: '900',
-    color: '#FF6B6B',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
-  hintItem: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#2B2D42',
-    lineHeight: 22,
+    ...shadow.card,
   },
   freeNote: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#8A7A66',
-    backgroundColor: '#FFF1C9',
-    borderRadius: 16,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.medium,
+    color: colors.inkSoft,
+    backgroundColor: colors.yellowTint,
+    borderRadius: radius.lg,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.lg,
     textAlign: 'center',
-  },
-  summaryTitle: {
-    fontSize: 26,
-    fontWeight: '900',
-    color: '#2B2D42',
-    textAlign: 'center',
-  },
-  summaryTitleNarrow: {
-    fontSize: 22,
   },
   tiles: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: space.sm,
     justifyContent: 'center',
   },
   tile: {
-    width: 84,
-    borderRadius: 16,
-    backgroundColor: '#FFF9EC',
-    paddingVertical: 10,
+    width: 88,
+    borderRadius: radius.lg,
+    backgroundColor: colors.bg,
+    paddingVertical: space.sm,
     alignItems: 'center',
-    gap: 2,
+    gap: space.xxs,
     borderWidth: 2,
-    borderColor: '#FFE7B0',
+    borderColor: colors.yellowSoft,
   },
-  tileLetter: {
-    fontSize: 26,
-    fontWeight: '900',
-    color: '#2B2D42',
-  },
-  tileMark: {
-    fontSize: 20,
-  },
+  tileLetter: { fontSize: fontSize.h1, fontWeight: fontWeight.black, color: colors.ink },
+  tileMark: { fontSize: fontSize.xl },
   tileLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#8A7A66',
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
+    fontSize: fontSize.micro,
+    fontWeight: fontWeight.bold,
+    color: colors.inkSoft,
     textAlign: 'center',
   },
   caughtUpText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#8A7A66',
-    textAlign: 'center',
-  },
-  darkText: {
-    color: '#2B2D42',
-  },
-  emptyTitle: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#2B2D42',
+    fontSize: fontSize.md,
+    fontWeight: fontWeight.bold,
+    color: colors.inkSoft,
     textAlign: 'center',
   },
   emptyText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#8A7A66',
+    fontSize: fontSize.md,
+    fontWeight: fontWeight.medium,
+    color: colors.inkSoft,
     textAlign: 'center',
-    lineHeight: 22,
+    lineHeight: lineHeight.md,
   },
 });

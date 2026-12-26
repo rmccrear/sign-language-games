@@ -2,10 +2,11 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { PageScroll } from '../nav/PageScroll';
+import { colors, layout, space } from '../ui/theme';
 
 const HEADER = 64;
-const PAD = 20;
-const GAP = 16;
+const PAD = layout.pagePad;
+const GAP = space.lg;
 
 export type PlayLayoutProps = { lead: ReactNode; camera: ReactNode; extra?: ReactNode };
 
@@ -76,6 +77,6 @@ export function PlayLayout({ lead, camera, extra }: PlayLayoutProps) {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#FFF9EC' },
-  scrollContent: { padding: PAD, paddingBottom: 32 },
+  page: { flex: 1, backgroundColor: colors.bg },
+  scrollContent: { padding: PAD, paddingBottom: space.xxxl },
 });

@@ -3,6 +3,7 @@ import { Animated, StyleSheet, Text, View } from 'react-native';
 import type { SignLetter } from '@sign-language-games/shared';
 import { prefersReducedMotion } from './LetterBurst';
 import { SignImage } from '../lib/SignImage';
+import { colors, fontSize, fontWeight, radius, space } from '../ui/theme';
 
 export type SpellWordProps = {
   word: string;
@@ -17,14 +18,14 @@ export type SpellWordProps = {
   compact?: boolean;
 };
 
-const COLOR_DONE_EXACT = '#2EC4B6';
-const COLOR_DONE_CLOSE = '#FFD166';
-const COLOR_IDLE_BG = '#F6F1E7';
-const COLOR_IDLE_BORDER = '#E7DCC6';
-const COLOR_IDLE_TEXT = '#8A7F70';
-const COLOR_NEXT_BG = '#FFFFFF';
-const COLOR_TEXT_LIGHT = '#FFFFFF';
-const COLOR_TEXT_DARK = '#2B2D42';
+const COLOR_DONE_EXACT = colors.teal;
+const COLOR_DONE_CLOSE = colors.yellow;
+const COLOR_IDLE_BG = colors.bg;
+const COLOR_IDLE_BORDER = colors.line;
+const COLOR_IDLE_TEXT = colors.inkSoft;
+const COLOR_NEXT_BG = colors.card;
+/** Ink on both done colours: white on teal is too faint to read. */
+const COLOR_TEXT_DONE = colors.ink;
 
 export function SpellWord({
   word,
@@ -100,21 +101,22 @@ function LetterTile({
     ]).start();
   }, [isDone, pop]);
 
-  let backgroundColor = COLOR_IDLE_BG;
-  let borderColor = COLOR_IDLE_BORDER;
+  let backgroundColor: string = COLOR_IDLE_BG;
+  let borderColor: string = COLOR_IDLE_BORDER;
   let borderWidth = 2;
-  let textColor = COLOR_IDLE_TEXT;
+  let textColor: string = COLOR_IDLE_TEXT;
 
   if (isDone) {
     const exact = tier === 'exact';
     backgroundColor = exact ? COLOR_DONE_EXACT : COLOR_DONE_CLOSE;
     borderColor = exact ? COLOR_DONE_EXACT : COLOR_DONE_CLOSE;
-    textColor = exact ? COLOR_TEXT_LIGHT : COLOR_TEXT_DARK;
+    textColor = COLOR_TEXT_DONE;
   } else if (isNext) {
     backgroundColor = COLOR_NEXT_BG;
     borderColor = accent;
     borderWidth = 3;
-    textColor = accent;
+    // The accent stays on the border; ink keeps the letter readable on every accent.
+    textColor = colors.ink;
   }
 
   return (
@@ -135,7 +137,7 @@ function LetterTile({
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    gap: 6,
+    gap: space.xs + space.xxs,
     flexWrap: 'wrap',
     alignItems: 'center',
   },
@@ -145,7 +147,7 @@ const styles = StyleSheet.create({
   tile: {
     width: 34,
     height: 40,
-    borderRadius: 10,
+    borderRadius: radius.md,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
@@ -155,8 +157,8 @@ const styles = StyleSheet.create({
     height: 34,
   },
   tileText: {
-    fontSize: 20,
-    fontWeight: '900',
+    fontSize: fontSize.xl,
+    fontWeight: fontWeight.black,
   },
   tileTextCompact: {
     fontSize: 17,
@@ -171,8 +173,8 @@ const styles = StyleSheet.create({
     marginLeft: 0,
   },
   hintCaption: {
-    fontSize: 10,
-    fontWeight: '800',
+    fontSize: fontSize.micro,
+    fontWeight: fontWeight.bold,
     color: COLOR_IDLE_TEXT,
     marginTop: 2,
   },

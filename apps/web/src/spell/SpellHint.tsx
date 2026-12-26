@@ -1,14 +1,12 @@
 import type { JSX } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { LESSONS, type SignLetter } from '@sign-language-games/shared';
 import { SignImage } from '../lib/SignImage';
 import { fitSign } from '../lib/signImages';
+import { Button } from '../ui/Button';
+import { Tappable } from '../ui/Tappable';
+import { colors, fontSize, fontWeight, layout, lineHeight, radius, space } from '../ui/theme';
 
-const INK = '#2B2D42';
-const MUTED = '#8A7F70';
-const CARD_BG = '#FFF3D0';
-const CARD_BORDER = '#FFD166';
-const BUTTON_BG = '#3A86FF';
 
 const PICTURE_BOX_WIDTH = 76;
 const PICTURE_MAX = 72;
@@ -65,39 +63,32 @@ export function SpellHint({
     return (
       <View style={[styles.card, styles.closedCard]}>
         <Text style={styles.hintText}>{troubleText}</Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={onOpen}
-          style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
-        >
-          <Text style={styles.buttonText}>💡 Hint</Text>
-        </Pressable>
+        <Button variant="accent" size="md" label="💡 Hint" onPress={onOpen} />
       </View>
     );
   }
 
   const closeButton =
     !bare && onClose ? (
-      <Pressable
+      <Tappable
         accessibilityRole="button"
         accessibilityLabel="Close the hint"
         onPress={onClose}
         style={styles.closeButton}
       >
         <Text style={styles.closeText}>✕</Text>
-      </Pressable>
+      </Tappable>
     ) : null;
   const heldBack = letters.filter((l) => hidden.includes(l));
   const peekButton =
     heldBack.length > 0 && !bare && onPeek ? (
-      <Pressable
-        accessibilityRole="button"
+      <Button
+        variant="secondary"
+        size="md"
         accessibilityLabel={`Show the ${heldBack.join(', ')} handshape ${heldBack.length === 1 ? 'picture' : 'pictures'}`}
         onPress={onPeek}
-        style={({ pressed }) => [styles.peekButton, pressed && styles.buttonPressed]}
-      >
-        <Text style={styles.peekButtonText}>{heldBack.length === 1 ? '👀 Peek at the picture' : '👀 Peek at the pictures'}</Text>
-      </Pressable>
+        label={heldBack.length === 1 ? '👀 Peek at the picture' : '👀 Peek at the pictures'}
+      />
     ) : null;
 
   if (single && first !== undefined) {
@@ -168,140 +159,75 @@ export function SpellHint({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: CARD_BG,
-    borderColor: CARD_BORDER,
+    backgroundColor: colors.yellowTint,
+    borderColor: colors.yellow,
     borderWidth: 2,
-    borderRadius: 20,
-    padding: 12,
-    gap: 10,
+    borderRadius: radius.xl,
+    padding: space.md,
+    gap: space.sm,
   },
-  cardWithClose: {
-    paddingRight: 48,
-  },
+  cardWithClose: { paddingRight: 48 },
   closeButton: {
     position: 'absolute',
     top: 2,
     right: 2,
-    width: 44,
-    height: 44,
+    width: layout.hit,
+    height: layout.hit,
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: radius.pill,
     zIndex: 1,
   },
-  closeText: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: INK,
-  },
-  tileBare: {
-    width: BARE_TILE_PICTURE_MAX + 6,
-  },
+  closeText: { fontSize: fontSize.lg, fontWeight: fontWeight.black, color: colors.ink },
+  tileBare: { width: BARE_TILE_PICTURE_MAX + 6 },
   tilePictureBoxBare: {
     width: BARE_TILE_PICTURE_MAX + 6,
     height: BARE_TILE_PICTURE_MAX + 2,
   },
-  bare: {
-    gap: 10,
-  },
-  peekButton: {
-    minHeight: 44,
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: CARD_BORDER,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-  },
-  peekButtonText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: INK,
-  },
-  closedCard: {
-    alignItems: 'center',
-  },
+  bare: { gap: space.sm },
+  closedCard: { alignItems: 'center' },
   hintText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: MUTED,
+    fontSize: fontSize.xs,
+    fontWeight: fontWeight.medium,
+    color: colors.inkSoft,
     textAlign: 'center',
   },
-  button: {
-    backgroundColor: BUTTON_BG,
-    borderRadius: 14,
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-    alignItems: 'center',
-  },
-  buttonPressed: {
-    opacity: 0.8,
-  },
-  buttonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   pictureBox: {
     width: PICTURE_BOX_WIDTH,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pictureBoxBare: {
-    width: BARE_PICTURE_MAX + 4,
-  },
-  tipBare: {
-    lineHeight: 17,
-  },
-  textColumn: {
-    flex: 1,
-    gap: 2,
-  },
-  letterTitle: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: INK,
-  },
+  pictureBoxBare: { width: BARE_PICTURE_MAX + 4 },
+  tipBare: { lineHeight: lineHeight.xs },
+  textColumn: { flex: 1, gap: space.xxs },
+  letterTitle: { fontSize: fontSize.md, fontWeight: fontWeight.black, color: colors.ink },
   tip: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: INK,
+    fontSize: fontSize.tight,
+    fontWeight: fontWeight.medium,
+    color: colors.ink,
     lineHeight: 18,
   },
   mistake: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: MUTED,
+    fontSize: fontSize.xs,
+    fontWeight: fontWeight.medium,
+    color: colors.inkSoft,
     lineHeight: 16,
   },
   tiles: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 8,
+    gap: space.sm,
   },
-  tile: {
-    alignItems: 'center',
-    gap: 2,
-  },
+  tile: { alignItems: 'center', gap: space.xxs },
   tilePictureBox: {
     width: TILE_PICTURE_BOX_WIDTH,
     height: TILE_PICTURE_BOX_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tileLetter: {
-    fontSize: TILE_LETTER_FONT_SIZE,
-    fontWeight: '900',
-    color: INK,
-  },
+  tileLetter: { fontSize: TILE_LETTER_FONT_SIZE, fontWeight: fontWeight.black, color: colors.ink },
 });
 
 export default SpellHint;

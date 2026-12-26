@@ -6,25 +6,20 @@ import {
   type SpellingGenreId,
   type StoryMode,
 } from '@sign-language-games/shared';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { PageScroll } from '../nav/PageScroll';
+import { copy } from '../copy/en';
+import { Tappable } from '../ui/Tappable';
+import { colors, fontSize, fontWeight, layout, lineHeight, radius, shadow, space } from '../ui/theme';
 
-const COLORS = {
-  bg: '#FFF9EC',
-  ink: '#2B2D42',
-  card: '#FFFFFF',
-  muted: '#8A7F70',
-  advanced: '#FFD166',
-  creamBorder: '#F0E4CC',
-};
-
+/** One colour per story, on the card's edge. Never used for text. */
 const ACCENTS: Record<SpellingGenreId, string> = {
-  adventure: '#FB8500',
-  fantasy: '#2EC4B6',
-  space: '#3A86FF',
-  mystery: '#FFD166',
-  spooky: '#9B5DE5',
-  everyday: '#FF6B6B',
+  adventure: colors.orange,
+  fantasy: colors.teal,
+  space: colors.blue,
+  mystery: colors.yellow,
+  spooky: colors.purple,
+  everyday: colors.coral,
 };
 
 export type GenrePickerProps = {
@@ -59,36 +54,31 @@ function StoryCard({
 }: StoryCardProps) {
   const found = endingIds ? endingIds.filter((ending) => endings.includes(ending)).length : 0;
   const label = endingIds
-    ? `${title}: ${blurb} ${found} of ${endingIds.length} endings found`
-    : `${title}: ${blurb}`;
+    ? copy.genrePicker.cardA11yWithEndings(title, blurb, found, endingIds.length)
+    : copy.genrePicker.cardA11y(title, blurb);
 
   return (
-    <Pressable
+    <Tappable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) =>
-        StyleSheet.flatten([
-          styles.card,
-          compact && styles.cardCompact,
-          { borderColor },
-          pressed && styles.cardPressed,
-        ])
-      }
+      style={[styles.card, compact && styles.cardCompact, { borderColor }]}
     >
-      <Text style={compact ? styles.emojiCompact : styles.emoji}>{emoji}</Text>
+      <Text style={compact ? styles.emojiCompact : styles.emoji} aria-hidden>
+        {emoji}
+      </Text>
       <View style={styles.body}>
         <View style={styles.titleRow}>
           <Text style={styles.cardTitle}>{title}</Text>
           {endingIds ? (
             <Text style={styles.endings}>
-              🏁 {found}/{endingIds.length} endings
+              {copy.genrePicker.endings(found, endingIds.length)}
             </Text>
           ) : null}
         </View>
         <Text style={styles.blurb}>{blurb}</Text>
       </View>
-    </Pressable>
+    </Tappable>
   );
 }
 
@@ -102,16 +92,13 @@ type ModeTabProps = {
 
 function ModeTab({ label, selected, pill = false, onSelect }: ModeTabProps) {
   return (
-    <Pressable
+    <Tappable
       accessibilityRole="tab"
       aria-selected={selected}
       onPress={() => {
         if (!selected) onSelect();
       }}
-      style={StyleSheet.flatten([
-        styles.tab,
-        selected ? styles.tabSelected : styles.tabUnselected,
-      ])}
+      style={[styles.tab, selected ? styles.tabSelected : styles.tabUnselected]}
     >
       <Text
         style={StyleSheet.flatten([
@@ -123,10 +110,10 @@ function ModeTab({ label, selected, pill = false, onSelect }: ModeTabProps) {
       </Text>
       {pill ? (
         <View style={styles.pill}>
-          <Text style={styles.pillText}>Advanced</Text>
+          <Text style={styles.pillText}>{copy.genrePicker.advancedPill}</Text>
         </View>
       ) : null}
-    </Pressable>
+    </Tappable>
   );
 }
 
@@ -166,20 +153,18 @@ export function GenrePicker({ mode, endings, onPick, onMode }: GenrePickerProps)
         }));
 
   const subtitle =
-    mode === 'spelling'
-      ? 'Pick a story. Spell a whole word to choose what happens.'
-      : 'Pick a story. Sign one letter to choose what happens.';
+    mode === 'spelling' ? copy.genrePicker.subtitleSpelling : copy.genrePicker.subtitleLetters;
 
   return (
     <PageScroll style={styles.root} contentContainerStyle={styles.scroll}>
-      <View role="tablist" style={styles.tablist}>
+      <View role="tablist" aria-label={copy.genrePicker.tablistA11y} style={styles.tablist}>
         <ModeTab
-          label="🗺️ Sign a letter"
+          label={copy.genrePicker.tabLetters}
           selected={mode === 'letters'}
           onSelect={() => onMode('letters')}
         />
         <ModeTab
-          label="🔤 Spell a word"
+          label={copy.genrePicker.tabSpelling}
           selected={mode === 'spelling'}
           pill={!compact}
           onSelect={() => onMode('spelling')}
@@ -206,33 +191,33 @@ export function GenrePicker({ mode, endings, onPick, onMode }: GenrePickerProps)
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { padding: 16, paddingBottom: 32, alignItems: 'center' },
+  root: { flex: 1, backgroundColor: colors.bg },
+  scroll: { padding: layout.pagePadNarrow, paddingBottom: space.xxxl, alignItems: 'center' },
 
-  tablist: { flexDirection: 'row', gap: 8, width: '100%', maxWidth: 760 },
+  tablist: { flexDirection: 'row', gap: space.sm, width: '100%', maxWidth: 760 },
   tab: {
     flex: 1,
-    minHeight: 48,
-    borderRadius: 16,
+    minHeight: layout.button,
+    borderRadius: radius.lg,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 8,
+    gap: space.sm,
+    paddingHorizontal: space.sm,
   },
-  tabSelected: { backgroundColor: COLORS.ink, borderColor: COLORS.ink },
-  tabUnselected: { backgroundColor: COLORS.card, borderColor: COLORS.creamBorder },
-  tabText: { fontSize: 15, fontWeight: '900', textAlign: 'center' },
-  tabTextOn: { color: '#FFFFFF' },
-  tabTextOff: { color: COLORS.ink },
+  tabSelected: { backgroundColor: colors.ink, borderColor: colors.ink },
+  tabUnselected: { backgroundColor: colors.card, borderColor: colors.line },
+  tabText: { fontSize: fontSize.md, fontWeight: fontWeight.black, textAlign: 'center' },
+  tabTextOn: { color: colors.onDark },
+  tabTextOff: { color: colors.ink },
 
   subtitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.muted,
-    marginTop: 10,
-    marginBottom: 12,
+    fontSize: fontSize.md,
+    fontWeight: fontWeight.medium,
+    color: colors.inkSoft,
+    marginTop: space.md,
+    marginBottom: space.md,
     textAlign: 'center',
   },
 
@@ -241,44 +226,49 @@ const styles = StyleSheet.create({
     maxWidth: 760,
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 14,
+    gap: space.md,
   },
-  gridCompact: { gap: 10 },
+  gridCompact: { gap: space.sm },
   card: {
     flexGrow: 1,
     flexBasis: 300,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
-    backgroundColor: COLORS.card,
-    borderRadius: 20,
+    gap: space.lg,
+    backgroundColor: colors.card,
+    borderRadius: radius.xl,
     borderWidth: 3,
-    padding: 18,
+    padding: space.lg,
+    ...shadow.card,
   },
-  cardCompact: { gap: 12, padding: 12 },
-  cardPressed: { opacity: 0.7 },
+  cardCompact: { gap: space.md, padding: space.md },
   emoji: { fontSize: 44 },
-  emojiCompact: { fontSize: 34 },
-  body: { flex: 1, gap: 4 },
+  emojiCompact: { fontSize: fontSize.display },
+  body: { flex: 1, gap: space.xs },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: space.sm,
   },
-  cardTitle: { fontSize: 20, fontWeight: '900', color: COLORS.ink, flexShrink: 1 },
+  cardTitle: { fontSize: fontSize.xl, fontWeight: fontWeight.black, color: colors.ink, flexShrink: 1 },
   endings: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: COLORS.ink,
+    fontSize: fontSize.xs,
+    fontWeight: fontWeight.bold,
+    color: colors.ink,
     marginLeft: 'auto',
   },
-  blurb: { fontSize: 14, lineHeight: 20, fontWeight: '600', color: COLORS.muted },
-  pill: {
-    backgroundColor: COLORS.advanced,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
+  blurb: {
+    fontSize: fontSize.sm,
+    lineHeight: lineHeight.sm,
+    fontWeight: fontWeight.medium,
+    color: colors.inkSoft,
   },
-  pillText: { fontSize: 11, fontWeight: '800', color: COLORS.ink },
+  pill: {
+    backgroundColor: colors.yellow,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xxs,
+  },
+  pillText: { fontSize: fontSize.micro, fontWeight: fontWeight.bold, color: colors.ink },
 });

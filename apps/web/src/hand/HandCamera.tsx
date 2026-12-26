@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import type { ViewStyle } from 'react-native';
 import { loadView } from '@sign-language-games/shared';
 import type { HandLandmarks } from './useHandTracker';
@@ -11,6 +11,9 @@ import {
   useHandTrackerLoad,
 } from './useHandTracker';
 import { useWebcam } from './useWebcam';
+import { copy } from '../copy/en';
+import { Tappable } from '../ui/Tappable';
+import { colors, fontSize, fontWeight, layout, radius, space } from '../ui/theme';
 
 export type HandCameraProps = {
   onHand?: (hand: HandLandmarks | null, handedness: 'Left' | 'Right' | null) => void;
@@ -30,15 +33,15 @@ export type HandCameraProps = {
 type Highlight = 'none' | 'good' | 'bad';
 
 const BORDER_COLORS: Record<Highlight, string> = {
-  none: '#94A3B8',
-  good: '#34D399',
-  bad: '#FF7A6B',
+  none: colors.nightLine,
+  good: colors.good,
+  bad: colors.bad,
 };
 
 const SKELETON_COLORS: Record<Highlight, string> = {
-  none: '#7DD3FC',
-  good: '#34D399',
-  bad: '#FF7A6B',
+  none: colors.skeleton,
+  good: colors.good,
+  bad: colors.bad,
 };
 
 /** Webcam video is 640x480 (4:3) — keep the container and canvas in the same space. */
@@ -82,10 +85,8 @@ export function HandCamera(props: HandCameraProps) {
   if (Platform.OS !== 'web') {
     return (
       <View style={styles.nativeCard}>
-        <Text style={styles.nativeTitle}>Webcam practice works in the web version</Text>
-        <Text style={styles.nativeBody}>
-          Open this activity in a browser to practice signs with your camera.
-        </Text>
+        <Text style={styles.nativeTitle}>{copy.camera.nativeTitle}</Text>
+        <Text style={styles.nativeBody}>{copy.camera.nativeBody}</Text>
       </View>
     );
   }
@@ -221,7 +222,7 @@ function WebHandCamera({
     // Motion trail: drawn even when the hand is briefly missing, so an
     // in-progress J/Z stroke stays visible between dropped frames.
     if (trail && trail.length >= 2) {
-      ctx.strokeStyle = '#FFD166';
+      ctx.strokeStyle = colors.yellow;
       ctx.lineWidth = 10;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -265,25 +266,23 @@ function WebHandCamera({
   const compact = size != null && size < 200;
 
   const statusText = (() => {
-    if (cameraStatus === 'requesting') return 'Starting camera…';
+    if (cameraStatus === 'requesting') return copy.camera.startingCamera;
     if (cameraStatus === 'denied') {
       // The small frame in Sign Stories has no room for the full sentence.
       return compact
-        ? 'Camera is blocked. Allow it in your browser.'
-        : (cameraError ?? 'Camera permission denied.');
+        ? copy.camera.cameraBlockedCompact
+        : (cameraError ?? copy.camera.cameraDeniedFallback);
     }
     if (cameraStatus === 'unsupported') {
-      return cameraError ?? 'Webcam is not supported in this browser.';
+      return cameraError ?? copy.camera.cameraUnsupportedFallback;
     }
-    if (cameraStatus === 'error') return cameraError ?? 'Could not start the camera.';
+    if (cameraStatus === 'error') return cameraError ?? copy.camera.cameraErrorFallback;
 
     if (cameraStatus === 'ready') {
-      if (trackerStatus === 'error') return trackerError ?? 'Could not load hand tracking.';
+      if (trackerStatus === 'error') return trackerError ?? copy.camera.trackerErrorFallback;
       if (trackerStatus === 'ready' && !hand) {
-        if (idle) return 'Rest your hand for now';
-        return handMissing
-          ? "Can't see your hand? Move it back a little ✋"
-          : 'Hold your hand up to the camera ✋';
+        if (idle) return copy.camera.restHand;
+        return handMissing ? copy.camera.missingHand : copy.camera.holdHandUp;
       }
     }
 
@@ -292,10 +291,10 @@ function WebHandCamera({
 
   const cameraLine =
     cameraStatus === 'ready'
-      ? 'Camera ready ✓'
+      ? copy.camera.cameraReady
       : cameraStatus === 'error'
-        ? (cameraError ?? 'Camera unavailable')
-        : 'Waiting for camera permission…';
+        ? (cameraError ?? copy.camera.cameraUnavailable)
+        : copy.camera.waitingPermission;
 
   const barFillStyle: ViewStyle = {
     width: `${view.percent}%`,
@@ -309,6 +308,8 @@ function WebHandCamera({
 
   return (
     <View
+      role="group"
+      aria-label={copy.camera.cameraViewA11y}
       style={[
         styles.container,
         sizeStyle,
@@ -338,9 +339,20 @@ function WebHandCamera({
 
       {!trackingReady ? (
         <View style={styles.loadingPanel}>
-          <Text style={styles.loadingEmoji}>✋</Text>
-          <Text style={styles.loadingLabel}>{view.label}</Text>
-          <View style={styles.progressTrack}>
+          <Text style={styles.loadingEmoji} aria-hidden>
+            ✋
+          </Text>
+          <Text style={styles.loadingLabel} accessibilityLiveRegion="polite">
+            {view.label}
+          </Text>
+          <View
+            style={styles.progressTrack}
+            role="progressbar"
+            aria-label={copy.camera.loadingTrackerA11y}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={view.percent}
+          >
             <View style={[styles.progressFill, barFillStyle]} />
           </View>
           <Text style={styles.percentText}>{`${view.percent}%`}</Text>
@@ -349,7 +361,7 @@ function WebHandCamera({
           ) : null}
           <Text style={styles.cameraText}>{cameraLine}</Text>
           {trackerStatus === 'error' || load.phase === 'error' ? (
-            <Pressable
+            <Tappable
               accessibilityRole="button"
               onPress={() => {
                 preloadHandTracker();
@@ -357,8 +369,8 @@ function WebHandCamera({
               }}
               style={styles.retryButton}
             >
-              <Text style={styles.retryText}>Try again</Text>
-            </Pressable>
+              <Text style={styles.retryText}>{copy.camera.tryAgain}</Text>
+            </Tappable>
           ) : null}
         </View>
       ) : null}
@@ -380,17 +392,20 @@ function WebHandCamera({
           ]}
           pointerEvents="box-none"
         >
-          <Text style={[styles.statusText, compact && styles.statusTextCompact]}>
+          <Text
+            style={[styles.statusText, compact && styles.statusTextCompact]}
+            accessibilityLiveRegion="polite"
+          >
             {statusText}
           </Text>
           {cameraStatus === 'error' || cameraStatus === 'denied' ? (
-            <Pressable
+            <Tappable
               accessibilityRole="button"
               onPress={retryCamera}
               style={[styles.retryButton, compact && styles.retryButtonCompact]}
             >
-              <Text style={styles.retryText}>Try again</Text>
-            </Pressable>
+              <Text style={styles.retryText}>{copy.camera.tryAgain}</Text>
+            </Tappable>
           ) : null}
         </View>
       ) : null}
@@ -425,23 +440,23 @@ const canvasStyle: CSSProperties = {
 
 const styles = StyleSheet.create({
   nativeCard: {
-    padding: 20,
-    borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    padding: space.xl,
+    borderRadius: radius.lg,
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
     maxWidth: 360,
   },
   nativeTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F172A',
+    fontSize: fontSize.md,
+    fontWeight: fontWeight.medium,
+    color: colors.ink,
     textAlign: 'center',
-    marginBottom: 6,
+    marginBottom: space.sm,
   },
   nativeBody: {
-    fontSize: 14,
-    color: '#475569',
+    fontSize: fontSize.sm,
+    color: colors.inkSoft,
     textAlign: 'center',
   },
   container: {
@@ -449,94 +464,94 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     aspectRatio: ASPECT_RATIO,
     overflow: 'hidden',
-    borderRadius: 20,
+    borderRadius: radius.xl,
     borderWidth: 3,
-    backgroundColor: '#1f2235',
+    backgroundColor: colors.night,
   },
   loadingPanel: {
     ...ABSOLUTE_FILL,
-    backgroundColor: '#1f2235',
+    backgroundColor: colors.night,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 20,
+    padding: space.xl,
   },
   loadingEmoji: {
     fontSize: 40,
-    marginBottom: 8,
+    marginBottom: space.sm,
   },
   loadingLabel: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 16,
+    color: colors.onDark,
+    fontWeight: fontWeight.medium,
+    fontSize: fontSize.md,
     textAlign: 'center',
   },
   progressTrack: {
     width: '100%',
     height: 10,
-    borderRadius: 5,
-    backgroundColor: 'rgba(255,255,255,0.15)',
+    borderRadius: radius.pill,
+    backgroundColor: colors.trackOnDark,
     overflow: 'hidden',
-    marginTop: 12,
+    marginTop: space.md,
   },
   progressFill: {
     height: '100%',
-    borderRadius: 5,
-    backgroundColor: '#f2c14e',
+    borderRadius: radius.pill,
+    backgroundColor: colors.yellow,
   },
   percentText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
-    marginTop: 8,
+    color: colors.onDark,
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.medium,
+    marginTop: space.sm,
   },
   detailText: {
-    color: '#CBD5E1',
-    fontSize: 13,
+    color: colors.onDarkSoft,
+    fontSize: fontSize.sm,
     textAlign: 'center',
-    marginTop: 8,
+    marginTop: space.sm,
   },
   cameraText: {
-    color: '#CBD5E1',
-    fontSize: 13,
+    color: colors.onDarkSoft,
+    fontSize: fontSize.sm,
     textAlign: 'center',
-    marginTop: 10,
+    marginTop: space.sm,
   },
   retryButton: {
-    marginTop: 8,
-    minHeight: 44,
+    marginTop: space.sm,
+    minHeight: layout.hit,
     justifyContent: 'center',
-    paddingHorizontal: 16,
-    borderRadius: 999,
-    backgroundColor: '#f2c14e',
+    paddingHorizontal: space.lg,
+    borderRadius: radius.pill,
+    backgroundColor: colors.yellow,
   },
   retryButtonCompact: {
-    marginTop: 4,
+    marginTop: space.xs,
   },
   retryText: {
-    color: '#1f2235',
-    fontSize: 14,
-    fontWeight: '700',
+    color: colors.ink,
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.black,
   },
   debugBadge: {
     position: 'absolute',
-    top: 8,
-    left: 8,
-    backgroundColor: 'rgba(15, 23, 42, 0.75)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
+    top: space.sm,
+    left: space.sm,
+    backgroundColor: colors.glass,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xs,
+    borderRadius: radius.sm,
   },
   debugText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '700',
+    color: colors.onDark,
+    fontSize: fontSize.micro,
+    fontWeight: fontWeight.medium,
     fontFamily: 'monospace',
   },
   statusOverlay: {
     ...ABSOLUTE_FILL,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 16,
+    padding: space.lg,
   },
   statusOverlayCompact: {
     padding: 6,
@@ -546,23 +561,23 @@ const styles = StyleSheet.create({
   },
   statusOverlayTop: {
     justifyContent: 'flex-start',
-    padding: 12,
+    padding: space.md,
   },
   statusText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '600',
+    color: colors.onDark,
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.medium,
     textAlign: 'center',
-    backgroundColor: 'rgba(15, 23, 42, 0.65)',
-    paddingHorizontal: 12,
+    backgroundColor: colors.glass,
+    paddingHorizontal: space.md,
     paddingVertical: 6,
-    borderRadius: 999,
+    borderRadius: radius.pill,
     overflow: 'hidden',
   },
   statusTextCompact: {
-    fontSize: 11,
-    paddingHorizontal: 8,
-    borderRadius: 12,
+    fontSize: fontSize.micro,
+    paddingHorizontal: space.sm,
+    borderRadius: radius.md,
   },
   overlay: {
     ...ABSOLUTE_FILL,

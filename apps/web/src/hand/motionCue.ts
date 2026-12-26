@@ -1,23 +1,20 @@
 import type { MotionState } from '@sign-language-games/shared';
+import { copy } from '../copy/en';
 
 export function motionCue(m: MotionState, reveal = true): string {
   if (m.phase === 'idle') {
-    if (!reveal) return 'Make the start shape and hold it still';
+    if (!reveal) return copy.motion.idleHidden;
     if (m.hint) return m.hint;
-    return m.letter === 'J'
-      ? 'Make an I to start'
-      : 'Point your index finger up to start';
+    return m.letter === 'J' ? copy.motion.idleJ : copy.motion.idleZ;
   }
-  if (m.phase === 'arming') return 'Hold still…';
+  if (m.phase === 'arming') return copy.motion.arming;
   if (m.phase === 'ready') {
-    if (!reveal) return `Now draw ${m.letter}, then stop`;
-    if (m.hint) return `${m.hint}. Draw it again!`;
-    return m.letter === 'J'
-      ? 'Now draw J: down, then hook'
-      : 'Now draw Z: across, slant down, across';
+    if (!reveal) return copy.motion.readyHidden(m.letter);
+    if (m.hint) return copy.motion.readyHint(m.hint);
+    return m.letter === 'J' ? copy.motion.readyJ : copy.motion.readyZ;
   }
-  if (m.phase === 'drawing') return 'Keep going, then stop…';
-  return 'Got it! ✓';
+  if (m.phase === 'drawing') return copy.motion.drawing;
+  return copy.motion.done;
 }
 
 export function motionPercent(m: MotionState): number {

@@ -43,7 +43,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -51,6 +50,7 @@ import {
 } from 'react-native';
 
 import { DebugOverlay } from '../../src/hand/DebugOverlay';
+import { copy } from '../../src/copy/en';
 import { HandCamera } from '../../src/hand/HandCamera';
 import { motionCue, motionTrail } from '../../src/hand/motionCue';
 import { useSignInput } from '../../src/hand/useSignInput';
@@ -65,6 +65,20 @@ import { SpellWord, type SpellWordProps } from '../../src/spell/SpellWord';
 import { GenrePicker } from '../../src/story/GenrePicker';
 import { loadGenre, saveGenre } from '../../src/story/genreStore';
 import { StoryBreak } from '../../src/story/StoryBreak';
+import { Button } from '../../src/ui/Button';
+import { Tappable } from '../../src/ui/Tappable';
+import {
+  colors,
+  eyebrowStyle,
+  fontSize,
+  fontWeight,
+  layout,
+  lineHeight,
+  linkStyle,
+  radius,
+  shadow,
+  space,
+} from '../../src/ui/theme';
 
 const XP_PER_CHOICE = 15;
 /** Longer than practice (HOLD_MS): a choice moves the story on, so it should be deliberate. */
@@ -72,8 +86,7 @@ const STORY_HOLD_MS = 1500;
 /** Spelling takes several signs per choice, so each one is held for less. */
 const SPELL_HOLD_MS = 750;
 /** Facing the camera matters most: a fist that leans toward or away from it is often misread. Sideways tilt is fine. */
-const PLACEMENT_TIP =
-  "Keep your whole hand in the frame, about an arm's length away. Face your palm straight at the camera and don't angle it away.";
+const PLACEMENT_TIP = copy.story.placementTip;
 /** Each new scene starts with time to read: signs are hidden and signing is off. */
 const READ_SECONDS = 5;
 /** Spelling Stories: the pause that shows a new branch has started. */
@@ -112,24 +125,24 @@ const COMPACT_HEIGHT = 1000;
 /** Empty space at the end of the story: the page padding and the gap before the help text. */
 const SCROLL_END = 56;
 
-const COLORS = {
-  bg: '#FFF9EC',
-  coral: '#FF6B6B',
-  green: '#2EC4B6',
-  blue: '#3A86FF',
-  yellow: '#FFD166',
-  ink: '#2B2D42',
-  card: '#FFFFFF',
-  border: '#F0E4CC',
-  muted: '#8A7F70',
-  track: '#F1E8D6',
-};
-
+/** The four choices: a bright fill for borders and bars, its tint, and a text step that reads on white. */
 const ACCENTS: Record<StoryChoiceId, string> = {
-  A: COLORS.coral,
-  B: COLORS.green,
-  C: COLORS.blue,
-  D: COLORS.yellow,
+  A: colors.coral,
+  B: colors.teal,
+  C: colors.blue,
+  D: colors.yellow,
+};
+const ACCENT_TEXT: Record<StoryChoiceId, string> = {
+  A: colors.coralDeep,
+  B: colors.tealDeep,
+  C: colors.blueDeep,
+  D: colors.ink,
+};
+const ACCENT_TINT: Record<StoryChoiceId, string> = {
+  A: colors.coralTint,
+  B: colors.tealTint,
+  C: colors.blueTint,
+  D: colors.yellowTint,
 };
 
 function isChoiceId(value: string): value is StoryChoiceId {
@@ -229,7 +242,9 @@ export default function Story() {
 /** The page header names the mode, so the page itself does not need a title. */
 function StoryHeader({ mode }: { mode: StoryMode }) {
   return (
-    <Stack.Screen options={{ title: mode === 'spelling' ? 'Spelling Stories' : 'Sign Stories' }} />
+    <Stack.Screen
+      options={{ title: mode === 'spelling' ? copy.story.headerSpelling : copy.story.headerLetters }}
+    />
   );
 }
 
@@ -479,7 +494,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
       }
 
       dispatch({ type: 'ending-reached', sceneId: nextSceneId });
-      setCelebrate('🎉 Scene complete!');
+      setCelebrate(copy.story.sceneComplete);
       setStep((current) => current + 1);
       setSceneId(nextSceneId);
     },
@@ -523,7 +538,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
       if (tier === 'close') {
         const hint0 = grade?.hints[0];
         const hint1 = grade?.hints[1] ?? '';
-        setCoach(hint0 ? `${hint0} ${hint1}`.trim() : 'Close!');
+        setCoach(hint0 ? `${hint0} ${hint1}`.trim() : copy.story.closeFallback);
       }
 
       if (next.done !== null) {
@@ -638,14 +653,16 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
   }, [waitingForPicture, peekPicture]);
 
   const undoButton = canUndo && spell ? (
-    <Pressable
+    <Tappable
       accessibilityRole="button"
-      accessibilityLabel={`Undo the last letter, ${spell.typed.slice(-1)}`}
+      accessibilityLabel={copy.story.undoA11y(spell.typed.slice(-1))}
       onPress={undoLetter}
-      style={({ pressed }) => [styles.undoButton, pressed && styles.undoButtonPressed]}
+      style={styles.undoButton}
     >
-      <Text style={styles.undoButtonText}>{narrow ? '↩ Undo' : '↩ Undo last letter'}</Text>
-    </Pressable>
+      <Text style={styles.undoButtonText}>
+        {narrow ? copy.story.undoNarrow : copy.story.undoWide}
+      </Text>
+    </Tappable>
   ) : null;
 
   const backToStart = () => {
@@ -689,7 +706,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
     return { letter: nextLetter, ...(compact ? fitSign(nextLetter, 34, 34) : fitSign(nextLetter, 40, 40)) };
   };
 
-  const lettersSoFar = `Letters so far: ${spellingLetters(spellingChapter(sceneId) ?? 1).join(' ')}`;
+  const lettersSoFar = copy.story.lettersSoFar(spellingLetters(spellingChapter(sceneId) ?? 1).join(' '));
 
   /**
    * The one status message, shown beside the camera (narrow) or under it
@@ -711,22 +728,24 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
             // the 44 px button never adds a line to the bar.
             <View style={styles.nextRow}>
               <View style={styles.nextColumnNarrow}>
-                <Text style={[styles.nextSign, styles.nextSignNarrow]}>Now sign {nextLetters.join(' or ')}</Text>
+                <Text style={[styles.nextSign, styles.nextSignNarrow]}>
+                  {copy.story.nowSign(nextLetters.join(' or '))}
+                </Text>
                 <Text style={styles.doneLetters} numberOfLines={1}>
-                  Done: {[...spell.typed].join(' ')} ✓
+                  {copy.story.doneLetters(`${[...spell.typed].join(' ')} ✓`)}
                 </Text>
               </View>
               {undoButton}
             </View>
           ) : (
             <Text style={[styles.nextSign, styles.statusCentered]}>
-              Now sign {nextLetters.join(' or ')}
+              {copy.story.nowSign(nextLetters.join(' or '))}
             </Text>
           )}
           {narrow ? null : (
             <View style={[styles.nextRow, styles.doneRowWide]}>
               <Text style={styles.doneLetters}>
-                Done: {[...spell.typed].map((l) => `${l} ✓`).join('  ')}
+                {copy.story.doneLetters([...spell.typed].map((l) => `${l} ✓`).join('  '))}
               </Text>
               {undoButton}
             </View>
@@ -740,28 +759,28 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
       spell &&
       spell.typed.length > 0 &&
       spellExpected(spell).some((l) => l === lastTyped) ? (
-        <Text style={coachStyle}>Double letter — keep holding {lastTyped}</Text>
+        <Text style={coachStyle}>{copy.story.doubleLetter(lastTyped)}</Text>
       ) : null;
     // A phone bar has room for one extra line: the double-letter cue wins.
     const coachLine = narrow && doubleLine ? null : coachText;
 
     if (ended !== null || taleEnd !== null) {
-      return <Text style={textStyle}>Well done! 🎉</Text>;
+      return <Text style={textStyle}>{copy.story.endedStatus}</Text>;
     }
 
     if (storyBreak !== null) {
-      return <Text style={textStyle}>✋ Rest your hand — new scene coming…</Text>;
+      return <Text style={textStyle}>{copy.story.storyBreakStatus}</Text>;
     }
 
     if (reading) {
-      return <Text style={textStyle}>📖 Read first — sign in {readSecondsLeft}…</Text>;
+      return <Text style={textStyle}>{copy.story.readFirst(readSecondsLeft)}</Text>;
     }
 
     if (input.waitingForRelease && justUndone) {
       return (
         <>
           {spellingLine}
-          <Text style={textStyle}>Drop your hand, then sign the letter again ✋</Text>
+          <Text style={textStyle}>{copy.story.afterUndoStatus}</Text>
         </>
       );
     }
@@ -770,7 +789,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
       return (
         <>
           {spellingLine}
-          <Text style={textStyle}>Drop your hand to sign the next choice ✋</Text>
+          <Text style={textStyle}>{copy.story.betweenChoicesStatus}</Text>
           {coachLine}
           {doubleLine}
         </>
@@ -790,20 +809,20 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
     if (activeLetter) {
       // In spell mode the active letter can be any SignLetter; accents stay
       // narrowed to choice ids, everything else uses a neutral blue.
-      const accent = isChoiceId(activeLetter) ? ACCENTS[activeLetter] : COLORS.blue;
+      const accent = isChoiceId(activeLetter) ? ACCENTS[activeLetter] : colors.blue;
       return (
         <>
           {spellingLine}
           <Text style={textStyle}>
             {`${activeLetter}: ${
               holdCue(holdProgress, spellMode ? input.currentGrade?.tier : undefined) ??
-              'Good, hold it there…'
+              copy.story.holdThere
             }`}
           </Text>
           <View
             style={trackStyle}
             role="progressbar"
-            aria-label={`Holding ${activeLetter}`}
+            aria-label={copy.story.holdingA11y(activeLetter)}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(holdProgress * 100)}
@@ -824,7 +843,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
           {spellingLine}
           {/* While spelling, the specific tip replaces the general line, so the status stays short. */}
           {spellMode && input.current.hints[0] ? null : (
-            <Text style={textStyle}>I see your hand — make a handshape</Text>
+            <Text style={textStyle}>{copy.story.handSpotted}</Text>
           )}
           {input.current.hints[0] ? (
             <Text style={hintStyle}>{input.current.hints[0]}</Text>
@@ -838,7 +857,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
     return (
       <>
         {spellingLine}
-        <Text style={textStyle}>Raise your hand into the frame 👋</Text>
+        <Text style={textStyle}>{copy.story.raiseHand}</Text>
         {coachLine}
         {doubleLine}
       </>
@@ -854,7 +873,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
       */}
       <View
         role="region"
-        aria-label="Your camera and sign status"
+        aria-label={copy.story.cameraRegionA11y}
         style={
           narrow
             ? [styles.cameraBar, hintOverBar && [
@@ -909,23 +928,26 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
               />
             </View>
             <View style={styles.barHintSide}>
-              <Pressable
+              <Tappable
                 accessibilityRole="button"
-                accessibilityLabel="Close the hint"
+                accessibilityLabel={copy.story.closeHintA11y}
                 onPress={() => setHintOpen(false)}
                 style={styles.barHintClose}
               >
                 <Text style={styles.barHintCloseText}>✕</Text>
-              </Pressable>
+              </Tappable>
               {heldBack.length > 0 ? (
-                <Pressable
+                <Tappable
                   accessibilityRole="button"
-                  accessibilityLabel={`Show the ${heldBack.join(', ')} handshape ${heldBack.length === 1 ? 'picture' : 'pictures'}`}
+                  accessibilityLabel={copy.story.showHintPicturesA11y(
+                    heldBack.join(', '),
+                    heldBack.length === 1,
+                  )}
                   onPress={peekPicture}
                   style={styles.barHintPeek}
                 >
-                  <Text style={styles.barHintPeekText}>👀{'\n'}peek</Text>
-                </Pressable>
+                  <Text style={styles.barHintPeekText}>{copy.story.barHintPeek}</Text>
+                </Tappable>
               ) : hintLetters.length === 1 && hintLetters[0] ? (
                 <SignImage letter={hintLetters[0]} {...fitSign(hintLetters[0], BAR_PICTURE, BAR_PICTURE)} />
               ) : null}
@@ -945,7 +967,9 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                 {PLACEMENT_TIP}
               </Text>
             )}
-            <Text style={[styles.noCameraHint, resting && styles.signHidden]}>No camera? Hold a letter key (like A) to simulate a sign.</Text>
+            <Text style={[styles.noCameraHint, resting && styles.signHidden]}>
+              {copy.story.noCameraHint}
+            </Text>
           </>
         )}
       </View>
@@ -953,61 +977,73 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
       <PageScroll
         ref={storyScrollRef}
         contentContainerStyle={[styles.scroll, compact && styles.scrollCompact]}
-        moreLabel="More choices"
+        moreLabel={copy.story.moreChoices}
         extraBelow={extrasHeight + SCROLL_END}
       >
         <View style={[styles.column, !narrow && styles.columnWide]}>
           <View style={styles.genreBar}>
             <Text style={styles.genreName}>
-              {`${story.emoji} ${story.title} · 🏁 ${endingIds.filter((id) => progress.endings.includes(id)).length}/${endingIds.length}${narrow ? '' : ' endings'}`}
+              {`${story.emoji} ${story.title} · ${copy.story.endingsCount(
+                endingIds.filter((id) => progress.endings.includes(id)).length,
+                endingIds.length,
+                narrow,
+              )}`}
             </Text>
-            <Pressable accessibilityRole="button" onPress={onChangeStory} style={styles.changeStory}>
-              <Text style={styles.changeStoryText}>Change story</Text>
-            </Pressable>
+            <Tappable accessibilityRole="button" onPress={onChangeStory} style={styles.changeStory}>
+              <Text style={styles.changeStoryText}>{copy.story.changeStory}</Text>
+            </Tappable>
             {step > 1 || isGenerated ? (
-              <Pressable accessibilityRole="button" onPress={backToStart} style={styles.changeStory}>
-                <Text style={styles.changeStoryText}>Start over</Text>
-              </Pressable>
+              <Tappable accessibilityRole="button" onPress={backToStart} style={styles.changeStory}>
+                <Text style={styles.changeStoryText}>{copy.story.startOver}</Text>
+              </Tappable>
             ) : null}
           </View>
           <View style={[styles.main, compact && styles.mainCompact]}>
             {loading ? (
               <View style={styles.loadingBox}>
-                <ActivityIndicator size="large" color={COLORS.coral} />
+                <ActivityIndicator size="large" color={colors.coralBold} />
               </View>
             ) : !scene ? (
               <View style={styles.promptCard}>
-                <Text style={styles.promptText}>The adventure needs a fresh start…</Text>
+                <Text style={styles.promptText}>{copy.story.needsFreshStart}</Text>
                 {spellMode ? null : (
-                  <Pressable accessibilityRole="button" onPress={startTale} style={styles.backButton}>
-                    <Text style={styles.backButtonText}>New story ✨</Text>
-                  </Pressable>
+                  <Button
+                    label={copy.story.newStory}
+                    onPress={startTale}
+                    style={styles.backButton}
+                  />
                 )}
               </View>
             ) : taleEnd !== null ? (
               <View style={styles.outcomeCard}>
-                <Text style={styles.outcomeKicker}>{`The end · ${taleEnd.title}`}</Text>
+                <Text style={styles.outcomeKicker}>{copy.story.theEndTitled(taleEnd.title)}</Text>
                 <Text style={styles.taleEndText}>{taleEnd.text}</Text>
-                <Pressable accessibilityRole="button" onPress={startTale} style={styles.backButton}>
-                  <Text style={styles.backButtonText}>Next story ✨</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" onPress={onChangeStory} style={styles.backButton}>
-                  <Text style={styles.backButtonText}>Choose another story</Text>
-                </Pressable>
+                <View style={styles.outcomeActions}>
+                  <Button label={copy.story.nextStory} onPress={startTale} />
+                  <Button
+                    variant="secondary"
+                    label={copy.story.chooseAnotherStory}
+                    onPress={onChangeStory}
+                  />
+                </View>
               </View>
             ) : ended !== null ? (
               <View style={styles.outcomeCard}>
-                <Text style={styles.outcomeKicker}>The end</Text>
-                <Text style={styles.outcomeTitle}>{ended}</Text>
-                <Text style={styles.outcomeText}>
-                  {`You spelled ${spelled.length} words: ${spelled.join(', ')}`}
+                <Text style={styles.outcomeKicker}>{copy.story.theEnd}</Text>
+                <Text style={styles.outcomeTitle} role="heading" aria-level={2}>
+                  {ended}
                 </Text>
-                <Pressable accessibilityRole="button" onPress={backToStart} style={styles.backButton}>
-                  <Text style={styles.backButtonText}>Play again</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" onPress={onChangeStory} style={styles.backButton}>
-                  <Text style={styles.backButtonText}>Choose another story</Text>
-                </Pressable>
+                <Text style={styles.outcomeText}>
+                  {copy.story.wordsSpelled(spelled.length, spelled.join(', '))}
+                </Text>
+                <View style={styles.outcomeActions}>
+                  <Button label={copy.story.playAgain} onPress={backToStart} />
+                  <Button
+                    variant="secondary"
+                    label={copy.story.chooseAnotherStory}
+                    onPress={onChangeStory}
+                  />
+                </View>
               </View>
             ) : storyBreak !== null ? (
               (() => {
@@ -1025,15 +1061,15 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
               <>
                 {spellMode && reading && !compact ? (
                   <View style={styles.readBanner}>
-                    <Text style={styles.readBannerTitle}>📖 Time to read</Text>
-                    <Text style={styles.readBannerCount}>{`Spell in ${readSecondsLeft}`}</Text>
-                    <Pressable
+                    <Text style={styles.readBannerTitle}>{copy.story.timeToRead}</Text>
+                    <Text style={styles.readBannerCount}>{copy.story.spellIn(readSecondsLeft)}</Text>
+                    <Tappable
                       accessibilityRole="button"
                       onPress={() => setReadSecondsLeft(0)}
                       style={styles.readBannerButton}
                     >
-                      <Text style={styles.readBannerButtonText}>I'm ready</Text>
-                    </Pressable>
+                      <Text style={styles.readBannerButtonText}>{copy.story.imReady}</Text>
+                    </Tappable>
                   </View>
                 ) : null}
 
@@ -1041,45 +1077,50 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                   <View style={[styles.promptTop, compact && styles.promptTopCompact]}>
                     <Text style={styles.counter}>
                       {spellMode
-                        ? `Chapter ${spellingChapter(scene.id)} of ${LETTER_PACKS.length}`
+                        ? copy.story.chapterOf(spellingChapter(scene.id), LETTER_PACKS.length)
                         : isGenerated && tale
-                          ? `✨ ${formulaTitle(tale)} · ${tale.beat + 1} of ${FORMULA_SCENES}`
-                          : `Scene ${step}`}
+                          ? copy.story.taleScene(formulaTitle(tale), tale.beat + 1, FORMULA_SCENES)
+                          : copy.story.sceneNumber(step)}
                     </Text>
                     {reading && spellMode && compact ? (
-                      <Pressable
+                      <Tappable
                         accessibilityRole="button"
                         onPress={() => setReadSecondsLeft(0)}
                         style={styles.readyButton}
                       >
                         <View style={styles.readyPill}>
-                          <Text style={styles.readyButtonText}>{`I'm ready · ${readSecondsLeft}`}</Text>
+                          <Text style={styles.readyButtonText}>
+                            {copy.story.imReadyCount(readSecondsLeft)}
+                          </Text>
                         </View>
-                      </Pressable>
+                      </Tappable>
                     ) : spellMode && narrow && hintShown && !hintOpen ? (
-                      <Pressable
+                      <Tappable
                         accessibilityRole="button"
-                        accessibilityLabel="Show a hint for the next letter"
+                        accessibilityLabel={copy.story.showHintA11y}
                         onPress={() => setHintOpen(true)}
                         style={styles.readyButton}
                       >
                         <View style={[styles.readyPill, styles.generatePill]}>
-                          <Text style={styles.readyButtonText}>💡 Hint</Text>
+                          <Text style={styles.readyButtonText}>{copy.story.hintPill}</Text>
                         </View>
-                      </Pressable>
+                      </Tappable>
                     ) : spellMode ? (
                       <Text style={styles.counterHint}>
-                        {reading ? 'Read the story' : 'Spell your answer'}
+                        {reading ? copy.story.readTheStory : copy.story.spellYourAnswer}
                       </Text>
                     ) : (
-                      <Pressable accessibilityRole="button" onPress={startTale} style={styles.readyButton}>
+                      <Tappable accessibilityRole="button" onPress={startTale} style={styles.readyButton}>
                         <View style={[styles.readyPill, styles.generatePill]}>
-                          <Text style={styles.readyButtonText}>New story ✨</Text>
+                          <Text style={styles.readyButtonText}>{copy.story.newStory}</Text>
                         </View>
-                      </Pressable>
+                      </Tappable>
                     )}
                   </View>
-                  <Text style={[styles.promptText, compact && styles.promptTextCompact]}>
+                  <Text
+                    style={[styles.promptText, compact && styles.promptTextCompact]}
+                    accessibilityLiveRegion="polite"
+                  >
                     {scene.prompt}
                   </Text>
                   {spellMode && !compact ? (
@@ -1100,9 +1141,8 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                       if (!choice) return null;
                       const accent = ACCENTS[id];
                       const isActive = activeChoice === id;
-                      const darkBadge = id === 'D';
-                      const tagColor = darkBadge ? COLORS.ink : accent;
-                      const tagBg = darkBadge ? '#FFF3D0' : `${accent}1A`;
+                      const tagColor = ACCENT_TEXT[id];
+                      const tagBg = ACCENT_TINT[id];
                       const phase = signPhase(progress.deck[id]);
                       const showPicture = phase === 1 || peeked.has(id);
                       const pictureSize = compact
@@ -1122,7 +1162,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                           style={[
                             styles.choiceCard,
                             compact && styles.choiceCardCompact,
-                            { borderColor: isActive ? accent : COLORS.border },
+                            { borderColor: isActive ? accent : colors.line },
                             isActive && styles.choiceCardActive,
                             spellMode && !spellActive && styles.choiceCardDim,
                           ]}
@@ -1147,13 +1187,13 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                                   style={[
                                     styles.memoryBox,
                                     compact && styles.memoryBoxCompact,
-                                    { backgroundColor: `${accent}1A` },
+                                    { backgroundColor: tagBg },
                                   ]}
                                 >
                                   <Text
                                     style={[
                                       styles.memoryLetter,
-                                      { color: darkBadge ? COLORS.ink : accent },
+                                      { color: tagColor },
                                     ]}
                                   >
                                     {id}
@@ -1161,26 +1201,21 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                                 </View>
                               )}
                               {compact ? null : (
-                                <View style={[styles.signPill, { backgroundColor: accent }]}>
-                                  <Text
-                                    style={[
-                                      styles.signPillText,
-                                      darkBadge && { color: COLORS.ink },
-                                    ]}
-                                  >
-                                    Sign {id}
+                                <View style={[styles.signPill, { backgroundColor: tagBg }]}>
+                                  <Text style={[styles.signPillText, { color: tagColor }]}>
+                                    {copy.story.signPill(id)}
                                   </Text>
                                 </View>
                               )}
                               {phase === 2 && !peeked.has(id) ? (
-                                <Pressable
+                                <Tappable
                                   accessibilityRole="button"
-                                  accessibilityLabel={`Show the ${id} handshape picture`}
+                                  accessibilityLabel={copy.story.showPictureA11y(id)}
                                   onPress={() => setPeeked((prev) => new Set(prev).add(id))}
                                   style={styles.peekButton}
                                 >
-                                  <Text style={styles.peekLink}>👀 peek</Text>
-                                </Pressable>
+                                  <Text style={styles.peekLink}>{copy.story.peekLink}</Text>
+                                </Tappable>
                               ) : null}
                             </View>
                           )}
@@ -1206,27 +1241,27 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                                   style={[
                                     styles.kicker,
                                     narrow && styles.kickerNarrow,
-                                    { color: darkBadge ? COLORS.ink : accent },
+                                    { color: tagColor },
                                     reading && (spellMode ? styles.wordWaiting : styles.signHidden),
                                   ]}
                                 >
                                   {spellMode
-                                    ? `✋ Spell ${word} to…`
+                                    ? copy.story.kickerSpell(word)
                                     : phase === 1
-                                      ? `✋ Sign ${id} to…`
-                                      : `🧠 Sign ${id} from memory to…`}
+                                      ? copy.story.kickerSign(id)
+                                      : copy.story.kickerMemory(id)}
                                 </Text>
                                 {spellMode ? null : (
-                                  <Pressable
+                                  <Tappable
                                     accessibilityRole="button"
-                                    accessibilityLabel={`Choose ${id} without signing: ${choice.text}`}
+                                    accessibilityLabel={copy.story.tapWithoutSigningA11y(id, choice.text)}
                                     onPress={() => choose(id)}
                                     style={styles.tapButton}
                                   >
                                     <Text style={styles.tapLink}>
-                                      {narrow ? 'or tap' : 'or tap to choose'}
+                                      {narrow ? copy.story.orTap : copy.story.orTapToChoose}
                                     </Text>
-                                  </Pressable>
+                                  </Tappable>
                                 )}
                               </View>
                             </View>
@@ -1255,7 +1290,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                               <View style={styles.tagRow}>
                                 <View style={[styles.tag, { backgroundColor: tagBg }]}>
                                   <Text style={[styles.tagText, { color: tagColor }]}>
-                                    {cue ? `${id} for ${cue.match}` : choice.intent}
+                                    {cue ? copy.story.letterForCue(id, cue.match) : choice.intent}
                                   </Text>
                                 </View>
                               </View>
@@ -1275,10 +1310,10 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                                 <Text
                                   style={[
                                     styles.holdLabel,
-                                    { color: darkBadge ? COLORS.ink : accent },
+                                    { color: tagColor },
                                   ]}
                                 >
-                                  Hold it…
+                                  {copy.story.holdIt}
                                 </Text>
                               </>
                             ) : null}
@@ -1299,9 +1334,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                 <Text style={styles.phaseLegend}>{lettersSoFar}</Text>
               ) : null}
               <Text style={styles.phaseLegend}>
-                {spellMode
-                  ? 'Fingerspell a word to choose what happens next. Letters you are still learning show a picture. Stuck? A hint button appears.'
-                  : "Make a handshape and hold it to choose what happens next. Pictures fade away once you've practiced a sign — then it's from memory!"}
+                {spellMode ? copy.story.legendSpelling : copy.story.legendLetters}
               </Text>
               {narrow ? (
                 <Text style={[styles.placementTip, resting && styles.signHidden]}>
@@ -1327,9 +1360,14 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
   );
 }
 
+/*
+ * Sizes written as plain numbers below are tuned so the phone camera bar keeps
+ * its height and four choices fit on one screen; they are tied to the layout
+ * constants at the top of this file. Everything else comes from the theme.
+ */
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { padding: 20, paddingBottom: 48, alignItems: 'center' },
+  root: { flex: 1, backgroundColor: colors.bg },
+  scroll: { padding: layout.pagePad, paddingBottom: 48, alignItems: 'center' },
   scrollCompact: { paddingTop: 10 },
   column: { width: '100%', maxWidth: 1040, alignItems: 'center' },
   // Leaves the right-hand side free for the floating gesture box.
@@ -1340,31 +1378,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    marginBottom: 8,
+    marginBottom: space.sm,
   },
-  genreName: { fontSize: 15, fontWeight: '900', color: COLORS.ink },
+  genreName: { fontSize: fontSize.sm, fontWeight: fontWeight.black, color: colors.ink },
   // 44px to hit, without making the line taller.
-  changeStory: { paddingVertical: 14, marginVertical: -8, paddingHorizontal: 4 },
-  changeStoryText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: COLORS.blue,
-    textDecorationLine: 'underline',
-  },
+  changeStory: { paddingVertical: 14, marginVertical: -8, paddingHorizontal: space.xs },
+  changeStoryText: { ...linkStyle },
   phaseLegend: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.muted,
+    fontSize: fontSize.xs,
+    fontWeight: fontWeight.medium,
+    color: colors.inkSoft,
     textAlign: 'center',
   },
   cameraBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: space.md,
     padding: 10,
-    backgroundColor: COLORS.card,
+    backgroundColor: colors.card,
     borderBottomWidth: 2,
-    borderColor: COLORS.border,
+    borderColor: colors.line,
   },
   cameraBarBody: { flex: 1, gap: 6 },
   barHint: {
@@ -1375,123 +1408,118 @@ const styles = StyleSheet.create({
     bottom: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: space.xs,
     paddingLeft: 10,
-    backgroundColor: '#FFF3D0',
+    backgroundColor: colors.yellowTint,
   },
   barHintBody: { flex: 1 },
   barHintSide: {
     alignSelf: 'stretch',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 4,
+    paddingVertical: space.xs,
     paddingRight: 6,
     minWidth: 50,
   },
   barUndo: { position: 'absolute', left: 10, bottom: 10, width: CAMERA_MINI },
   cameraBarHintOpen: { alignItems: 'flex-start' },
-  barHintClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  barHintPeek: {
-    width: 44,
-    height: 44,
+  barHintClose: {
+    width: layout.hit,
+    height: layout.hit,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: COLORS.border,
-    backgroundColor: '#FFFFFF',
+    borderRadius: radius.pill,
   },
-  barHintPeekText: { fontSize: 11, lineHeight: 13, fontWeight: '800', color: COLORS.ink, textAlign: 'center' },
-  barHintCloseText: { fontSize: 20, fontWeight: '900', color: COLORS.ink },
+  barHintPeek: {
+    width: layout.hit,
+    height: layout.hit,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+    borderWidth: 2,
+    borderColor: colors.yellow,
+    backgroundColor: colors.card,
+  },
+  barHintPeekText: {
+    fontSize: fontSize.micro,
+    lineHeight: 13,
+    fontWeight: fontWeight.bold,
+    color: colors.ink,
+    textAlign: 'center',
+  },
+  barHintCloseText: { fontSize: fontSize.xl, fontWeight: fontWeight.black, color: colors.ink },
   cameraFloat: {
     position: 'absolute',
     top: BOX_GAP,
     zIndex: 5,
     width: BOX_WIDTH,
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: COLORS.card,
-    borderRadius: 20,
+    gap: space.sm,
+    backgroundColor: colors.card,
+    borderRadius: radius.xl,
     borderWidth: 3,
-    borderColor: COLORS.border,
+    borderColor: colors.line,
     padding: 14,
-    shadowColor: COLORS.ink,
-    shadowOpacity: 0.16,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
+    ...shadow.raised,
   },
   // A fixed minimum height, so the box does not jump as the message changes.
   cameraFloatBody: { alignSelf: 'stretch', minHeight: 48, justifyContent: 'center', gap: 6 },
   statusCentered: { textAlign: 'center' },
-  barStatusText: {
-    color: COLORS.ink,
-    fontSize: 14,
-    fontWeight: '900',
-  },
-  barStatusHint: {
-    color: COLORS.muted,
-    fontSize: 12,
-    fontWeight: '700',
-  },
+  barStatusText: { color: colors.ink, fontSize: fontSize.sm, fontWeight: fontWeight.black },
+  barStatusHint: { color: colors.inkSoft, fontSize: fontSize.xs, fontWeight: fontWeight.medium },
   barHoldTrack: {
     height: 12,
-    borderRadius: 999,
-    backgroundColor: COLORS.track,
+    borderRadius: radius.pill,
+    backgroundColor: colors.line,
     overflow: 'hidden',
   },
-  nextSign: { fontSize: 22, fontWeight: '900', color: COLORS.ink },
-  nextSignNarrow: { fontSize: 20, lineHeight: 24 },
+  nextSign: { fontSize: fontSize.h2, fontWeight: fontWeight.black, color: colors.ink },
+  nextSignNarrow: { fontSize: fontSize.xl, lineHeight: 24 },
   nextColumnNarrow: { flex: 1 },
   nextRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   doneRowWide: { justifyContent: 'center', flexWrap: 'wrap', gap: 10 },
   undoButton: {
-    minHeight: 44,
-    paddingHorizontal: 12,
-    borderRadius: 14,
+    minHeight: layout.hit,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
     borderWidth: 2,
-    borderColor: COLORS.border,
-    backgroundColor: '#FFFFFF',
+    borderColor: colors.yellow,
+    backgroundColor: colors.card,
     justifyContent: 'center',
     alignItems: 'center',
     alignSelf: 'center',
   },
-  undoButtonPressed: { opacity: 0.7 },
-  undoButtonText: { fontSize: 14, fontWeight: '800', color: COLORS.ink },
-  doneLetters: { fontSize: 13, fontWeight: '800', color: '#1B8F84' },
+  undoButtonText: { fontSize: fontSize.sm, fontWeight: fontWeight.bold, color: colors.ink },
+  doneLetters: { fontSize: fontSize.tight, fontWeight: fontWeight.bold, color: colors.tealDeep },
   main: { alignSelf: 'stretch', gap: 14 },
-  mainCompact: { gap: 8 },
+  mainCompact: { gap: space.sm },
   loadingBox: { paddingVertical: 48, alignItems: 'center' },
   readBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: COLORS.yellow,
-    borderRadius: 14,
-    padding: 12,
+    backgroundColor: colors.yellow,
+    borderRadius: radius.lg,
+    padding: space.md,
   },
-  readBannerTitle: { flex: 1, fontSize: 16, fontWeight: '900', color: COLORS.ink },
-  readBannerCount: { fontSize: 14, fontWeight: '800', color: COLORS.ink },
+  readBannerTitle: { flex: 1, fontSize: fontSize.md, fontWeight: fontWeight.black, color: colors.ink },
+  readBannerCount: { fontSize: fontSize.sm, fontWeight: fontWeight.bold, color: colors.ink },
   readBannerButton: {
-    backgroundColor: COLORS.ink,
-    borderRadius: 999,
+    backgroundColor: colors.ink,
+    borderRadius: radius.pill,
     justifyContent: 'center',
-    minHeight: 44,
+    minHeight: layout.hit,
     marginVertical: -6,
-    paddingHorizontal: 16,
+    paddingHorizontal: space.lg,
   },
-  readBannerButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
+  readBannerButtonText: { color: colors.onDark, fontSize: fontSize.sm, fontWeight: fontWeight.black },
   promptCard: {
-    backgroundColor: COLORS.card,
-    borderRadius: 20,
-    padding: 20,
+    backgroundColor: colors.card,
+    borderRadius: radius.xl,
+    padding: space.xl,
     borderWidth: 3,
-    borderColor: COLORS.border,
-    shadowColor: COLORS.ink,
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    borderColor: colors.line,
+    ...shadow.card,
   },
   promptTop: {
     flexDirection: 'row',
@@ -1500,66 +1528,61 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   counter: {
-    backgroundColor: COLORS.yellow,
-    color: COLORS.ink,
-    fontSize: 13,
-    fontWeight: '900',
-    paddingHorizontal: 12,
+    backgroundColor: colors.yellow,
+    color: colors.ink,
+    fontSize: fontSize.tight,
+    fontWeight: fontWeight.black,
+    paddingHorizontal: space.md,
     paddingVertical: 5,
-    borderRadius: 999,
+    borderRadius: radius.pill,
     overflow: 'hidden',
   },
-  counterHint: {
-    fontSize: 12,
-    fontWeight: '900',
-    color: COLORS.muted,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-  },
+  counterHint: { ...eyebrowStyle, fontWeight: fontWeight.black },
   // 44px to hit, without making the card taller.
-  readyButton: { minHeight: 44, marginVertical: -10, justifyContent: 'center' },
+  readyButton: { minHeight: layout.hit, marginVertical: -10, justifyContent: 'center' },
   readyPill: {
-    backgroundColor: COLORS.ink,
-    borderRadius: 999,
-    paddingVertical: 4,
-    paddingHorizontal: 12,
+    backgroundColor: colors.ink,
+    borderRadius: radius.pill,
+    paddingVertical: space.xs,
+    paddingHorizontal: space.md,
   },
-  readyButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
+  readyButtonText: { color: colors.onDark, fontSize: fontSize.tight, fontWeight: fontWeight.black },
   promptCardCompact: { paddingVertical: 10, paddingHorizontal: 14 },
   promptTopCompact: { marginBottom: 6 },
-  promptTextCompact: { fontSize: 16, lineHeight: 21 },
-  promptText: { fontSize: 19, lineHeight: 27, fontWeight: '700', color: COLORS.ink },
-  hint: { fontSize: 14, fontWeight: '700', color: COLORS.muted, marginTop: 10 },
+  promptTextCompact: { fontSize: fontSize.md, lineHeight: 21 },
+  promptText: {
+    fontSize: fontSize.lg,
+    lineHeight: lineHeight.lg,
+    fontWeight: fontWeight.medium,
+    color: colors.ink,
+  },
+  hint: { fontSize: fontSize.sm, fontWeight: fontWeight.medium, color: colors.inkSoft, marginTop: 10 },
   celebrate: {
-    backgroundColor: '#E9FBF8',
+    backgroundColor: colors.tealTint,
     borderWidth: 3,
-    borderColor: COLORS.green,
-    borderRadius: 20,
+    borderColor: colors.teal,
+    borderRadius: radius.xl,
     paddingVertical: 14,
-    paddingHorizontal: 18,
+    paddingHorizontal: space.xl,
     alignItems: 'center',
   },
-  celebrateText: { fontSize: 16, fontWeight: '900', color: COLORS.ink },
-  choiceList: { gap: 12 },
-  choiceListCompact: { gap: 8 },
+  celebrateText: { fontSize: fontSize.md, fontWeight: fontWeight.black, color: colors.ink },
+  choiceList: { gap: space.md },
+  choiceListCompact: { gap: space.sm },
   choiceCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 14,
-    backgroundColor: COLORS.card,
-    borderRadius: 20,
+    backgroundColor: colors.card,
+    borderRadius: radius.xl,
     borderWidth: 3,
-    padding: 16,
-    shadowColor: COLORS.ink,
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 2,
+    padding: space.lg,
+    ...shadow.card,
   },
   choiceCardCompact: { paddingVertical: 8, paddingHorizontal: 10, gap: 10, alignItems: 'center' },
-  choiceCardActive: { backgroundColor: '#FFFDF6', shadowOpacity: 0.2, elevation: 6 },
+  choiceCardActive: { backgroundColor: colors.bg, ...shadow.raised },
   choiceCardDim: { opacity: 0.55 },
-  signKey: { alignItems: 'center', gap: 8, width: 88 },
+  signKey: { alignItems: 'center', gap: space.sm, width: 88 },
   signKeyCompact: { width: 56, gap: 2 },
   // Keeps its space, so the cards do not jump when the signs appear.
   signHidden: { opacity: 0 },
@@ -1568,113 +1591,109 @@ const styles = StyleSheet.create({
   memoryBox: {
     height: 64,
     width: 64,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  memoryBoxCompact: { height: 44, width: 44, borderRadius: 12 },
-  memoryLetter: { fontSize: 34, fontWeight: '900' },
-  peekButton: { alignItems: 'center', paddingVertical: 15, marginVertical: -13, paddingHorizontal: 4 },
+  memoryBoxCompact: { height: 44, width: 44, borderRadius: radius.md },
+  memoryLetter: { fontSize: fontSize.display, fontWeight: fontWeight.black },
+  peekButton: { alignItems: 'center', paddingVertical: 15, marginVertical: -13, paddingHorizontal: space.xs },
   peekLink: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: COLORS.muted,
+    fontSize: fontSize.xs,
+    fontWeight: fontWeight.medium,
+    color: colors.inkSoft,
     textDecorationLine: 'underline',
   },
-  signPill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  signPillText: { fontSize: 12, fontWeight: '900', color: '#FFFFFF', letterSpacing: 0.4 },
-  choiceBody: { flex: 1, gap: 8 },
+  signPill: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: space.xs },
+  signPillText: { fontSize: fontSize.xs, fontWeight: fontWeight.black, letterSpacing: 0.4 },
+  choiceBody: { flex: 1, gap: space.sm },
   choiceBodyCompact: { gap: 3 },
   // The word and "Spell ... to" share a line, so four choices fit on a phone.
   spellRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 2 },
-  kickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  kickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   kicker: {
-    fontSize: 11,
-    fontWeight: '900',
+    fontSize: fontSize.micro,
+    fontWeight: fontWeight.black,
     letterSpacing: 0.8,
     textTransform: 'uppercase',
   },
   kickerNarrow: { letterSpacing: 0.1, flexShrink: 1 },
-  choiceTextCompact: { fontSize: 15, lineHeight: 20 },
-  choiceText: { fontSize: 16, lineHeight: 23, fontWeight: '700', color: COLORS.ink },
-  cueWord: { fontWeight: '900', borderRadius: 6 },
-  cueLetter: { fontSize: 21, textDecorationLine: 'underline' },
+  choiceTextCompact: { fontSize: 15, lineHeight: lineHeight.sm },
+  choiceText: {
+    fontSize: fontSize.md,
+    lineHeight: lineHeight.md,
+    fontWeight: fontWeight.medium,
+    color: colors.ink,
+  },
+  cueWord: { fontWeight: fontWeight.black, borderRadius: radius.sm },
+  cueLetter: { fontSize: fontSize.xl, textDecorationLine: 'underline' },
   tagRow: { flexDirection: 'row' },
-  tag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  tagText: { fontSize: 11, fontWeight: '900', letterSpacing: 0.5, textTransform: 'uppercase' },
+  tag: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: space.xs },
+  tagText: {
+    fontSize: fontSize.micro,
+    fontWeight: fontWeight.black,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
   holdTrack: {
     height: 12,
-    borderRadius: 999,
-    backgroundColor: COLORS.track,
+    borderRadius: radius.pill,
+    backgroundColor: colors.line,
     overflow: 'hidden',
   },
-  holdFill: { height: 12, borderRadius: 999 },
-  holdLabel: { fontSize: 12, fontWeight: '900' },
+  holdFill: { height: 12, borderRadius: radius.pill },
+  holdLabel: { fontSize: fontSize.xs, fontWeight: fontWeight.black },
   // 44px to hit, without making the line taller.
   tapButton: {
     paddingVertical: 15,
     marginVertical: -15,
-    paddingHorizontal: 8,
-    marginRight: -8,
+    paddingHorizontal: space.sm,
+    marginRight: -space.sm,
   },
   tapLink: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.muted,
+    fontSize: fontSize.xs,
+    fontWeight: fontWeight.medium,
+    color: colors.inkSoft,
     textDecorationLine: 'underline',
   },
   outcomeCard: {
-    backgroundColor: COLORS.card,
-    borderRadius: 20,
+    backgroundColor: colors.card,
+    borderRadius: radius.xl,
     borderWidth: 3,
-    borderColor: COLORS.green,
-    padding: 20,
+    borderColor: colors.teal,
+    padding: space.xl,
     gap: 10,
-    shadowColor: COLORS.ink,
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    ...shadow.card,
   },
-  outcomeKicker: {
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    color: COLORS.green,
+  outcomeKicker: { ...eyebrowStyle, fontWeight: fontWeight.black, color: colors.tealDeep },
+  outcomeTitle: { fontSize: fontSize.xl, fontWeight: fontWeight.black, color: colors.ink },
+  outcomeText: {
+    fontSize: fontSize.md,
+    lineHeight: lineHeight.md,
+    fontWeight: fontWeight.medium,
+    color: colors.inkSoft,
   },
-  outcomeTitle: { fontSize: 20, fontWeight: '900', color: COLORS.ink },
-  outcomeText: { fontSize: 16, lineHeight: 23, fontWeight: '600', color: COLORS.muted },
-  taleEndText: { fontSize: 18, lineHeight: 27, fontWeight: '700', color: COLORS.ink },
-  backButton: {
-    alignSelf: 'flex-start',
-    marginTop: 4,
-    backgroundColor: COLORS.green,
-    borderRadius: 20,
-    paddingVertical: 14,
-    paddingHorizontal: 24,
+  taleEndText: {
+    fontSize: fontSize.lg,
+    lineHeight: lineHeight.lg,
+    fontWeight: fontWeight.medium,
+    color: colors.ink,
   },
-  backButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '900' },
-  generatePill: { backgroundColor: COLORS.blue },
-  cameraHoldFill: {
-    height: 12,
-    borderRadius: 999,
-  },
-  coachTextLight: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#FF6B6B',
-  },
+  outcomeActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.xs },
+  backButton: { alignSelf: 'flex-start', marginTop: space.xs },
+  generatePill: { backgroundColor: colors.blueDeep },
+  cameraHoldFill: { height: 12, borderRadius: radius.pill },
+  coachTextLight: { fontSize: fontSize.xs, fontWeight: fontWeight.bold, color: colors.coralDeep },
   placementTip: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.ink,
+    fontSize: fontSize.xs,
+    fontWeight: fontWeight.medium,
+    color: colors.ink,
     textAlign: 'center',
   },
   noCameraHint: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.muted,
+    fontSize: fontSize.xs,
+    fontWeight: fontWeight.medium,
+    color: colors.inkSoft,
     textAlign: 'center',
   },
 });

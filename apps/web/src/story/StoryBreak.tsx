@@ -1,6 +1,8 @@
 import { useEffect, useRef, type JSX } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 
+import { colors, eyebrowStyle, fontSize, fontWeight, radius, space } from '../ui/theme';
+
 export type StoryBreakProps = {
   word: string;
   text: string;
@@ -43,34 +45,32 @@ export function StoryBreak({ word, text, chapter, newLetters }: StoryBreakProps)
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#2B2D42',
-    borderRadius: 24,
-    padding: 28,
+    backgroundColor: colors.ink,
+    borderRadius: radius.xl,
+    padding: space.xxl,
     minHeight: 320,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 14,
+    gap: space.md,
   },
   kicker: {
-    color: '#FFD166',
-    fontSize: 13,
-    fontWeight: '900',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
+    ...eyebrowStyle,
+    color: colors.yellow,
+    fontWeight: fontWeight.black,
   },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm },
   tile: {
-    backgroundColor: '#2EC4B6',
+    backgroundColor: colors.teal,
     width: 42,
     height: 50,
-    borderRadius: 10,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tileText: { color: '#FFFFFF', fontSize: 26, fontWeight: '900' },
-  choice: { color: '#FFFFFF', fontSize: 18, fontWeight: '700', textAlign: 'center' },
-  divider: { width: 60, height: 3, backgroundColor: '#FFD166', borderRadius: 999 },
-  chapter: { color: '#FFFFFF', fontSize: 28, fontWeight: '900' },
-  newLetters: { color: '#FFD166', fontSize: 16, fontWeight: '800' },
-  ready: { color: '#D8D3E8', fontSize: 15, fontWeight: '700' },
+  tileText: { color: colors.ink, fontSize: fontSize.h1, fontWeight: fontWeight.black },
+  choice: { color: colors.onDark, fontSize: fontSize.lg, fontWeight: fontWeight.medium, textAlign: 'center' },
+  divider: { width: 60, height: 3, backgroundColor: colors.yellow, borderRadius: radius.pill },
+  chapter: { color: colors.onDark, fontSize: fontSize.h1, fontWeight: fontWeight.black },
+  newLetters: { color: colors.yellow, fontSize: fontSize.md, fontWeight: fontWeight.bold },
+  ready: { color: colors.onDarkSoft, fontSize: fontSize.md, fontWeight: fontWeight.medium },
 });
