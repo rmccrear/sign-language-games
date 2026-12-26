@@ -34,6 +34,12 @@ final class HandCameraView: ExpoView, AVCaptureVideoDataOutputSampleBufferDelega
   private let joints = CAShapeLayer()
   private let trailLayer = CAShapeLayer()
 
+  // Used only on the main thread.
+  /// Cameras holding the screen on: two can overlap while screens change.
+  private static var awakeViews = Set<ObjectIdentifier>()
+  private static let sleepAfterSeconds = 180.0
+  private var lastHandTime = CACurrentMediaTime()
+
   // Used only on the tracker queue.
   private let tracker = HandTracker.shared
   private var configured = false
@@ -86,7 +92,12 @@ final class HandCameraView: ExpoView, AVCaptureVideoDataOutputSampleBufferDelega
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
-    if window == nil { stop() } else { start() }
+    if window == nil {
+      keepAwake(false)
+      stop()
+    } else {
+      start()
+    }
   }
 
   // MARK: - Camera
@@ -109,6 +120,7 @@ final class HandCameraView: ExpoView, AVCaptureVideoDataOutputSampleBufferDelega
   }
 
   private func run() {
+    lastHandTime = CACurrentMediaTime()
     report("loading")
     tracker.queue.async { [weak self] in
       guard let self else { return }
@@ -189,8 +201,17 @@ final class HandCameraView: ExpoView, AVCaptureVideoDataOutputSampleBufferDelega
 
   private func report(_ status: String, _ message: String? = nil) {
     DispatchQueue.main.async { [weak self] in
+      if status != "ready" { self?.keepAwake(false) }
       self?.onStatus(["status": status, "message": message as Any])
     }
+  }
+
+  /// Signing never touches the screen, so without this the phone locks mid-game.
+  private func keepAwake(_ on: Bool) {
+    let id = ObjectIdentifier(self)
+    guard on != Self.awakeViews.contains(id) else { return }
+    if on { Self.awakeViews.insert(id) } else { Self.awakeViews.remove(id) }
+    UIApplication.shared.isIdleTimerDisabled = !Self.awakeViews.isEmpty
   }
 
   // MARK: - Frames
@@ -220,7 +241,10 @@ final class HandCameraView: ExpoView, AVCaptureVideoDataOutputSampleBufferDelega
 
     let time = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(buffer)) * 1000
     DispatchQueue.main.async { [weak self] in
-      guard let self else { return }
+      guard let self, self.window != nil else { return }
+      // Let a forgotten phone lock: only a hand in view keeps the screen on.
+      if hand != nil { self.lastHandTime = CACurrentMediaTime() }
+      self.keepAwake(CACurrentMediaTime() - self.lastHandTime < Self.sleepAfterSeconds)
       self.draw(hand, size)
       self.onHand([
         "points": hand.map { $0.points.flatMap { [Double($0.x), Double($0.y), Double($0.z)] } } ?? [],
