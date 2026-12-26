@@ -7,7 +7,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./story": "./src/story.ts"
+    "./story": "./src/story.ts",
+    "./plot-formulas": "./src/plot-formulas.ts"
   },
   "scripts": {
     "test": "bun test",
