@@ -25,3 +25,8 @@ apps/web/public/mediapipe/
 
 # Third-party datasets (large, licensed separately; never committed)
 data/external/
+
+# iOS: generated project, and files from scripts/prepare-ios.ts
+/apps/web/ios/
+apps/web/modules/hand-camera/ios/Frameworks/
+apps/web/modules/hand-camera/ios/Resources/

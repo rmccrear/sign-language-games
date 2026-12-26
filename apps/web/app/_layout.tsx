@@ -1,3 +1,4 @@
+import '../src/lib/installStorage';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { Stack } from 'expo-router';
@@ -44,6 +45,7 @@ export default function RootLayout() {
             <Stack.Screen name="review" options={{ title: 'From Memory' }} />
             <Stack.Screen name="story/index" options={{ title: 'Sign Stories' }} />
             <Stack.Screen name="contribute" options={{ title: 'Contribute signs' }} />
+            <Stack.Screen name="camera-test" options={{ title: 'Camera test' }} />
             <Stack.Screen name="+not-found" options={{ title: 'Page not found' }} />
           </Stack>
         </FeedbackProvider>

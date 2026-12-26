@@ -42,6 +42,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -583,7 +584,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
 
   // Backspace undoes the last letter, for players without a camera.
   useEffect(() => {
-    if (!spellMode || typeof window === 'undefined') return;
+    if (!spellMode || Platform.OS !== 'web' || typeof window === 'undefined') return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Backspace' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
