@@ -1,18 +1,24 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import {
-  Image,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { LESSONS, getLesson } from '@sign-language-games/shared';
 import { useProgress } from '../../src/progress/ProgressProvider';
+import { copy } from '../../src/copy/en';
 import XpToast from '../../src/progress/XpToast';
 import { SIGN_IMAGES, fitSign } from '../../src/lib/signImages';
 import { PageScroll } from '../../src/nav/PageScroll';
+import { Button } from '../../src/ui/Button';
+import { Tappable } from '../../src/ui/Tappable';
+import {
+  cardStyle,
+  colors,
+  fontSize,
+  fontWeight,
+  layout,
+  lineHeight,
+  radius,
+  space,
+} from '../../src/ui/theme';
 
 const HERO_IMAGE_HEIGHT = 220;
 
@@ -50,17 +56,23 @@ export default function LearnLetter() {
         <XpToast amount={toast.amount} visible={toast.visible} />
         <PageScroll contentContainerStyle={styles.content}>
           <View style={styles.card}>
-            <Text style={styles.missingEmoji}>🤷</Text>
-            <Text style={styles.missingTitle}>No card for “{upper || '?'}” yet</Text>
-            <Text style={styles.missingText}>
-              That letter is not in the deck right now. Try one of these:
+            <Text style={styles.missingEmoji} aria-hidden>
+              🤷
             </Text>
+            <Text style={styles.missingTitle} role="heading" aria-level={1}>
+              {copy.learn.missingTitle(upper)}
+            </Text>
+            <Text style={styles.missingText}>{copy.learn.missingText}</Text>
             <View style={styles.row}>
               {LESSONS.map((l) => (
                 <Link key={l.letter} href={`/learn/${l.letter}`} asChild>
-                  <Pressable style={styles.miniLink} accessibilityRole="link">
+                  <Tappable
+                    style={styles.miniLink}
+                    accessibilityRole="link"
+                    accessibilityLabel={copy.learn.signCardA11y(l.letter)}
+                  >
                     <Text style={styles.miniLinkText}>{l.letter}</Text>
-                  </Pressable>
+                  </Tappable>
                 </Link>
               ))}
             </View>
@@ -92,70 +104,67 @@ export default function LearnLetter() {
               source={SIGN_IMAGES[lesson.letter]}
               style={heroImageSize}
               resizeMode="contain"
-              accessibilityLabel={`${lesson.letter} handshape ${lesson.emoji}`}
+              accessibilityLabel={copy.learn.handshapeA11y(lesson.letter, lesson.emoji)}
             />
-            <Text style={styles.bigLetter}>{lesson.letter}</Text>
+            <Text style={styles.bigLetter} role="heading" aria-level={1} aria-label={copy.learn.letterA11y(lesson.letter)}>
+              {lesson.letter}
+            </Text>
           </View>
-          <Text style={styles.heroCaption}>Handshape from the ASL chart</Text>
+          <Text style={styles.heroCaption}>{copy.learn.heroCaption}</Text>
           <Text style={styles.description}>{lesson.description}</Text>
 
           <View style={styles.tipBox}>
-            <Text style={styles.tipLabel}>✋ Signing tip</Text>
+            <Text style={styles.tipLabel}>{copy.learn.tipLabel}</Text>
             <Text style={styles.tipText}>{lesson.tip}</Text>
           </View>
 
           <View style={styles.mistakeBox}>
-            <Text style={styles.mistakeLabel}>⚠️ Common mistake</Text>
+            <Text style={styles.mistakeLabel}>{copy.learn.mistakeLabel}</Text>
             <Text style={styles.mistakeText}>{lesson.mistake}</Text>
           </View>
         </View>
       </PageScroll>
 
-      <View style={styles.footerBar}>
+      <View style={styles.footerBar} role="navigation" aria-label={copy.learn.navA11y}>
         <View style={styles.footerRow}>
           {prev ? (
             <Link href={`/learn/${prev.letter}`} asChild replace>
-              <Pressable
+              <Button
+                variant="secondary"
                 accessibilityRole="link"
-                accessibilityLabel={`Previous sign: ${prev.letter}`}
-                style={StyleSheet.flatten([styles.footButton, styles.footSide])}
-              >
-                <Text style={styles.footSideText}>← {prev.letter}</Text>
-              </Pressable>
+                accessibilityLabel={copy.learn.prevA11y(prev.letter)}
+                label={`← ${prev.letter}`}
+                style={styles.footSide}
+              />
             </Link>
           ) : (
-            <View style={StyleSheet.flatten([styles.footButton, styles.footSide, styles.footDisabled])}>
-              <Text style={StyleSheet.flatten([styles.footSideText, styles.footDisabledText])}>
-                ←
-              </Text>
+            <View style={[styles.footSide, styles.footEnd]} aria-hidden>
+              <Text style={styles.footEndText}>←</Text>
             </View>
           )}
 
           <Link href={`/practice/${lesson.letter}`} asChild>
-            <Pressable
+            <Button
               accessibilityRole="link"
-              accessibilityLabel={`Practice ${lesson.letter} on webcam`}
-              style={StyleSheet.flatten([styles.footButton, styles.footPractice])}
-            >
-              <Text style={styles.footPracticeText}>🎯 Practice {lesson.letter}</Text>
-            </Pressable>
+              accessibilityLabel={copy.learn.practiceA11y(lesson.letter)}
+              label={copy.learn.practiceLabel(lesson.letter)}
+              style={styles.footPractice}
+            />
           </Link>
 
           {next ? (
             <Link href={`/learn/${next.letter}`} asChild replace>
-              <Pressable
+              <Button
+                variant="secondary"
                 accessibilityRole="link"
-                accessibilityLabel={`Next sign: ${next.letter}`}
-                style={StyleSheet.flatten([styles.footButton, styles.footSide])}
-              >
-                <Text style={styles.footSideText}>{next.letter} →</Text>
-              </Pressable>
+                accessibilityLabel={copy.learn.nextA11y(next.letter)}
+                label={`${next.letter} →`}
+                style={styles.footSide}
+              />
             </Link>
           ) : (
-            <View style={StyleSheet.flatten([styles.footButton, styles.footSide, styles.footDisabled])}>
-              <Text style={StyleSheet.flatten([styles.footSideText, styles.footDisabledText])}>
-                →
-              </Text>
+            <View style={[styles.footSide, styles.footEnd]} aria-hidden>
+              <Text style={styles.footEndText}>→</Text>
             </View>
           )}
         </View>
@@ -164,132 +173,122 @@ export default function LearnLetter() {
   );
 }
 
+const noteBox = {
+  alignSelf: 'stretch',
+  borderRadius: radius.lg,
+  padding: space.lg,
+} as const;
+
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFF9EC',
-  },
+  container: { flex: 1, backgroundColor: colors.bg },
   content: {
-    padding: 16,
-    paddingBottom: 32,
+    padding: layout.pagePadNarrow,
+    paddingBottom: space.xxxl,
     alignItems: 'center',
   },
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    paddingVertical: 18,
-    paddingHorizontal: 22,
+    ...cardStyle,
+    paddingVertical: space.xl,
+    paddingHorizontal: space.xl,
     width: '100%',
-    maxWidth: 440,
+    maxWidth: layout.column,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 3,
   },
-  hero: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
   heroCaption: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#8A7A66',
-    marginTop: 6,
+    fontSize: fontSize.xs,
+    fontWeight: fontWeight.medium,
+    color: colors.inkSoft,
+    marginTop: space.sm,
   },
-  bigLetter: { fontSize: 88, fontWeight: '900', color: '#FF6B6B', lineHeight: 104 },
+  bigLetter: {
+    fontSize: fontSize.jumbo,
+    fontWeight: fontWeight.black,
+    color: colors.coralBold,
+    lineHeight: 104,
+  },
   description: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#2B2D42',
+    fontSize: fontSize.lg,
+    fontWeight: fontWeight.medium,
+    color: colors.ink,
     textAlign: 'center',
-    marginTop: 12,
-    lineHeight: 24,
+    marginTop: space.md,
+    lineHeight: lineHeight.lg,
   },
-  tipBox: {
-    alignSelf: 'stretch',
-    backgroundColor: '#DFF5F2',
-    borderRadius: 16,
-    padding: 16,
-    marginTop: 18,
+  tipBox: { ...noteBox, backgroundColor: colors.tealTint, marginTop: space.xl },
+  tipLabel: {
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.black,
+    color: colors.tealDeep,
+    marginBottom: space.xs,
   },
-  tipLabel: { fontSize: 14, fontWeight: '900', color: '#17746C', marginBottom: 4 },
-  tipText: { fontSize: 16, color: '#2B2D42', lineHeight: 22 },
-  mistakeBox: {
-    alignSelf: 'stretch',
-    backgroundColor: '#FFE3E3',
-    borderRadius: 16,
-    padding: 16,
-    marginTop: 12,
+  tipText: { fontSize: fontSize.md, color: colors.ink, lineHeight: lineHeight.md },
+  mistakeBox: { ...noteBox, backgroundColor: colors.coralTint, marginTop: space.md },
+  mistakeLabel: {
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.black,
+    color: colors.coralDeep,
+    marginBottom: space.xs,
   },
-  mistakeLabel: { fontSize: 14, fontWeight: '900', color: '#B83232', marginBottom: 4 },
-  mistakeText: { fontSize: 16, color: '#2B2D42', lineHeight: 22 },
+  mistakeText: { fontSize: fontSize.md, color: colors.ink, lineHeight: lineHeight.md },
 
   footerBar: {
     width: '100%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.card,
     borderTopWidth: 2,
-    borderColor: '#F0E6D2',
+    borderColor: colors.line,
   },
   footerRow: {
     flexDirection: 'row',
-    gap: 10,
-    padding: 10,
-    maxWidth: 480,
+    gap: space.sm,
+    paddingVertical: space.sm,
+    paddingHorizontal: layout.pagePadNarrow,
+    maxWidth: layout.column + 2 * layout.pagePadNarrow,
     width: '100%',
     alignItems: 'center',
     alignSelf: 'center',
   },
-  footButton: {
-    minHeight: 44,
-    borderRadius: 16,
+  footSide: { width: 72, paddingHorizontal: space.xs },
+  footPractice: { flex: 1 },
+  /* The first and last card keep the arrow's place, so Practice never moves. */
+  footEnd: {
+    minHeight: layout.button,
+    borderRadius: radius.xl,
+    borderWidth: 2,
+    borderColor: colors.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  footSide: {
-    width: 64,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2,
-    borderColor: '#FFE8A3',
-  },
-  footSideText: { fontSize: 17, fontWeight: '900', color: '#2B2D42', textAlign: 'center' },
-  footDisabled: { opacity: 0.5 },
-  footDisabledText: { color: '#B0A99F' },
-  footPractice: {
-    flex: 1,
-    backgroundColor: '#2EC4B6',
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 3,
-  },
-  footPracticeText: { color: '#FFFFFF', fontSize: 17, fontWeight: '900' },
+  footEndText: { fontSize: fontSize.lg, fontWeight: fontWeight.black, color: colors.disabled },
 
   missingEmoji: { fontSize: 64 },
-  missingTitle: { fontSize: 22, fontWeight: '900', color: '#2B2D42', marginTop: 8 },
-  missingText: {
-    fontSize: 15,
-    color: '#7A6A55',
+  missingTitle: {
+    fontSize: fontSize.h2,
+    fontWeight: fontWeight.black,
+    color: colors.ink,
+    marginTop: space.sm,
     textAlign: 'center',
-    marginTop: 8,
-    marginBottom: 14,
+  },
+  missingText: {
+    fontSize: fontSize.md,
+    color: colors.inkSoft,
+    textAlign: 'center',
+    marginTop: space.sm,
+    marginBottom: space.lg,
   },
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 10,
+    gap: space.sm,
   },
   miniLink: {
-    backgroundColor: '#FFE8A3',
-    borderRadius: 14,
+    backgroundColor: colors.yellowSoft,
+    borderRadius: radius.md,
     width: 48,
     height: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  miniLinkText: { fontSize: 20, fontWeight: '900', color: '#2B2D42' },
+  miniLinkText: { fontSize: fontSize.xl, fontWeight: fontWeight.black, color: colors.ink },
 });

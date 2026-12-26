@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import type { SignLetter } from '@sign-language-games/shared';
 import { SIGN_IMAGES } from './signImages';
+import { colors, fontWeight, radius } from '../ui/theme';
 
 export type SignImageProps = {
   letter: SignLetter;
@@ -10,9 +11,9 @@ export type SignImageProps = {
   height: number;
 };
 
-const FALLBACK_BG = '#F6F1E7';
-const FALLBACK_BORDER = '#E7DCC6';
-const FALLBACK_TEXT = '#8A7F70';
+const FALLBACK_BG = colors.bg;
+const FALLBACK_BORDER = colors.line;
+const FALLBACK_TEXT = colors.inkSoft;
 
 export function SignImage({ letter, width, height }: SignImageProps): JSX.Element {
   const [loadedLetter, setLoadedLetter] = useState<SignLetter | null>(null);
@@ -55,12 +56,12 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderStyle: 'dashed',
     borderColor: FALLBACK_BORDER,
-    borderRadius: 10,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   fallbackText: {
-    fontWeight: '900',
+    fontWeight: fontWeight.black,
     color: FALLBACK_TEXT,
     textAlign: 'center',
   },

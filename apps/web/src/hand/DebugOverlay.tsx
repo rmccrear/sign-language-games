@@ -6,6 +6,8 @@ import {
   type LetterScore,
 } from '@sign-language-games/shared';
 
+import { colors, fontSize, fontWeight, radius } from '../ui/theme';
+
 export type DebugOverlayProps = {
   /** Smoothed per-letter scores, best first. */
   scores: LetterScore[];
@@ -18,9 +20,9 @@ const MATCH_LEFT = `${Math.round(MATCH_THRESHOLD * 100)}%` as `${number}%`;
 const RELEASE_LEFT = `${Math.round(RELEASE_THRESHOLD * 100)}%` as `${number}%`;
 
 function barColor(score: number): string {
-  if (score >= MATCH_THRESHOLD) return '#2EC4B6';
-  if (score >= RELEASE_THRESHOLD) return '#FFD166';
-  return '#FF6B6B';
+  if (score >= MATCH_THRESHOLD) return colors.teal;
+  if (score >= RELEASE_THRESHOLD) return colors.yellow;
+  return colors.coral;
 }
 
 /**
@@ -69,17 +71,17 @@ export function DebugOverlay({ scores, hold, waitingForRelease }: DebugOverlayPr
 const styles = StyleSheet.create({
   panel: {
     alignSelf: 'stretch',
-    backgroundColor: '#0F172A',
-    borderRadius: 12,
+    backgroundColor: colors.nightDeep,
+    borderRadius: radius.md,
     paddingVertical: 8,
     paddingHorizontal: 10,
     gap: 4,
   },
   caption: {
     fontFamily: 'monospace',
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#94A3B8',
+    fontSize: fontSize.micro,
+    fontWeight: fontWeight.medium,
+    color: colors.nightLine,
   },
   row: {
     flexDirection: 'row',
@@ -88,21 +90,21 @@ const styles = StyleSheet.create({
   },
   letter: {
     fontFamily: 'monospace',
-    fontSize: 12,
-    fontWeight: '900',
-    color: '#E2E8F0',
+    fontSize: fontSize.xs,
+    fontWeight: fontWeight.black,
+    color: colors.onDark,
     width: 12,
   },
   bar: {
     width: BAR_WIDTH,
     height: 10,
-    borderRadius: 4,
-    backgroundColor: '#1E293B',
+    borderRadius: radius.sm,
+    backgroundColor: colors.night,
     overflow: 'hidden',
   },
   fill: {
     height: '100%',
-    borderRadius: 4,
+    borderRadius: radius.sm,
   },
   releaseMarker: {
     position: 'absolute',
@@ -110,7 +112,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: RELEASE_LEFT,
     width: 2,
-    backgroundColor: '#FFD166',
+    backgroundColor: colors.yellow,
   },
   matchMarker: {
     position: 'absolute',
@@ -118,21 +120,21 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: MATCH_LEFT,
     width: 2,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.onDark,
   },
   value: {
     fontFamily: 'monospace',
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#CBD5E1',
+    fontSize: fontSize.micro,
+    fontWeight: fontWeight.medium,
+    color: colors.onDarkSoft,
     width: 32,
     textAlign: 'right',
   },
   meta: {
     fontFamily: 'monospace',
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#CBD5E1',
+    fontSize: fontSize.micro,
+    fontWeight: fontWeight.medium,
+    color: colors.onDarkSoft,
   },
 });
 

@@ -3,17 +3,27 @@
   "slug": "sign-language-games",
   "scheme": "signgames",
   "version": "0.1.0",
+  "orientation": "portrait",
   "platforms": [
     "web",
     "ios",
     "android"
   ],
+  "ios": {
+    "bundleIdentifier": "cc.robertm.signlanguagegames",
+    "supportsTablet": false,
+    "infoPlist": {
+      "NSCameraUsageDescription": "The camera reads your hand signs so you can play. Video never leaves your phone.",
+      "ITSAppUsesNonExemptEncryption": false
+    }
+  },
   "web": {
     "bundler": "metro",
     "output": "single"
   },
   "plugins": [
     "expo-router",
-    "expo-status-bar"
+    "expo-status-bar",
+    "expo-sqlite"
   ]
 }

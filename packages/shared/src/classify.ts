@@ -156,6 +156,10 @@ type Analysis = {
   pinkyTipLift: number;
   /** Ring DIP height above the pinky tip, in knuckle-line lengths (S folds tight: small; M drapes: large). */
   ringOverPinky: number;
+  /** Knuckle line as seen by the camera, in palm sizes: shrinks as the palm turns side-on. */
+  palmWidth: number;
+  /** Degrees the knuckles tip toward the camera, ahead of the wrist (0: hand upright). */
+  tipForward: number;
 };
 
 function analyze(hand: HandLandmarks): Analysis {
@@ -285,6 +289,8 @@ function analyze(hand: HandLandmarks): Analysis {
     thumbHeight: higher(thumbTip, point(LM.MIDDLE_PIP)),
     pinkyTipLift: higher(point(LM.PINKY_TIP), point(LM.THUMB_MCP)),
     ringOverPinky: higher(point(LM.RING_DIP), point(LM.PINKY_TIP)),
+    palmWidth: axisLen / palmSize,
+    tipForward: (Math.atan2(wrist.z - middleMcp.z, Math.hypot(palmX, palmY)) * 180) / Math.PI,
   };
 }
 
@@ -412,7 +418,15 @@ function fingertipsOnThumbPartial(fingertipsToThumb: number): number {
   return sigmoid((E_FINGERTIPS_CENTER - fingertipsToThumb) / E_FINGERTIPS_WIDTH);
 }
 
-type Partial = { score: number; hint: string };
+type Partial = {
+  score: number;
+  hint: string;
+  /** The usual reason this letter fails: when this check fails, its hint comes first. */
+  usual?: boolean;
+};
+
+/** Checks scoring below this are worth a hint. */
+const HINT_BELOW = 0.8;
 
 function makeScore(letter: SignLetter, partials: Partial[]): LetterScore {
   const clamped = partials.map((p) => ({
@@ -423,12 +437,9 @@ function makeScore(letter: SignLetter, partials: Partial[]): LetterScore {
   const product = clamped.reduce((acc, p) => acc * Math.max(p.score, 1e-6), 1);
   const score = Math.pow(product, 1 / Math.max(clamped.length, 1));
 
-  if (score >= MATCH_THRESHOLD) {
-    return { letter, score, hints: [] };
-  }
-
-  const sorted = [...clamped].sort((a, b) => a.score - b.score);
-  const hints = [...new Set(sorted.filter((p) => p.score < 0.8).map((p) => p.hint))];
+  const leads = (p: Partial) => (p.usual && p.score < HINT_BELOW ? 0 : 1);
+  const sorted = [...clamped].sort((a, b) => leads(a) - leads(b) || a.score - b.score);
+  const hints = [...new Set(sorted.filter((p) => p.score < HINT_BELOW).map((p) => p.hint))];
   if (hints.length === 0 && sorted[0]) {
     hints.push(sorted[0].hint);
   }
@@ -457,7 +468,58 @@ const pointsUp = (deg: number) => below(deg, 52, 3);
 const pointsSideways = (deg: number) => above(deg, 56, 3) * below(deg, 124, 3);
 const pointsDown = (deg: number) => above(deg, 124, 3);
 
+/**
+ * Letters signed with the palm to the camera, and the narrowest palmWidth real
+ * signers show for each (about the 2nd percentile; docs/calibration.md). C, D,
+ * F and O are often signed partly side-on; G, H, P and Q point elsewhere.
+ */
+const MIN_PALM_WIDTH: { [L in SignLetter]?: number } = {
+  A: 0.68, T: 0.68, N: 0.66, K: 0.66, L: 0.66,
+  Y: 0.56, V: 0.55, W: 0.55, X: 0.54, E: 0.52,
+  B: 0.48, R: 0.48, S: 0.48, U: 0.48, I: 0.43, M: 0.43,
+};
+/** These point sideways or down, so a tipped hand is part of the sign. */
+const TIPPED_LETTERS: readonly SignLetter[] = ['G', 'H', 'P', 'Q'];
+const MAX_TIP_FORWARD = 30;
+
+/** Whether `letter` is signed with the palm facing the camera. */
+export const palmFacesCamera = (letter: SignLetter): boolean => MIN_PALM_WIDTH[letter] !== undefined;
+
+/** What to change about the whole hand: past these angles the camera misreads the fingers. */
+function rotationHints(hand: HandLandmarks, letter: SignLetter): string[] {
+  const { palmWidth, tipForward } = analyze(hand);
+  const hints: string[] = [];
+  if (tipForward > MAX_TIP_FORWARD && !TIPPED_LETTERS.includes(letter)) {
+    hints.push('Hold your hand upright, not tipped toward the camera');
+  }
+  if (palmWidth < (MIN_PALM_WIDTH[letter] ?? 0)) {
+    hints.push('Turn your palm to face the camera');
+  }
+  return hints;
+}
+
 export const scoreLetter: ScoreLetter = (hand, letter) => {
+  const result = checkLetter(hand, letter);
+  const hints = result.score >= MATCH_THRESHOLD ? [] : withRotation(hand, letter, result.hints);
+  return { ...result, hints };
+};
+
+/**
+ * What to change to sign `letter` better, most useful first.
+ * Unlike scoreLetter's hints, never empty for a still letter: a hand that
+ * passes but fits another letter better still gets its weakest check.
+ */
+export const fingerHints = (hand: HandLandmarks, letter: SignLetter): string[] =>
+  withRotation(hand, letter, checkLetter(hand, letter).hints);
+
+/** A badly turned hand comes first: until it is fixed, the finger hints may be wrong. */
+function withRotation(hand: HandLandmarks, letter: SignLetter, hints: string[]): string[] {
+  // J and Z have no still shape to coach; motion.ts gives their hints.
+  if (hints.length === 0) return hints;
+  return [...rotationHints(hand, letter), ...hints].slice(0, 3);
+}
+
+const checkLetter: ScoreLetter = (hand, letter) => {
   const {
     features,
     ratios,
@@ -536,7 +598,7 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
         { score: below(togetherGap, 0.3, 0.02), hint: 'Keep your fingers together in the C' },
         { score: below(features.thumbToMiddleTip, 0.86, 0.03), hint: 'Bring your thumb round to face your fingertips' },
         { score: below(fingertipsToThumb, 0.86, 0.03), hint: 'Bring your thumb round to face your fingertips' },
-        { score: below(features.thumbToIndexTip, 0.8, 0.03), hint: 'Close the C a little: thumb closer to your index finger' },
+        { score: below(features.thumbToIndexTip, 0.8, 0.03), hint: 'Bring your index finger and thumb closer together', usual: true },
         { score: below(thumbIndexAngle, 36, 3), hint: 'Point your thumb toward your fingertips, under the C' },
       ]);
     }
@@ -556,7 +618,8 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
         { score: sigmoid((indexLead - D_LEAD_CENTER) / D_LEAD_WIDTH), hint: 'Keep only your index finger up' },
         {
           score: sigmoid((D_THUMB_MIDDLE_CENTER - features.thumbToMiddleTip) / D_THUMB_MIDDLE_WIDTH),
-          hint: 'Bring your thumb to your middle fingertip',
+          hint: 'Touch your thumb to your middle fingertip',
+          usual: true,
         },
         // Keeps Q (a pinch pointing down) out.
         { score: below(indexDirection, 124, 3), hint: 'Point your index finger up, not down' },
@@ -738,7 +801,7 @@ export const scoreLetter: ScoreLetter = (hand, letter) => {
         { score: tipsApart(indexMiddleTipGap), hint: 'Spread your index and middle fingers' },
         { score: above(thumbToRingPip, 0.4, 0.025), hint: 'Lift your thumb off your ring finger' },
         { score: below(thumbToMiddlePip, 0.45, 0.03), hint: 'Put your thumb between your two fingers' },
-        { score: pointsUp(indexDirection), hint: 'Point your fingers up (pointing down is P)' },
+        { score: pointsUp(indexDirection), hint: 'Point your fingers up, not down' },
       ]);
     }
 

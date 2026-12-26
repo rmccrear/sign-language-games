@@ -1,22 +1,23 @@
 import { Link } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { Button } from '../src/ui/Button';
+import { cardStyle, colors, fontSize, fontWeight, layout, space } from '../src/ui/theme';
 
 /** Fallback screen for unknown routes. */
 export default function NotFound() {
   return (
     <View style={styles.page}>
       <View style={styles.card}>
-        <Text style={styles.emoji}>🤷</Text>
-        <Text style={styles.title}>We can’t find that page</Text>
+        <Text style={styles.emoji} aria-hidden>
+          🤷
+        </Text>
+        <Text style={styles.title} role="heading" aria-level={1}>
+          We can’t find that page
+        </Text>
         <Text style={styles.text}>The link may be old or mistyped.</Text>
         <Link href="/" replace asChild>
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel="See all the games"
-            style={StyleSheet.flatten([styles.button])}
-          >
-            <Text style={styles.buttonText}>See all the games</Text>
-          </Pressable>
+          <Button accessibilityRole="link" label="See all the games" style={styles.button} />
         </Link>
       </View>
     </View>
@@ -28,29 +29,19 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFF9EC',
-    padding: 24,
+    backgroundColor: colors.bg,
+    padding: layout.pagePad,
   },
   card: {
+    ...cardStyle,
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    gap: 10,
-    maxWidth: 440,
-    padding: 28,
+    gap: space.sm,
+    maxWidth: layout.column,
+    padding: space.xxl,
     width: '100%',
   },
   emoji: { fontSize: 48 },
-  title: { color: '#2B2D42', fontSize: 22, fontWeight: '900', textAlign: 'center' },
-  text: { color: '#7A6A55', fontSize: 15, fontWeight: '700', textAlign: 'center' },
-  button: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#3A86FF',
-    borderRadius: 20,
-    marginTop: 8,
-    minHeight: 56,
-    paddingHorizontal: 24,
-  },
-  buttonText: { color: '#FFFFFF', fontSize: 18, fontWeight: '900' },
+  title: { color: colors.ink, fontSize: fontSize.h2, fontWeight: fontWeight.black, textAlign: 'center' },
+  text: { color: colors.inkSoft, fontSize: fontSize.md, fontWeight: fontWeight.medium, textAlign: 'center' },
+  button: { alignSelf: 'stretch', marginTop: space.sm },
 });

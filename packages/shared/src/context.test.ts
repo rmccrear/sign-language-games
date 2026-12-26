@@ -6,7 +6,7 @@ import {
   type ContextGrade,
 } from './context';
 import { makeHand } from './hand-fixtures';
-import { SIGN_LETTERS, STILL_LETTERS, type SignLetter } from './hand';
+import { LM, SIGN_LETTERS, STILL_LETTERS, type SignLetter } from './hand';
 
 function first(grades: readonly ContextGrade[]): ContextGrade {
   const grade = grades[0];
@@ -45,7 +45,70 @@ describe('gradeInContext', () => {
       const grade = gradeInContext(makeHand(handLetter), expected);
       expect(grade.tier).toBe('close');
       expect(grade.lookalike).toBe(lookalike);
-      expect(grade.hints[0]?.startsWith(`Close! That looked like ${lookalike}`)).toBe(true);
+      expect(grade.hints.length).toBeGreaterThan(0);
+    }
+  });
+
+  test('every inexact grade has a finger hint that names no other letter', () => {
+    for (const handLetter of STILL_LETTERS) {
+      for (const expected of STILL_LETTERS) {
+        const grade = gradeInContext(makeHand(handLetter), expected);
+        if (grade.tier === 'exact') continue;
+        expect(grade.hints.length).toBeGreaterThan(0);
+        for (const hint of grade.hints) {
+          expect(hint).not.toMatch(/look(s|ed) like/i);
+          const named: string[] = hint.match(/\b[A-Z]\b/g) ?? [];
+          expect(named.filter((l) => l !== expected)).toEqual([]);
+        }
+      }
+    }
+  });
+
+  test('C and D lead with their usual problem', () => {
+    // Move only the thumb tip away from the fingers.
+    const thumbAway = (letter: SignLetter, dx: number) =>
+      makeHand(letter).map((p, i) => (i === LM.THUMB_TIP ? { ...p, x: p.x + dx } : p));
+    expect(gradeInContext(thumbAway('C', -0.12), 'C').hints[0]).toBe(
+      'Bring your index finger and thumb closer together',
+    );
+    expect(gradeInContext(thumbAway('D', -0.12), 'D').hints[0]).toBe(
+      'Touch your thumb to your middle fingertip',
+    );
+  });
+
+  /** Turn a hand about the wrist: yaw turns the palm side-on, tip leans it at the camera. */
+  const turned = (letter: SignLetter, yaw: number, tip: number) => {
+    // The fixture's palm is narrower than a real one (0.53 of its length, real A: 0.81).
+    const narrow = makeHand(letter);
+    const hand = narrow.map((p) => ({ ...p, x: narrow[0]!.x + (p.x - narrow[0]!.x) * 1.5 }));
+    const wrist = hand[LM.WRIST]!;
+    const rad = Math.PI / 180;
+    const [cy, sy, ct, st] = [Math.cos(yaw * rad), Math.sin(yaw * rad), Math.cos(tip * rad), Math.sin(tip * rad)];
+    return hand.map((p) => {
+      const [dx, dy, dz] = [p.x - wrist.x, p.y - wrist.y, p.z - wrist.z];
+      const z = dz * cy - dx * sy;
+      return { x: wrist.x + dx * cy + dz * sy, y: wrist.y + dy * ct - z * st, z: wrist.z + dy * st + z * ct };
+    });
+  };
+  const PALM = 'Turn your palm to face the camera';
+  const UPRIGHT = 'Hold your hand upright, not tipped toward the camera';
+
+  test('a turned or tipped hand is told to turn back first', () => {
+    // Graded as T, an A hand fails either way.
+    expect(gradeInContext(turned('A', 60, 0), 'T').hints[0]).toBe(PALM);
+    expect(gradeInContext(turned('A', 0, 45), 'T').hints[0]).toBe(UPRIGHT);
+    const straight = gradeInContext(turned('A', 0, 0), 'T').hints;
+    expect(straight.length).toBeGreaterThan(0);
+    expect(straight).not.toContain(PALM);
+    expect(straight).not.toContain(UPRIGHT);
+  });
+
+  test('letters signed side-on or tipped are not told to turn', () => {
+    for (const letter of ['C', 'D', 'O', 'F'] as const) {
+      expect(gradeInContext(turned('B', 60, 0), letter).hints).not.toContain(PALM);
+    }
+    for (const letter of ['G', 'H', 'P', 'Q'] as const) {
+      expect(gradeInContext(turned('B', 0, 45), letter).hints).not.toContain(UPRIGHT);
     }
   });
 

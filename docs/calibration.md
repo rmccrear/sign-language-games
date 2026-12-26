@@ -282,6 +282,14 @@ Tilting in the picture plane by up to 30 degrees no longer matters, except for
 letters defined by direction (H, K, G, Q). Turning the palm away from the camera
 still does.
 
+**Turned hands** (Dec 25). Real photos accepted as exact, by how far the knuckles
+tip toward the camera: E 57% up to 30 degrees, 0% past it; T 68% / 9%;
+N 84% / 0%; I 66% / 2%; Y 71% / 5%. A turned side-on (palm width under 0.7 of the
+palm length, normally 0.81) passed 5 of 18 times. Rotating saved landmarks does
+not reproduce this: the rules use 3D distances, so the loss is most likely
+MediaPipe misplacing fingers it sees at an angle. The rules are unchanged; a failing hand outside its letter's
+normal range is told to turn back before any finger hint (`rotationHints`).
+
 **Held signs** (`hand-change.ts`): after a letter is accepted, the same hand must
 not count as the next one. The first rule was tested only on simulated hands and
 blocked 12% of correct next signs on dataset hands (TH, SH, WH, GH over 90%).
