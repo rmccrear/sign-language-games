@@ -62,18 +62,20 @@ front camera → MediaPipe Hand Landmarker → 21 points → JS: toFrame → use
 
 ## Progress
 
-**Phase 1 is built but not yet passed.** It still needs a real iPhone. Checked on
+**Phase 1 runs on a real iPhone, but has not fully passed.** The speed, heat and
+letter checks are still open. Checked on
 Dec 25, 2026:
 
 | Check | Result |
 | --- | --- |
-| Builds with the standard Expo setup, iOS 16.4 and later | Yes, for the simulator |
+| Builds with the standard Expo setup, iOS 16.4 and later | Yes, for the simulator and as a signed release build |
 | MediaPipe and the hand model load on iOS | Yes, in the simulator |
 | Same letters as the reference landmarks | 679 of 687 test images. Correct on 94.8%, against 95.2%. This used Google's Mac build of the same version, on single images. |
 | MediaPipe's reports to Google are refused | Yes. It tried once in 70 seconds of tracking and was refused. Tested on the Mac build with the app's own blocker. |
 | Progress survives a restart | Yes, in the simulator |
 | Hold It!, Sign Stories and Spelling Stories take simulated signs | Yes, in the simulator |
-| Speed, heat, real hands, either hand, J and Z, airplane mode | **Not tested.** Needs a real iPhone. |
+| Hold It! follows a real hand on an iPhone 12 mini (iOS 27.2.1, release build) | Yes, reported by the owner |
+| Speed, heat, each letter, either hand, J and Z, airplane mode | **Not reported yet.** Use `signgames://camera-test`. |
 
 ## Phases
 
