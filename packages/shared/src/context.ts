@@ -10,7 +10,7 @@
  *
  * CONTRACT (written by Claude; implementation below by Fireworks).
  */
-import { scoreLetter } from './classify';
+import { fingerHints, scoreLetter } from './classify';
 import {
   MATCH_THRESHOLD,
   SIGN_LETTERS,
@@ -48,8 +48,8 @@ export type ContextGrade = {
   lookalike: SignLetter;
   /**
    * exact: [].
-   * close: first entry `Close! That looked like ${lookalike}.` when lookalike !== letter
-   *        (else `Close!`), followed by up to 2 hints from scoreLetter(hand, letter).
+   * close: 1 or 2 hints from fingerHints(hand, letter). They say what to change,
+   *        never which other letter the hand looks like.
    * miss:  the hints from scoreLetter(hand, letter).
    */
   hints: string[];
@@ -127,8 +127,6 @@ export const gradeInContext: GradeInContext = (hand, expected) => {
   }
 
   if (familyScore >= MATCH_THRESHOLD) {
-    const prefix =
-      lookalike !== expected ? `Close! That looked like ${lookalike}.` : 'Close!';
     return {
       letter: expected,
       tier: 'close',
@@ -136,7 +134,7 @@ export const gradeInContext: GradeInContext = (hand, expected) => {
       exactScore,
       familyScore,
       lookalike,
-      hints: [prefix, ...exactEntry.result.hints.slice(0, 2)],
+      hints: fingerHints(hand, expected).slice(0, 2),
     };
   }
 

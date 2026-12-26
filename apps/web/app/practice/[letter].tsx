@@ -21,6 +21,7 @@ import { copy } from '../../src/copy/en';
 import XpToast from '../../src/progress/XpToast';
 import { SIGN_IMAGES, fitSign } from '../../src/lib/signImages';
 import { Button } from '../../src/ui/Button';
+import { generalTip } from '../../src/hand/generalTip';
 import { HintsCard } from '../../src/ui/HintsCard';
 import { HoldMeter } from '../../src/ui/HoldMeter';
 import { LetterBadge } from '../../src/ui/LetterBadge';
@@ -61,7 +62,6 @@ export default function HoldItPractice() {
   const [lastHoldMs, setLastHoldMs] = useState(0);
   const [lastTotalMs, setLastTotalMs] = useState(0);
   const [lastExact, setLastExact] = useState(true);
-  const [lastLookalike, setLastLookalike] = useState<SignLetter | null>(null);
   const [lastHint, setLastHint] = useState<string | null>(null);
   const [streak, setStreak] = useState(0);
   const [bestTotalMs, setBestTotalMs] = useState<number | null>(null);
@@ -69,8 +69,9 @@ export default function HoldItPractice() {
   const [attemptStart, setAttemptStart] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [timedOut, setTimedOut] = useState(false);
-  const [timeoutLookalike, setTimeoutLookalike] = useState<SignLetter | null>(null);
   const [timeoutHint, setTimeoutHint] = useState<string | null>(null);
+  /** Counts tries, so each one shows the next general tip. */
+  const [tries, setTries] = useState(0);
 
   const handleConfirm = useCallback(
     (confirmed: SignLetter, holdMs: number, totalMs?: number, grade?: ContextGrade) => {
@@ -88,9 +89,9 @@ export default function HoldItPractice() {
       setLastHoldMs(holdMs);
       setLastTotalMs(total);
       setLastExact(exact);
-      setLastLookalike(grade?.lookalike ?? null);
-      setLastHint(grade?.hints[1] ?? grade?.hints[0] ?? null);
+      setLastHint(grade?.hints[0] ?? null);
       setShowSuccess(true);
+      setTries((n) => n + 1);
       setAttemptStart(null);
       setStreak((s) => (exact ? s + 1 : s));
       setBestTotalMs((b) => (b === null || total < b ? total : b));
@@ -122,7 +123,6 @@ export default function HoldItPractice() {
     setLastHoldMs(0);
     setLastTotalMs(0);
     setLastExact(true);
-    setLastLookalike(null);
     setLastHint(null);
     if (didInitialResetRef.current) {
       // Auto-continue: the hand that just confirmed may still be held, so wait
@@ -142,7 +142,6 @@ export default function HoldItPractice() {
     setLastHoldMs(0);
     setLastTotalMs(0);
     setLastExact(true);
-    setLastLookalike(null);
     setLastHint(null);
     // The confirming hand is still up: require a release before retrying.
     resetRef.current({ requireRelease: true });
@@ -194,19 +193,14 @@ export default function HoldItPractice() {
 
   const latestHintsRef = useRef<string[]>([]);
   latestHintsRef.current = hints;
-  const latestGradeRef = useRef(input.currentGrade);
-  latestGradeRef.current = input.currentGrade;
 
   useEffect(() => {
     if (!clockRunning || secondsLeft > 0) return;
-    const g = latestGradeRef.current;
-    const lookalike = g && g.lookalike !== lesson.letter && g.familyScore >= 0.7 ? g.lookalike : null;
-    const tips = latestHintsRef.current.filter((h) => !h.startsWith('That looks like'));
-    setTimeoutLookalike(lookalike);
-    setTimeoutHint(tips[0] ?? null);
+    setTimeoutHint(latestHintsRef.current[0] ?? null);
+    setTries((n) => n + 1);
     setTimedOut(true);
     setStreak(0);
-  }, [clockRunning, secondsLeft, lesson.letter]);
+  }, [clockRunning, secondsLeft]);
 
   const motionGood =
     motion !== null &&
@@ -306,10 +300,13 @@ export default function HoldItPractice() {
     />
   ) : null;
 
+  const tip = generalTip(lesson.letter, tries);
   // The motion status text already carries the hint, so no hints card then.
   const hintsCard =
     motion === null && !matched && hints.length > 0 ? (
       <HintsCard hints={hints} />
+    ) : motion === null && !matched && tip !== null ? (
+      <HintsCard title={copy.generalTips.title} hints={[tip]} />
     ) : null;
 
   const keyboardHint = (
@@ -324,9 +321,7 @@ export default function HoldItPractice() {
     ? copy.practice.successMotion(lesson.letter, (lastHoldMs / 1000).toFixed(1))
     : lastExact
       ? copy.practice.successStatic(lesson.letter, (lastHoldMs / 1000).toFixed(1))
-      : lastLookalike !== null && lastLookalike !== lesson.letter
-        ? copy.practice.closeLookalike(lastLookalike)
-        : copy.practice.closeGeneric;
+      : copy.practice.closeGeneric;
 
   return (
     <View style={styles.screen}>
@@ -394,11 +389,6 @@ export default function HoldItPractice() {
             <Text style={[styles.successTitle, narrow && styles.successTitleNarrow]} role="heading" aria-level={2}>
               {copy.practice.timeUpTitle}
             </Text>
-            {timeoutLookalike ? (
-              <Text style={styles.closeHint}>
-                {copy.practice.timeoutLookalike(timeoutLookalike, lesson.letter)}
-              </Text>
-            ) : null}
             {timeoutHint ? (
               <Text style={styles.closeCaption}>{copy.practice.timeoutTip(timeoutHint)}</Text>
             ) : null}

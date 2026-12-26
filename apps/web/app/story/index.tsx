@@ -537,8 +537,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
 
       if (tier === 'close') {
         const hint0 = grade?.hints[0];
-        const hint1 = grade?.hints[1] ?? '';
-        setCoach(hint0 ? `${hint0} ${hint1}`.trim() : copy.story.closeFallback);
+        setCoach(hint0 ?? copy.story.closeFallback);
       }
 
       if (next.done !== null) {

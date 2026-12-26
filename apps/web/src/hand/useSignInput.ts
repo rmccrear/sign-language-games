@@ -43,8 +43,8 @@ export type UseSignInputOptions = {
   /**
    * When the hand looks more like a look-alike letter (grade tier 'close'
    * with lookalike !== the graded letter), do not let the hold fill:
-   * keep the score just under RELEASE_THRESHOLD and show "That looks like X" as
-   * the first hint, so the player keeps adjusting instead of the round ending.
+   * keep the score just under RELEASE_THRESHOLD and show what to change about
+   * the fingers, so the player keeps adjusting instead of the round ending.
    */
   exactOnly?: boolean;
   /** How long a sign must be held to confirm it. Default HOLD_MS. */
@@ -121,18 +121,18 @@ const SIM_KEYS: Record<string, SignLetter> = Object.fromEntries(
 
 /**
  * Smoother input for one grade. With exactOnly, a look-alike (tier 'close',
- * lookalike !== letter) stays just under RELEASE_THRESHOLD and leads its hints
- * with "That looks like X", so it can never confirm.
+ * lookalike !== letter) stays just under RELEASE_THRESHOLD, so it can
+ * never confirm.
  */
 function toRaw(g: ContextGrade, exactOnly: boolean): LetterScore {
   if (exactOnly && g.tier === 'close' && g.lookalike !== g.letter) {
     return {
       letter: g.letter,
       // Fixed just under RELEASE_THRESHOLD: high enough to stay the top entry
-      // (so its "looks like" hint shows), low enough that hold hysteresis can
+      // (so its finger hints show), low enough that hold hysteresis can
       // never carry an in-progress hold through to a confirm.
       score: RELEASE_THRESHOLD - 0.01,
-      hints: [`That looks like ${g.lookalike}. Don't angle your palm away from the camera.`, ...g.hints.slice(1)],
+      hints: g.hints,
     };
   }
   return { letter: g.letter, score: g.score, hints: g.hints };
@@ -348,7 +348,7 @@ export function useSignInput(opts: UseSignInputOptions): UseSignInputResult {
             return {
               letter: g.letter,
               score: Math.min(score.score, RELEASE_THRESHOLD - 0.01),
-              hints: [`That still looks like ${accepted.letter}. Now change to ${g.letter}.`, ...g.hints],
+              hints: g.hints.length > 0 ? g.hints : [`Now change to ${g.letter}.`],
             };
           });
         } else {

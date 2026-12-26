@@ -21,6 +21,7 @@ import { copy } from '../src/copy/en';
 import XpToast from '../src/progress/XpToast';
 import { SIGN_IMAGES, fitSign } from '../src/lib/signImages';
 import { Button } from '../src/ui/Button';
+import { generalTip } from '../src/hand/generalTip';
 import { HintsCard } from '../src/ui/HintsCard';
 import { HoldMeter } from '../src/ui/HoldMeter';
 import { LetterBadge } from '../src/ui/LetterBadge';
@@ -314,9 +315,7 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
   const isLast = i + 1 >= n;
 
   const showAllHints = attempt >= 2 || peeked;
-  const visibleHints = showAllHints
-    ? hints
-    : hints.filter((h) => h.startsWith('That looks like'));
+  const visibleHints = showAllHints ? hints : [];
   const firstHint = hints[0];
   const holdCueText = holdCue(holdProgress, input.currentGrade?.tier);
 
@@ -481,9 +480,13 @@ function Round({ queue, narrow, showDebug, onFinish }: RoundProps) {
     />
   ) : null;
 
+  // General tips do not give the answer away, so they are fine on the first try.
+  const tip = generalTip(card.letter, i);
   const hintsCard =
     phase === 'signing' && !matched && motion === null && visibleHints.length > 0 ? (
       <HintsCard hints={visibleHints} />
+    ) : phase === 'signing' && !matched && motion === null && tip !== null ? (
+      <HintsCard title={copy.generalTips.title} hints={[tip]} />
     ) : null;
 
   return (

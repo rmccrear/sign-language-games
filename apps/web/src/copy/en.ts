@@ -63,6 +63,19 @@ export const copy = {
     practiceLabel: (letter: string) => `🎯 Practice ${letter}`,
   },
 
+  /** Quick advice that fits any still letter, shown when there is no specific hint. */
+  generalTips: {
+    title: 'Quick tip',
+    palm: 'Face your palm to the camera.',
+    any: [
+      'Hold your hand upright, not leaning toward the camera.',
+      'Hold still once you have the shape. No bouncing.',
+      "Keep your whole hand in view, about an arm's length away.",
+      'Relax your hand. A gentle shape is enough.',
+      'Face a light so the camera can see each finger.',
+    ],
+  },
+
   practice: {
     showHand: 'Show your hand',
     gotIt: 'Got it! ✓',
@@ -76,7 +89,6 @@ export const copy = {
     keyboardHintStatic: (letter: string) => `No camera? Hold the ${letter} key to sign.`,
     successMotion: (letter: string, seconds: string) => `✅ Nice ${letter}! Drawn in ${seconds}s`,
     successStatic: (letter: string, seconds: string) => `✅ Nice ${letter}! Held for ${seconds}s`,
-    closeLookalike: (lookalike: string) => `👍 Close! That looked like ${lookalike}`,
     closeGeneric: '👍 Close!',
     closeXpCaption: 'You still earned XP — nail the exact shape to level up.',
     signedIn: (seconds: string) => `Signed in ${seconds}s`,
@@ -87,8 +99,6 @@ export const copy = {
     trySignStories: 'Try Sign Stories',
     timeUpA11y: "Time's up",
     timeUpTitle: "⏰ Time's up!",
-    timeoutLookalike: (lookalike: string, target: string) =>
-      `It looked like ${lookalike}, not ${target}.`,
     timeoutTip: (hint: string) => `Tip: ${hint}`,
     tryAgain: 'Try again',
   },
