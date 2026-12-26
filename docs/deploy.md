@@ -127,6 +127,12 @@ cd apps/api && bunx wrangler d1 execute sign-language-games-samples --remote --c
     counter.
 - CORS allows only `ALLOWED_ORIGINS` (localhost, the live web origins) and
   `*.sign-language-games.pages.dev`.
+- A browser request from any other origin is refused (403), and every POST
+  must be `application/json` (415). Request bodies are capped.
+- The web build ships security headers, including a Content-Security-Policy,
+  from `apps/web/public/_headers`. Its `connect-src` names the API origin:
+  **if the API moves, change it there too**, or the browser blocks every call.
+- The full list is in [`security.md`](security.md).
 
 ## Local
 

@@ -1,3 +1,22 @@
+# Applied by Cloudflare to both web deploys (Workers static assets and Pages).
+
 # Hand-tracking runtime + model (pinned to @mediapipe/tasks-vision version; see scripts/fetch-mediapipe.ts)
 /mediapipe/*
   Cache-Control: public, max-age=604800
+
+# Security headers for every page and asset.
+# - script-src: only this site's own files. 'wasm-unsafe-eval' lets the MediaPipe
+#   WebAssembly engine compile; it does not allow eval() or inline scripts.
+# - style-src 'unsafe-inline': react-native-web writes its styles into a <style> tag.
+# - connect-src: the API origin baked into the build (EXPO_PUBLIC_API_URL), plus
+#   blob: for the WebAssembly binary the tracker hands to MediaPipe. If the API
+#   moves, change it here too.
+# - Permissions-Policy: the camera is the only device feature the app uses.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; font-src 'self' data:; connect-src 'self' blob: https://sign-language-games-api.fooyinfighter.workers.dev; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Cross-Origin-Opener-Policy: same-origin

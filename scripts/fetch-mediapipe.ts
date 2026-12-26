@@ -15,6 +15,8 @@ const pkgJson = Bun.resolveSync("@mediapipe/tasks-vision/package.json", join(roo
 const pkg = dirname(pkgJson);
 const MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+/** SHA-256 of that file. Update it only together with MODEL_URL. */
+const MODEL_SHA256 = "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1";
 
 mkdirSync(out, { recursive: true });
 for (const [src, dest] of [
@@ -25,11 +27,22 @@ for (const [src, dest] of [
   copyFileSync(join(pkg, src), join(out, dest));
 }
 
+const sha256 = (bytes: ArrayBuffer | Uint8Array) => new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
+
+// The model runs in every visitor's browser, so a swapped or corrupted
+// download must never be served: both a fresh download and a cached copy have
+// to match the pinned digest.
 const model = join(out, "hand_landmarker.task");
-if (!existsSync(model) || statSync(model).size < 1_000_000) {
+const cached = existsSync(model) && sha256(await Bun.file(model).arrayBuffer()) === MODEL_SHA256;
+if (!cached) {
   const res = await fetch(MODEL_URL);
   if (!res.ok) throw new Error(`model download failed: ${res.status}`);
-  await Bun.write(model, await res.arrayBuffer());
+  const bytes = await res.arrayBuffer();
+  const digest = sha256(bytes);
+  if (digest !== MODEL_SHA256) {
+    throw new Error(`model checksum mismatch: expected ${MODEL_SHA256}, got ${digest}. Not saved.`);
+  }
+  await Bun.write(model, bytes);
 }
 
 const version = (await Bun.file(pkgJson).json()).version;
