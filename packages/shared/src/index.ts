@@ -1,5 +1,7 @@
 export * from './story';
 export * from './genres';
+export * from './plot-formulas';
+export * from './formula-story';
 export * from './spelling-story';
 export * from './spelling-rules';
 export * from './story-link';

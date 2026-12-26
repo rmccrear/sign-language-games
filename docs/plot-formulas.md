@@ -1,6 +1,6 @@
 # Plot formulas for Sign Stories
 
-**Status: nothing in the app uses these yet.** The stories are in `packages/shared/src/plot-formulas.json`. `plot-formulas.ts` beside it loads them, fills in the blanks and checks their structure. No screen or API route imports it, and no model has been run on them.
+**Status: Sign Stories plays these with no model.** The stories are in `packages/shared/src/plot-formulas.json`. `plot-formulas.ts` beside it loads them, fills in the blanks and checks their structure. `formula-story.ts` turns a formula into four scenes and an ending, and the story screen (`apps/web/app/story/index.tsx`) plays one after a genre's bundled opening. No scene is requested from the API any more, and no model has been run on the formulas.
 
 ## Goal
 
@@ -81,10 +81,10 @@ That is about 60 words, with no story history and no JSON. Constrain the reply t
 
 ## Limits and what is untested
 
-- **Nothing is wired up**, and no model of any size has been tried on these prompts.
+- **No model of any size has been tried on these prompts.** The app shows the filled templates as they are.
 - **It is a gauntlet.** Moves change the next sentence, not the plot. Replaying a formula with new slot picks changes the surface only. Twenty formulas will feel repetitive sooner than free generation does.
 - **Results are bridges, not consequences.** A `result` was written to lead into the next beat for any slot pick. Some are vague on purpose ("the trouble fades away").
 - **Slot combinations were spot-checked, not all read.** A script checked the structure and I read about 60 random fills. There are thousands of combinations, and a few will sound odd.
 - **Everyday moves are things to say**, written as the sentence itself, like the existing cafe story. The other genres use short commands.
-- **Letters are not handled.** Actions were not written around the letters a learner knows.
+- **Cues are partial.** Actions were not written around the choice letters A-D. `formula-story.ts` orders the four moves so the most of them contain a word starting with their letter ("A for Ask"). About half the choices get a cue; the rest show their category. Spelling words are not added: Sign Stories is played with single letters, and Spelling Stories has its own written stories.
 - **British spelling** ("cosy", "pyjamas") follows the existing stories.
