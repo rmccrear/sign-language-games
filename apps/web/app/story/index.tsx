@@ -1,9 +1,13 @@
 import {
   CHOICE_IDS,
+  FORMULA_SCENES,
   LETTER_PACKS,
-  MAX_SEEN_OPTIONS,
   SIGN_LETTERS,
   SPELLING_END_ID,
+  chooseFormulaMove,
+  formulaEnding,
+  formulaScene,
+  formulaTitle,
   genreEndingIds,
   getGenre,
   getScene,
@@ -11,6 +15,7 @@ import {
   holdCue,
   newSpellingLetters,
   parseStoryLink,
+  plotFormulasFor,
   signPhase,
   spellExpected,
   spellStart,
@@ -20,7 +25,9 @@ import {
   spellingChapter,
   spellingLetters,
   splitCue,
+  startFormulaStory,
   type ContextGrade,
+  type FormulaStory,
   type GenreId,
   type SignLetter,
   type SpellState,
@@ -30,7 +37,6 @@ import {
   type StoryLink,
   type StoryMode,
   type StoryScene,
-  type StorySoFar,
 } from '@sign-language-games/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -47,7 +53,6 @@ import { DebugOverlay } from '../../src/hand/DebugOverlay';
 import { HandCamera } from '../../src/hand/HandCamera';
 import { motionCue, motionTrail } from '../../src/hand/motionCue';
 import { useSignInput } from '../../src/hand/useSignInput';
-import { postJSON } from '../../src/lib/api';
 import { PageScroll, type PageScrollHandle } from '../../src/nav/PageScroll';
 import { SignImage } from '../../src/lib/SignImage';
 import { SIGN_ASPECT, fitSign } from '../../src/lib/signImages';
@@ -105,8 +110,6 @@ const BOX_FIXED_CHROME = 114;
 const COMPACT_HEIGHT = 1000;
 /** Empty space at the end of the story: the page padding and the gap before the help text. */
 const SCROLL_END = 56;
-
-type GenerateResponse = { scene: StoryScene };
 
 const COLORS = {
   bg: '#FFF9EC',
@@ -252,13 +255,13 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
 
   const [sceneId, setSceneId] = useState<string>(introSceneId);
   const [scene, setScene] = useState<StoryScene | null>(null);
+  /** True while the scene on screen comes from a plot formula, not a bundled scene. */
   const [isGenerated, setIsGenerated] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [generating, setGenerating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState(1);
-  // Set while the next scene is being written (or failed to load): the turn it follows on from.
-  const [continuing, setContinuing] = useState<StorySoFar['previous'] | null>(null);
+  // Sign Stories past the bundled scenes: the plot formula being played, and its ending once reached.
+  const [tale, setTale] = useState<FormulaStory | null>(null);
+  const [taleEnd, setTaleEnd] = useState<{ title: string; text: string } | null>(null);
   const [xpToast, setXpToast] = useState<{ id: number; xp: number } | null>(null);
   const [celebrate, setCelebrate] = useState<string | null>(null);
   const [peeked, setPeeked] = useState<ReadonlySet<StoryChoiceId>>(new Set());
@@ -285,12 +288,10 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
   } | null>(null);
   const reading = readSecondsLeft > 0;
   /** Between scenes or after the end: nothing on screen should ask for a hand. */
-  const resting = storyBreak !== null || ended !== null;
+  const resting = storyBreak !== null || ended !== null || taleEnd !== null;
 
-  /** Every option shown lately, so a generated scene never offers one again. */
-  const seenRef = useRef<StorySoFar['seen']>([]);
-  /** Bumped whenever the story moves, so a late response cannot replace the current scene. */
-  const requestRef = useRef(0);
+  /** Plot formulas played lately, so the same plot does not come straight back. */
+  const playedRef = useRef<string[]>([]);
   /** Scrolls the story back to the top whenever the story moves on. */
   const storyScrollRef = useRef<PageScrollHandle>(null);
 
@@ -302,7 +303,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
 
   const input = useSignInput({
     mode: 'choose',
-    enabled: !reading && ended === null && storyBreak === null,
+    enabled: !reading && !resting,
     // A look-alike (e.g. S when A is a choice) is a hint, never an answer.
     exactOnly: true,
     candidates: spellMode && spell ? spellExpected(spell) : CHOICE_IDS,
@@ -332,7 +333,6 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
   useEffect(() => {
     setPeeked(new Set());
     setLoading(true);
-    setError(null);
     try {
       setScene(getScene(sceneId) ?? null);
     } catch {
@@ -342,12 +342,6 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
     }
     setIsGenerated(false);
   }, [sceneId]);
-
-  useEffect(() => {
-    if (!scene) return;
-    const shown = scene.choices.map(({ text }) => ({ text }));
-    seenRef.current = [...seenRef.current, ...shown].slice(-MAX_SEEN_OPTIONS);
-  }, [scene]);
 
   useEffect(() => {
     if (!scene) return;
@@ -400,7 +394,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
   // A new scene starts with its prompt: whoever chose from the bottom of the list must not miss it.
   useEffect(() => {
     storyScrollRef.current?.scrollToTop();
-  }, [scene, continuing, storyBreak, ended]);
+  }, [scene, storyBreak, ended, taleEnd]);
 
   // The spelling break: hold still, then move on to the scene it names.
   useEffect(() => {
@@ -417,45 +411,27 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
     setXpToast({ id: Date.now(), xp: amount });
   }, []);
 
-  /** Fetches a scene with all-new options; `previous` makes it follow on from that turn. */
-  const generateScene = useCallback(
-    async (previous: StorySoFar['previous'] | null) => {
-      if (lettersGenre === null) return;
-      requestRef.current += 1;
-      const request = requestRef.current;
-      setGenerating(true);
-      setError(null);
-      try {
-        const soFar: StorySoFar = {
-          previous: previous ?? undefined,
-          seen: seenRef.current,
-        };
-        const data = await postJSON<GenerateResponse>('/story/generate', {
-          genre: lettersGenre,
-          ...soFar,
-        });
-        if (request !== requestRef.current) return;
-        setScene(data.scene);
-        setIsGenerated(true);
-        setContinuing(null);
-        setCelebrate(null);
-        setPeeked(new Set());
-        if (previous) setStep((current) => current + 1);
-        input.reset({ requireRelease: true });
-      } catch (e) {
-        if (request !== requestRef.current) return;
-        console.warn('Story scene failed:', e);
-        setError('Could not reach the story writer. Check your connection and try again.');
-      } finally {
-        if (request === requestRef.current) setGenerating(false);
-      }
-    },
-    [lettersGenre, input],
-  );
+  /** Starts a new story from a plot formula. Nothing is fetched, so it cannot fail or wait. */
+  const startTale = useCallback(() => {
+    if (lettersGenre === null) return;
+    // Once every plot of the genre has been played, only the latest is held back.
+    if (playedRef.current.length >= plotFormulasFor(lettersGenre).length) {
+      playedRef.current = playedRef.current.slice(-1);
+    }
+    const next = startFormulaStory(lettersGenre, Math.random, playedRef.current);
+    playedRef.current = [...playedRef.current, next.formulaId];
+    setTale(next);
+    setTaleEnd(null);
+    setScene(formulaScene(next));
+    setIsGenerated(true);
+    setCelebrate(null);
+    setPeeked(new Set());
+    input.reset({ requireRelease: true });
+  }, [lettersGenre, input]);
 
   const choose = useCallback(
     (letter: StoryChoiceId) => {
-      if (!scene || continuing || ended !== null || storyBreak !== null) return;
+      if (!scene || resting) return;
       const choice = scene.choices.find((c) => c.id === letter);
       if (!choice) return;
 
@@ -479,18 +455,28 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
         return;
       }
 
-      // Past the bundled scenes, the story is written as it goes: looping back
-      // to the opening would offer the same four options again.
-      if (isGenerated || nextSceneId === introSceneId) {
-        const previous = { prompt: scene.prompt, choice: choice.text };
-        setContinuing(previous);
-        void generateScene(previous);
+      // A plot formula: four scenes, then its ending.
+      if (isGenerated && tale) {
+        const next = chooseFormulaMove(tale, letter);
+        const ending = formulaEnding(next);
+        setTale(next);
+        setPeeked(new Set());
+        if (ending) {
+          dispatch({ type: 'ending-reached', sceneId: ending.id });
+          setTaleEnd(ending);
+          return;
+        }
+        setScene(formulaScene(next));
         return;
       }
 
-      // Drop any "Generate new scene" request still in flight.
-      requestRef.current += 1;
-      setGenerating(false);
+      // Past the bundled scenes a plot formula takes over: looping back to
+      // the opening would offer the same four options again.
+      if (nextSceneId === introSceneId) {
+        startTale();
+        return;
+      }
+
       dispatch({ type: 'ending-reached', sceneId: nextSceneId });
       setCelebrate('🎉 Scene complete!');
       setStep((current) => current + 1);
@@ -498,16 +484,15 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
     },
     [
       scene,
-      continuing,
-      ended,
-      storyBreak,
+      resting,
       spellMode,
       isGenerated,
+      tale,
       introSceneId,
       dispatch,
       awardXp,
       input,
-      generateScene,
+      startTale,
     ],
   );
 
@@ -663,10 +648,8 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
   ) : null;
 
   const backToStart = () => {
-    requestRef.current += 1;
-    setGenerating(false);
-    setError(null);
-    setContinuing(null);
+    setTale(null);
+    setTaleEnd(null);
     setIsGenerated(false);
     setCelebrate(null);
     setEnded(null);
@@ -761,7 +744,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
     // A phone bar has room for one extra line: the double-letter cue wins.
     const coachLine = narrow && doubleLine ? null : coachText;
 
-    if (ended !== null) {
+    if (ended !== null || taleEnd !== null) {
       return <Text style={textStyle}>Well done! 🎉</Text>;
     }
 
@@ -892,7 +875,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
           alignTop={hintOverBar}
           highlight={cameraHighlight}
           debug={showDebug}
-          idle={reading || continuing !== null || resting}
+          idle={reading || resting}
           trail={motionTrail(input.motion)}
         />
         <View
@@ -987,8 +970,6 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
             ) : null}
           </View>
           <View style={[styles.main, compact && styles.mainCompact]}>
-            {/* By the button that failed, not below the choices. */}
-            {error && !continuing ? <Text style={styles.error}>{error}</Text> : null}
             {loading ? (
               <View style={styles.loadingBox}>
                 <ActivityIndicator size="large" color={COLORS.coral} />
@@ -997,17 +978,21 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
               <View style={styles.promptCard}>
                 <Text style={styles.promptText}>The adventure needs a fresh start…</Text>
                 {spellMode ? null : (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => void generateScene(null)}
-                    disabled={generating}
-                    style={[styles.backButton, generating && styles.generateButtonDisabled]}
-                  >
-                    <Text style={styles.backButtonText}>
-                      {generating ? 'Generating… ✨' : 'Generate new scene ✨'}
-                    </Text>
+                  <Pressable accessibilityRole="button" onPress={startTale} style={styles.backButton}>
+                    <Text style={styles.backButtonText}>New story ✨</Text>
                   </Pressable>
                 )}
+              </View>
+            ) : taleEnd !== null ? (
+              <View style={styles.outcomeCard}>
+                <Text style={styles.outcomeKicker}>{`The end · ${taleEnd.title}`}</Text>
+                <Text style={styles.taleEndText}>{taleEnd.text}</Text>
+                <Pressable accessibilityRole="button" onPress={startTale} style={styles.backButton}>
+                  <Text style={styles.backButtonText}>Next story ✨</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" onPress={onChangeStory} style={styles.backButton}>
+                  <Text style={styles.backButtonText}>Choose another story</Text>
+                </Pressable>
               </View>
             ) : ended !== null ? (
               <View style={styles.outcomeCard}>
@@ -1056,8 +1041,8 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                     <Text style={styles.counter}>
                       {spellMode
                         ? `Chapter ${spellingChapter(scene.id)} of ${LETTER_PACKS.length}`
-                        : isGenerated
-                          ? `✨ Scene ${step}`
+                        : isGenerated && tale
+                          ? `✨ ${formulaTitle(tale)} · ${tale.beat + 1} of ${FORMULA_SCENES}`
                           : `Scene ${step}`}
                     </Text>
                     {reading && spellMode && compact ? (
@@ -1085,17 +1070,10 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                       <Text style={styles.counterHint}>
                         {reading ? 'Read the story' : 'Spell your answer'}
                       </Text>
-                    ) : continuing ? null : (
-                      <Pressable
-                        accessibilityRole="button"
-                        onPress={() => void generateScene(null)}
-                        disabled={generating}
-                        style={[styles.readyButton, generating && styles.generateButtonDisabled]}
-                      >
+                    ) : (
+                      <Pressable accessibilityRole="button" onPress={startTale} style={styles.readyButton}>
                         <View style={[styles.readyPill, styles.generatePill]}>
-                          <Text style={styles.readyButtonText}>
-                            {generating ? 'Generating… ✨' : 'Generate new scene ✨'}
-                          </Text>
+                          <Text style={styles.readyButtonText}>New story ✨</Text>
                         </View>
                       </Pressable>
                     )}
@@ -1114,29 +1092,7 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                   </View>
                 ) : null}
 
-                {continuing ? (
-                  <View style={styles.outcomeCard}>
-                    <Text style={styles.outcomeKicker}>You chose</Text>
-                    <Text style={styles.outcomeTitle}>{continuing.choice}</Text>
-                    {generating ? (
-                      <>
-                        <Text style={styles.outcomeText}>What happens next? ✨</Text>
-                        <ActivityIndicator color={COLORS.coral} />
-                      </>
-                    ) : (
-                      <>
-                        <Text style={styles.outcomeText}>The next scene did not load.</Text>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => void generateScene(continuing)}
-                          style={styles.backButton}
-                        >
-                          <Text style={styles.backButtonText}>Try again</Text>
-                        </Pressable>
-                      </>
-                    )}
-                  </View>
-                ) : (
+                {(
                   <View style={[styles.choiceList, compact && styles.choiceListCompact]}>
                     {CHOICE_IDS.map((id) => {
                       const choice = scene.choices.find((c) => c.id === id);
@@ -1333,8 +1289,6 @@ function StoryPlayer({ link, onChangeStory }: StoryPlayerProps) {
                 )}
               </>
             )}
-
-            {error && continuing ? <Text style={styles.error}>{error}</Text> : null}
 
             <View
               style={[styles.main, compact && styles.mainCompact]}
@@ -1690,6 +1644,7 @@ const styles = StyleSheet.create({
   },
   outcomeTitle: { fontSize: 20, fontWeight: '900', color: COLORS.ink },
   outcomeText: { fontSize: 16, lineHeight: 23, fontWeight: '600', color: COLORS.muted },
+  taleEndText: { fontSize: 18, lineHeight: 27, fontWeight: '700', color: COLORS.ink },
   backButton: {
     alignSelf: 'flex-start',
     marginTop: 4,
@@ -1700,8 +1655,6 @@ const styles = StyleSheet.create({
   },
   backButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '900' },
   generatePill: { backgroundColor: COLORS.blue },
-  generateButtonDisabled: { opacity: 0.6 },
-  error: { color: COLORS.coral, fontWeight: '800', textAlign: 'center' },
   cameraHoldFill: {
     height: 12,
     borderRadius: 999,

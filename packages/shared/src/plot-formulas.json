@@ -1,0 +1,3339 @@
+[
+  {
+    "id": "the-missing-ingredient",
+    "genre": "fantasy",
+    "title": "The Missing Ingredient",
+    "pattern": "fetch quest with a helper who sets a test (Propp: lack, departure, donor test, return)",
+    "summary": "You fetch a rare ingredient from a lonely keeper who would rather have a friend than a guard post.",
+    "slots": {
+      "maker": [
+        "the village witch",
+        "the royal cook",
+        "the old wizard",
+        "the fairy queen",
+        "the troll chef",
+        "the castle gardener"
+      ],
+      "treat": [
+        "the midsummer cake",
+        "the wishing soup",
+        "the giggle pudding",
+        "the moonlight pie",
+        "the birthday stew",
+        "the royal jam"
+      ],
+      "ingredient": [
+        "the silver snowberry",
+        "the singing mushroom",
+        "the rainbow pepper",
+        "the golden acorn",
+        "the frost plum",
+        "the sunrise pear"
+      ],
+      "place": [
+        "Misty Hill",
+        "the Whispering Woods",
+        "the Glass Lake",
+        "the Windy Cliffs",
+        "the Hollow Oak",
+        "the Mossy Bridge"
+      ],
+      "keeper": [
+        "a grumpy gnome",
+        "a shy unicorn",
+        "a very old tortoise",
+        "a singing frog",
+        "a proud peacock",
+        "a yawning giant"
+      ]
+    },
+    "beats": [
+      {
+        "role": "hook",
+        "situation": "The whole kingdom is waiting for {treat}, but {maker} is missing one thing: {ingredient}. It only grows near {place}, far beyond the castle walls.",
+        "moves": [
+          {
+            "category": "talk",
+            "action": "Ask {maker} how to get there.",
+            "result": "You are handed a hand-drawn map, and you set off at once."
+          },
+          {
+            "category": "use-item",
+            "action": "Pack a basket and a warm cloak.",
+            "result": "You are ready for anything, and off you go."
+          },
+          {
+            "category": "be-bold",
+            "action": "Run out of the gate right away.",
+            "result": "You are on the road before anyone can blink."
+          },
+          {
+            "category": "investigate",
+            "action": "Look in the big book of plants first.",
+            "result": "You learn what to look for, and then you set off."
+          }
+        ]
+      },
+      {
+        "role": "complication",
+        "situation": "After a long walk you spot what you came for. But {keeper} is sitting right beside it and will not let you near.",
+        "moves": [
+          {
+            "category": "talk",
+            "action": "Say hello and ask what is wrong.",
+            "result": "The keeper is surprised that anyone has asked."
+          },
+          {
+            "category": "hide-or-escape",
+            "action": "Hide behind a rock and watch.",
+            "result": "You see the keeper sigh and look very bored."
+          },
+          {
+            "category": "be-clever",
+            "action": "Tell a joke to break the ice.",
+            "result": "The keeper tries hard not to smile."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Sit down nearby and wait politely.",
+            "result": "After a while the keeper shuffles a little closer to you."
+          }
+        ]
+      },
+      {
+        "role": "discovery",
+        "situation": "The keeper is not mean at all, only lonely. \"Play one game with me,\" says the keeper, \"and you may take what you need.\"",
+        "moves": [
+          {
+            "category": "be-clever",
+            "action": "Pick a riddle game.",
+            "result": "You swap riddles until you are both laughing."
+          },
+          {
+            "category": "be-bold",
+            "action": "Pick a hopping race.",
+            "result": "You both hop about until you fall over, giggling."
+          },
+          {
+            "category": "use-item",
+            "action": "Share your snack and play \"guess the taste\".",
+            "result": "The keeper guesses wrong every time and loves it."
+          },
+          {
+            "category": "help-someone",
+            "action": "Let the keeper choose the game.",
+            "result": "The keeper picks hide-and-seek and beams with joy."
+          }
+        ]
+      },
+      {
+        "role": "climax",
+        "situation": "The game is over and the keeper keeps the promise: you now hold {ingredient}. But the sun is low, and the feast starts very soon.",
+        "moves": [
+          {
+            "category": "talk",
+            "action": "Ask the keeper for a shortcut.",
+            "result": "The keeper knows a secret path and leads the way."
+          },
+          {
+            "category": "help-someone",
+            "action": "Invite the keeper to the feast.",
+            "result": "The keeper cheers and hurries along beside you."
+          },
+          {
+            "category": "be-bold",
+            "action": "Run for home as fast as you can.",
+            "result": "The keeper runs after you, shouting, \"Wait for me!\""
+          },
+          {
+            "category": "use-item",
+            "action": "Tuck the prize safely in your pocket and go.",
+            "result": "The keeper waves goodbye, then decides to come along."
+          }
+        ]
+      },
+      {
+        "role": "ending",
+        "situation": "You reach the kitchen just in time, with the keeper right behind you. In goes the last thing, and {maker} gives the mix one final stir.",
+        "moves": []
+      }
+    ],
+    "endings": [
+      {
+        "id": "best-seat",
+        "text": "The feast is a great success, and everyone loves {treat}. The keeper gets the seat next to yours."
+      },
+      {
+        "id": "kitchen-helper",
+        "text": "The keeper takes one taste of {treat} and asks to stay on as kitchen helper. You promise to visit every week."
+      },
+      {
+        "id": "second-helping",
+        "text": "There is just enough for everyone, and one more helping for you. The keeper is already planning the next game."
+      }
+    ]
+  },
+  {
+    "id": "the-grumpy-guardian",
+    "genre": "fantasy",
+    "title": "The Grumpy Guardian",
+    "pattern": "the feared monster who needs help (kindness turns a foe into a friend)",
+    "summary": "A roaring guardian blocks the way, but the roars turn out to be a call for help.",
+    "slots": {
+      "guardian": [
+        "the grumpy troll",
+        "the huge giant",
+        "the old dragon",
+        "the mossy ogre",
+        "the great griffin",
+        "the shaggy bear king"
+      ],
+      "path": [
+        "the stone bridge",
+        "the mountain pass",
+        "the forest road",
+        "the river crossing",
+        "the mill lane",
+        "the harbour steps"
+      ],
+      "trouble": [
+        "a bad case of hiccups",
+        "a sneeze that is stuck",
+        "a tickly cough",
+        "a stiff neck",
+        "a grumbling tummy",
+        "a nasty head cold",
+        "an awful itch"
+      ]
+    },
+    "beats": [
+      {
+        "role": "hook",
+        "situation": "Every night a mighty roar shakes the village. Nobody dares to use {path}, because {guardian} sits there and growls at everyone.",
+        "moves": [
+          {
+            "category": "talk",
+            "action": "Ask the villagers what they have seen.",
+            "result": "They only know where the roar comes from, so you go to look."
+          },
+          {
+            "category": "investigate",
+            "action": "Follow the sound of the roar.",
+            "result": "The sound leads you straight there."
+          },
+          {
+            "category": "be-bold",
+            "action": "March up there right now.",
+            "result": "You arrive before you have time to worry."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Wait for a quiet moment, then go.",
+            "result": "In the hush between roars you tiptoe closer."
+          }
+        ]
+      },
+      {
+        "role": "complication",
+        "situation": "Up close, {guardian} looks even bigger. \"Go away!\" comes the growl, and the ground shakes under your feet.",
+        "moves": [
+          {
+            "category": "hide-or-escape",
+            "action": "Duck behind a tree and peek out.",
+            "result": "From there you see a big tear roll down a big nose."
+          },
+          {
+            "category": "talk",
+            "action": "Call out that you only want to talk.",
+            "result": "The growl turns into a sniffle."
+          },
+          {
+            "category": "be-clever",
+            "action": "Growl back in a silly voice.",
+            "result": "A surprised snort slips out, and then a sad little groan."
+          },
+          {
+            "category": "use-item",
+            "action": "Hold out your lunch as a gift.",
+            "result": "Your gift is sniffed, then pushed away with a sigh."
+          }
+        ]
+      },
+      {
+        "role": "discovery",
+        "situation": "Now you see the truth: the roars were never angry at all. Your big neighbour has {trouble} and has been too proud to ask for help.",
+        "moves": [
+          {
+            "category": "talk",
+            "action": "Say that everyone needs help sometimes.",
+            "result": "A slow nod answers you."
+          },
+          {
+            "category": "help-someone",
+            "action": "Offer to help right now.",
+            "result": "A very small \"yes, please\" comes back."
+          },
+          {
+            "category": "investigate",
+            "action": "Take a careful look at the trouble.",
+            "result": "It is not so bad, and you say so."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Sit down and wait to be asked.",
+            "result": "After a long minute you hear, \"Could you help me?\""
+          }
+        ]
+      },
+      {
+        "role": "climax",
+        "situation": "It is time to fix the trouble, but your big neighbour is shaking like a leaf. One wrong move and there will be a roar to flatten the trees.",
+        "moves": [
+          {
+            "category": "be-clever",
+            "action": "Tell a funny story to take away the worry.",
+            "result": "The laughing does the trick, and the trouble is gone before anyone notices."
+          },
+          {
+            "category": "use-item",
+            "action": "Brew a cup of warm mint tea.",
+            "result": "One sip, one happy sigh, and the trouble fades away."
+          },
+          {
+            "category": "be-bold",
+            "action": "Give one big, brave hug.",
+            "result": "The surprise works, and the trouble pops like a bubble."
+          },
+          {
+            "category": "help-someone",
+            "action": "Hum a soft tune and work slowly.",
+            "result": "Bit by bit the trouble eases, and the shaking stops."
+          }
+        ]
+      },
+      {
+        "role": "ending",
+        "situation": "The roaring has stopped for good. The next morning {guardian} is waiting at {path} with a shy smile.",
+        "moves": []
+      }
+    ],
+    "endings": [
+      {
+        "id": "helper",
+        "text": "From now on your big friend carries everyone's baskets along the way. The village sleeps soundly at last."
+      },
+      {
+        "id": "picnic",
+        "text": "The village holds a thank-you picnic on the spot. Your big friend eats nine pies and laughs the loudest."
+      },
+      {
+        "id": "evening-chat",
+        "text": "You stop by every evening for a chat. The only sound at sunset now is two friends laughing."
+      }
+    ]
+  },
+  {
+    "id": "the-spell-that-went-sideways",
+    "genre": "fantasy",
+    "title": "The Spell That Went Sideways",
+    "pattern": "story spine: one small act sets off a chain of \"because of that\" until a simple truth stops it",
+    "summary": "A helpful little spell runs out of control until you learn what the magic really wants.",
+    "slots": {
+      "room": [
+        "the great hall",
+        "the castle kitchen",
+        "the royal library",
+        "the throne room",
+        "the long gallery",
+        "the music room"
+      ],
+      "object": [
+        "the kitchen broom",
+        "the royal teapot",
+        "the old wheelbarrow",
+        "the brass watering can",
+        "the tall coat stand",
+        "the squeaky mop bucket"
+      ],
+      "mess": [
+        "soap bubbles",
+        "jam tarts",
+        "woolly socks",
+        "paper birds",
+        "pink feathers",
+        "silver glitter",
+        "tiny cupcakes",
+        "yellow ribbons"
+      ],
+      "visitor": [
+        "the queen",
+        "the grand wizard",
+        "the royal inspector",
+        "the king's grandmother",
+        "the fairy council",
+        "the dragon ambassador"
+      ],
+      "helper": [
+        "a bookworm with tiny glasses",
+        "a sleepy library owl",
+        "a talking mouse",
+        "a wise old cat",
+        "a very small dragon",
+        "a chatty spider"
+      ]
+    },
+    "beats": [
+      {
+        "role": "hook",
+        "situation": "You try one tiny spell to help tidy {room}. Oops: {object} springs to life and starts making {mess}!",
+        "moves": [
+          {
+            "category": "be-bold",
+            "action": "Grab it with both hands.",
+            "result": "It wriggles free and works even faster."
+          },
+          {
+            "category": "talk",
+            "action": "Ask it nicely to stop.",
+            "result": "It bows politely and makes twice as much."
+          },
+          {
+            "category": "use-item",
+            "action": "Throw a blanket over it.",
+            "result": "The blanket flies off, and now it is in a hurry."
+          },
+          {
+            "category": "hide-or-escape",
+            "action": "Run out and shut the door.",
+            "result": "The door bursts open again, and the mess pours out after you."
+          }
+        ]
+      },
+      {
+        "role": "complication",
+        "situation": "Now you are knee-deep in {mess}, and the pile keeps growing. Worse still, {visitor} will arrive in one hour!",
+        "moves": [
+          {
+            "category": "investigate",
+            "action": "Search the spell book for a way to undo it.",
+            "result": "The page is torn, but tiny footprints lead away from it."
+          },
+          {
+            "category": "be-clever",
+            "action": "Try saying the spell backwards.",
+            "result": "Nothing stops, but a small voice says, \"Nearly!\""
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Sit on the stairs and think hard.",
+            "result": "In the quiet you hear a small cough beside you."
+          },
+          {
+            "category": "help-someone",
+            "action": "Lift a stuck little beetle out of the mess.",
+            "result": "As you set it down, a small voice says, \"That was kind.\""
+          }
+        ]
+      },
+      {
+        "role": "discovery",
+        "situation": "The voice belongs to {helper}, who has seen this before. The magic is not being naughty: it only wants a thank-you, and then one clear job to do.",
+        "moves": [
+          {
+            "category": "talk",
+            "action": "Say a big, loud thank-you.",
+            "result": "At once the magic stops and stands proudly still."
+          },
+          {
+            "category": "be-clever",
+            "action": "Sing your thank-you as a little song.",
+            "result": "The magic sways along, then stops to listen."
+          },
+          {
+            "category": "help-someone",
+            "action": "Give it a kind pat and say, \"Well done.\"",
+            "result": "The magic stops, and you would swear it is smiling."
+          },
+          {
+            "category": "be-bold",
+            "action": "Climb the pile and shout thank you from the top.",
+            "result": "The magic stops so suddenly that the whole pile wobbles."
+          }
+        ]
+      },
+      {
+        "role": "climax",
+        "situation": "The magic is waiting for one clear job, and the pile is as high as your head. You can already hear {visitor} at the gate.",
+        "moves": [
+          {
+            "category": "be-clever",
+            "action": "Tell it to turn the mess into decorations.",
+            "result": "In a whirl, the pile becomes the finest decorations ever seen."
+          },
+          {
+            "category": "use-item",
+            "action": "Hand it a sack and say, \"Fill this.\"",
+            "result": "The sack swallows the lot with a neat little burp."
+          },
+          {
+            "category": "help-someone",
+            "action": "Ask it to share the pile with the whole village.",
+            "result": "It zooms off, and soon every doorstep has a present."
+          },
+          {
+            "category": "hide-or-escape",
+            "action": "Ask it to hide everything under the rug.",
+            "result": "The rug rises like a small hill, but the floor is clear."
+          }
+        ]
+      },
+      {
+        "role": "ending",
+        "situation": "The door swings open and in comes your important guest, just as everything settles into place. Your new small friend gives you a wink.",
+        "moves": []
+      }
+    ],
+    "endings": [
+      {
+        "id": "best-welcome",
+        "text": "Your guest calls it the best welcome ever. You tell the whole story at dinner, and everyone laughs."
+      },
+      {
+        "id": "first-lesson",
+        "text": "Your guest finds one last trace of the mess and only smiles. You are given your first proper magic lesson the very next day."
+      },
+      {
+        "id": "one-clear-job",
+        "text": "From that day on {object} helps around the castle, one clear job at a time. You always remember to say thank you."
+      }
+    ]
+  },
+  {
+    "id": "through-the-little-door",
+    "genre": "fantasy",
+    "title": "Through the Little Door",
+    "pattern": "voyage and return: into a strange land, stuck there, and home again by doing a good turn",
+    "summary": "A tiny door leads to a strange land, and the way home only opens once you have helped the people there.",
+    "slots": {
+      "spot": [
+        "the bookshelf",
+        "the old oak",
+        "the garden wall",
+        "the waterfall",
+        "the well",
+        "the hay barn"
+      ],
+      "realm": [
+        "a town of talking hats",
+        "a forest of giant mushrooms",
+        "a city built of cheese",
+        "a market run by mice",
+        "a village up in the clouds",
+        "a garden where the flowers sing"
+      ],
+      "guide": [
+        "a hedgehog in a waistcoat",
+        "a snail with a tiny lantern",
+        "a very polite frog",
+        "a moth in a bow tie",
+        "a robin with a map",
+        "a squirrel on roller skates"
+      ],
+      "lostThing": [
+        "the festival lantern",
+        "the mayor's hat",
+        "the town's only umbrella",
+        "the prize pumpkin",
+        "the golden spoon",
+        "the big brass drum"
+      ]
+    },
+    "beats": [
+      {
+        "role": "hook",
+        "situation": "You find a tiny door behind {spot}. You squeeze through, and you are standing in {realm}!",
+        "moves": [
+          {
+            "category": "investigate",
+            "action": "Look around at everything.",
+            "result": "You turn in a slow circle, and the door is gone."
+          },
+          {
+            "category": "be-bold",
+            "action": "Stride off down the nearest path.",
+            "result": "When you look back, the door is nowhere to be seen."
+          },
+          {
+            "category": "talk",
+            "action": "Call out, \"Hello? Is anyone here?\"",
+            "result": "Someone answers, but the door behind you has gone."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Sit down and take it all in.",
+            "result": "You lean back on the door and fall over, because it is gone."
+          }
+        ]
+      },
+      {
+        "role": "complication",
+        "situation": "With no door, you cannot get home. Along comes {guide}, who says the mayor knows the secret of the doors.",
+        "moves": [
+          {
+            "category": "talk",
+            "action": "Ask your guide to take you to the mayor.",
+            "result": "Your guide chats all the way to the town square."
+          },
+          {
+            "category": "be-clever",
+            "action": "Trade a story from home for directions.",
+            "result": "Your guide loves the story and leads you to the town square."
+          },
+          {
+            "category": "use-item",
+            "action": "Share your pocket snack with your guide.",
+            "result": "Full and happy, your guide leads you to the town square."
+          },
+          {
+            "category": "be-bold",
+            "action": "Set off to find the mayor by yourself.",
+            "result": "You get lost twice, and your guide kindly leads you to the town square."
+          }
+        ]
+      },
+      {
+        "role": "discovery",
+        "situation": "The mayor smiles kindly. Doors here are shy: one only appears for a visitor who has done the town a good turn.",
+        "moves": [
+          {
+            "category": "talk",
+            "action": "Ask what the town needs.",
+            "result": "Before the mayor can answer, a shout goes up outside."
+          },
+          {
+            "category": "help-someone",
+            "action": "Offer to help with anything at all.",
+            "result": "Just as you say it, a shout goes up outside."
+          },
+          {
+            "category": "investigate",
+            "action": "Look around the square for a job to do.",
+            "result": "You have hardly started when a shout goes up."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Sit on the steps and wait for a chance.",
+            "result": "You do not wait long, because a shout goes up."
+          }
+        ]
+      },
+      {
+        "role": "climax",
+        "situation": "A gust of wind has carried {lostThing} up onto the tallest roof. The whole town stares up at it, and then at you.",
+        "moves": [
+          {
+            "category": "be-bold",
+            "action": "Climb up and fetch it.",
+            "result": "You wobble at the top, but down you come with it safe in your arms."
+          },
+          {
+            "category": "be-clever",
+            "action": "Build a tower of crates to reach it.",
+            "result": "The tower sways, but it holds, and you bring it down."
+          },
+          {
+            "category": "use-item",
+            "action": "Knot your shoelaces into a rope and hook it.",
+            "result": "One good tug, and it slides gently down into your hands."
+          },
+          {
+            "category": "help-someone",
+            "action": "Lift your guide up on your shoulders.",
+            "result": "Your guide stretches, grabs hold of it, and the town goes wild."
+          }
+        ]
+      },
+      {
+        "role": "ending",
+        "situation": "The whole town cheers, and with a soft pop a tiny door appears beside you. Your guide gives you a goodbye hug.",
+        "moves": []
+      }
+    ],
+    "endings": [
+      {
+        "id": "home-for-tea",
+        "text": "You step through and are home in time for tea. In your pocket is a tiny medal that says \"Friend of the Town\"."
+      },
+      {
+        "id": "door-stays",
+        "text": "You step through, and this time the door does not vanish. It waits behind {spot} for your next visit."
+      },
+      {
+        "id": "return-visit",
+        "text": "You wave and step through. A week later there is a knock: your guide has come to see your world."
+      }
+    ]
+  },
+  {
+    "id": "the-strange-signal",
+    "genre": "space",
+    "title": "The Strange Signal",
+    "pattern": "kishotenketsu: set-up, development, a twist that changes what it all meant, and a warm resolution",
+    "summary": "You track a strange signal to its source and learn it was never a call for help.",
+    "slots": {
+      "signalSound": [
+        "a slow beep-beep-boop",
+        "a wobbly humming",
+        "a string of clicks",
+        "a faint whistling tune",
+        "a rumbling drumbeat",
+        "a squeaky chirping"
+      ],
+      "source": [
+        "the ringed moon",
+        "the ice comet",
+        "the tiny green planet",
+        "the old space lighthouse",
+        "the drifting cargo pod",
+        "the cloud station"
+      ],
+      "sender": [
+        "a round fuzzy alien",
+        "a lonely repair robot",
+        "a three-eyed gardener",
+        "a shy cloud creature",
+        "a small alien in pyjamas",
+        "a robot with a squeaky wheel"
+      ],
+      "meaning": [
+        "a birthday song",
+        "a bedtime lullaby",
+        "a recipe for soup",
+        "a very long joke",
+        "a game of knock-knock",
+        "a poem about the stars",
+        "a friendly hello"
+      ]
+    },
+    "beats": [
+      {
+        "role": "hook",
+        "situation": "Your ship's radio picks up {signalSound}, over and over. It is coming from {source}, where nobody is supposed to live.",
+        "moves": [
+          {
+            "category": "investigate",
+            "action": "Scan it with the ship's computer.",
+            "result": "The computer cannot read it, so you fly over to see."
+          },
+          {
+            "category": "be-bold",
+            "action": "Fly straight there at full speed.",
+            "result": "You are there in no time."
+          },
+          {
+            "category": "talk",
+            "action": "Radio back, \"Hello, who is there?\"",
+            "result": "No words come back, so you fly closer."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Listen for a while and write it down.",
+            "result": "The pattern repeats, and you follow it to where it starts."
+          }
+        ]
+      },
+      {
+        "role": "complication",
+        "situation": "You arrive at {source}, and the signal suddenly stops. Everything is dark and still, but one small light blinks on and off nearby.",
+        "moves": [
+          {
+            "category": "use-item",
+            "action": "Blink your torch back at it.",
+            "result": "The light blinks faster, and something creeps out."
+          },
+          {
+            "category": "hide-or-escape",
+            "action": "Switch off your lamps and stay hidden.",
+            "result": "Thinking you have gone, someone peeks out."
+          },
+          {
+            "category": "be-clever",
+            "action": "Tap out the same pattern on the hull.",
+            "result": "A tap answers yours, and then a face appears."
+          },
+          {
+            "category": "help-someone",
+            "action": "Leave a snack by the light and step back.",
+            "result": "A small shape creeps out to sniff it."
+          }
+        ]
+      },
+      {
+        "role": "discovery",
+        "situation": "Out comes {sender}! With a lot of pointing and smiling you work it out: the signal is not a call for help at all, it is {meaning}.",
+        "moves": [
+          {
+            "category": "talk",
+            "action": "Ask who it was meant for.",
+            "result": "The answer is clear: for anyone at all who would listen."
+          },
+          {
+            "category": "help-someone",
+            "action": "Clap and cheer for the sender.",
+            "result": "The sender glows with pride and looks at you, waiting."
+          },
+          {
+            "category": "investigate",
+            "action": "Look at the machine that sent it.",
+            "result": "It is built from old tins and has sent the same thing for years."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Sit and listen to it once more.",
+            "result": "This time you catch every part, right to the end."
+          }
+        ]
+      },
+      {
+        "role": "climax",
+        "situation": "The sender has waited years for someone to answer. Now it is your turn to send something back.",
+        "moves": [
+          {
+            "category": "be-clever",
+            "action": "Copy the pattern on the ship's horn.",
+            "result": "You get it nearly right, and the sender squeals with joy."
+          },
+          {
+            "category": "use-item",
+            "action": "Play a reply on pots and pans.",
+            "result": "It is loud and silly, and exactly right."
+          },
+          {
+            "category": "be-bold",
+            "action": "Sing your answer at the top of your voice.",
+            "result": "Your voice cracks, and the sender loves it."
+          },
+          {
+            "category": "talk",
+            "action": "Answer slowly with your hands and a big smile.",
+            "result": "The sender watches closely and answers the same way."
+          }
+        ]
+      },
+      {
+        "role": "ending",
+        "situation": "Your answer goes out across space, and the sender answers back at once. For the first time, the signal has become a chat.",
+        "moves": []
+      }
+    ],
+    "endings": [
+      {
+        "id": "evening-call",
+        "text": "You promise to call every evening at the same time. Your radio is never quiet again."
+      },
+      {
+        "id": "supper",
+        "text": "Your new friend shows you around, and you stay for supper. You fly home with a smile you cannot shake."
+      },
+      {
+        "id": "new-crew",
+        "text": "Your new friend packs a small bag and joins your crew. Together you send the signal on to the next star."
+      }
+    ]
+  },
+  {
+    "id": "the-stowaway",
+    "genre": "space",
+    "title": "The Stowaway",
+    "pattern": "taking the lost one home (escort quest)",
+    "summary": "A small stowaway turns up on your ship, and you work out where it lives and take it home.",
+    "slots": {
+      "hidingSpot": [
+        "the laundry basket",
+        "the snack cupboard",
+        "the toolbox",
+        "the sock drawer",
+        "the escape pod",
+        "the cargo net"
+      ],
+      "stowaway": [
+        "a fluffy moon kitten",
+        "a baby star snail",
+        "a tiny robot with one wheel",
+        "a round purple blob",
+        "a small space penguin",
+        "a little glowing jellyfish"
+      ],
+      "home": [
+        "the Honey Nebula",
+        "the Whistling Asteroids",
+        "the Lantern Moon",
+        "the Coral Planet",
+        "the Seventh Ring",
+        "the Sleepy Star"
+      ],
+      "obstacle": [
+        "a storm of space dust",
+        "a herd of drifting space cows",
+        "a traffic jam of cargo ships",
+        "a wall of sticky pink fog",
+        "a field of bouncing ice balls",
+        "a parade of slow comets"
+      ]
+    },
+    "beats": [
+      {
+        "role": "hook",
+        "situation": "A trail of crumbs leads across your spaceship to {hidingSpot}. Curled up there, fast asleep, is {stowaway}!",
+        "moves": [
+          {
+            "category": "wait-or-rest",
+            "action": "Let it sleep and keep watch.",
+            "result": "After a while it wakes, looks around, and starts to sniffle."
+          },
+          {
+            "category": "talk",
+            "action": "Whisper hello.",
+            "result": "It wakes with a jump and begins to sniffle."
+          },
+          {
+            "category": "help-someone",
+            "action": "Tuck a blanket around it.",
+            "result": "It wakes up warm, but soon it starts to sniffle."
+          },
+          {
+            "category": "investigate",
+            "action": "Look for a name tag.",
+            "result": "There is no tag, and your looking wakes it up."
+          }
+        ]
+      },
+      {
+        "role": "complication",
+        "situation": "Your little guest is lost and wants to go home. It can only point out of the window and draw a wobbly picture in the dust.",
+        "moves": [
+          {
+            "category": "investigate",
+            "action": "Match the drawing to your star charts.",
+            "result": "One chart matches the wobbly lines exactly."
+          },
+          {
+            "category": "be-clever",
+            "action": "Point around the map and watch its face.",
+            "result": "It bounces higher and higher as your finger nears one spot."
+          },
+          {
+            "category": "use-item",
+            "action": "Hand over crayons for a better drawing.",
+            "result": "The new picture is much clearer, and you know that shape."
+          },
+          {
+            "category": "talk",
+            "action": "Call the space station and describe the drawing.",
+            "result": "The station knows the place right away."
+          }
+        ]
+      },
+      {
+        "role": "discovery",
+        "situation": "Now you know: your little guest comes from {home}. It is a long way off, and the stowaway must have climbed aboard when you stopped for fuel.",
+        "moves": [
+          {
+            "category": "be-bold",
+            "action": "Set a course at once.",
+            "result": "The engines roar, and you are on your way."
+          },
+          {
+            "category": "help-someone",
+            "action": "Make a cosy seat by the window first.",
+            "result": "Your guest watches the stars go by as you set off."
+          },
+          {
+            "category": "use-item",
+            "action": "Pack snacks for the trip.",
+            "result": "With plenty to nibble, you set off."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Rest first and leave when everyone is fresh.",
+            "result": "After a nap you set off, wide awake."
+          }
+        ]
+      },
+      {
+        "role": "climax",
+        "situation": "Home is in sight, but the way is blocked by {obstacle}. Your little guest presses its face to the glass.",
+        "moves": [
+          {
+            "category": "be-clever",
+            "action": "Follow a gap that your guest points out.",
+            "result": "Your guest knows this place and guides you through like a tiny pilot."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Wait for the way to clear.",
+            "result": "It takes a while, but a clear lane opens at last."
+          },
+          {
+            "category": "be-bold",
+            "action": "Steer through, slowly and bravely.",
+            "result": "You wiggle through without a single bump."
+          },
+          {
+            "category": "talk",
+            "action": "Radio ahead and ask for a guide.",
+            "result": "A friendly voice answers and talks you through."
+          }
+        ]
+      },
+      {
+        "role": "ending",
+        "situation": "You land at last, and a happy crowd comes running. Your little guest leaps out into a big family hug.",
+        "moves": []
+      }
+    ],
+    "endings": [
+      {
+        "id": "feast",
+        "text": "The family thanks you with a feast and a hundred hugs. You fly home with a full tummy and a happy heart."
+      },
+      {
+        "id": "gold-map",
+        "text": "The family gives you a star map with their home marked in gold. On the back it says, \"Visit soon.\""
+      },
+      {
+        "id": "crumbs",
+        "text": "As you take off, your little friend waves from the highest hill. The trail of crumbs is still on your floor, and you leave it there."
+      }
+    ]
+  },
+  {
+    "id": "stuck-on-the-small-moon",
+    "genre": "space",
+    "title": "Stuck on the Small Moon",
+    "pattern": "breakdown and trade: a needed thing is won back with a gift that is not money",
+    "summary": "A part falls off your ship, the locals have built it into their town, and they will only trade it for a bit of fun.",
+    "slots": {
+      "part": [
+        "the left booster",
+        "the steering wheel",
+        "the star compass",
+        "the landing light",
+        "the fuel cap",
+        "the engine fan"
+      ],
+      "moon": [
+        "the Bouncy Moon",
+        "the Dusty Moon",
+        "the Jelly Moon",
+        "the Moon of Echoes",
+        "the Patchwork Moon",
+        "the Striped Moon"
+      ],
+      "locals": [
+        "the moon moles",
+        "the dust bunnies",
+        "the crater crabs",
+        "the tin-can robots",
+        "the pebble people",
+        "the star sheep"
+      ],
+      "wish": [
+        "a new song",
+        "a good joke",
+        "a dance lesson",
+        "a bedtime story",
+        "a magic trick",
+        "a funny face contest",
+        "a puppet show"
+      ]
+    },
+    "beats": [
+      {
+        "role": "hook",
+        "situation": "With a clunk and a puff of smoke, {part} falls off your spaceship. You drift down and land on {moon}.",
+        "moves": [
+          {
+            "category": "investigate",
+            "action": "Search the ground where it fell.",
+            "result": "You find a dent in the dust and small tracks leading away."
+          },
+          {
+            "category": "use-item",
+            "action": "Get out the toolbox and check the damage.",
+            "result": "The ship is fine, but the missing piece is not where it fell."
+          },
+          {
+            "category": "be-bold",
+            "action": "Climb the nearest hill for a better view.",
+            "result": "From the top you see something shiny being carried away."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Sit on the ramp and have a think.",
+            "result": "While you sit, you hear tiny feet running off with something heavy."
+          }
+        ]
+      },
+      {
+        "role": "complication",
+        "situation": "You follow the tracks to the home of {locals}. They have already built your missing piece into the middle of their town, and they love it.",
+        "moves": [
+          {
+            "category": "talk",
+            "action": "Explain that you need it to fly.",
+            "result": "They nod, then go into a huddle."
+          },
+          {
+            "category": "be-clever",
+            "action": "Act out a spaceship falling over.",
+            "result": "They laugh, then put their heads together."
+          },
+          {
+            "category": "help-someone",
+            "action": "Help them with their building for a while.",
+            "result": "Pleased, they start to whisper among themselves."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Admire the town and wait politely.",
+            "result": "They puff up proudly, then start to murmur."
+          }
+        ]
+      },
+      {
+        "role": "discovery",
+        "situation": "At last the smallest one steps forward. They will trade your piece back, but not for money: they want {wish}.",
+        "moves": [
+          {
+            "category": "be-bold",
+            "action": "Stand on a rock and give it your very best try.",
+            "result": "It goes so well that they shout for more."
+          },
+          {
+            "category": "be-clever",
+            "action": "Make it as silly as you can.",
+            "result": "They laugh until they fall over."
+          },
+          {
+            "category": "help-someone",
+            "action": "Get the smallest one to join in with you.",
+            "result": "The two of you are a big hit."
+          },
+          {
+            "category": "use-item",
+            "action": "Use your helmet as a prop.",
+            "result": "The helmet steals the show."
+          }
+        ]
+      },
+      {
+        "role": "climax",
+        "situation": "They love it, and the deal is done! But the piece is heavy, your ship is far away, and the sun is going down.",
+        "moves": [
+          {
+            "category": "be-clever",
+            "action": "Roll it downhill on a path of pebbles.",
+            "result": "It trundles right up to your ship."
+          },
+          {
+            "category": "talk",
+            "action": "Ask the whole town to help carry it.",
+            "result": "A hundred helpers lift it like a feather."
+          },
+          {
+            "category": "use-item",
+            "action": "Tie your rope to it and pull.",
+            "result": "Everyone grabs the rope, and it slides all the way to your ship."
+          },
+          {
+            "category": "be-bold",
+            "action": "Heave it onto your back and go.",
+            "result": "You wobble all the way, with helpers holding you up."
+          }
+        ]
+      },
+      {
+        "role": "ending",
+        "situation": "By the last light, your ship is whole again. The whole town lines up to see you off.",
+        "moves": []
+      }
+    ],
+    "endings": [
+      {
+        "id": "encore",
+        "text": "They ask for one more turn before you go, and you give it gladly. You take off to the sound of cheering."
+      },
+      {
+        "id": "shiny-bolt",
+        "text": "They press a small shiny bolt into your hand to remember them by. You hang it above your pilot seat."
+      },
+      {
+        "id": "come-back",
+        "text": "You promise to come back with something new to show them. As you lift off, they are already practising."
+      }
+    ]
+  },
+  {
+    "id": "the-call-from-far-away",
+    "genre": "space",
+    "title": "The Call from Far Away",
+    "pattern": "rescue: answer the call, reach the one in trouble, find a second thing to save, pull them out",
+    "summary": "You answer a call for help and rescue a stuck traveller who will not leave a precious load behind.",
+    "slots": {
+      "location": [
+        "the far side of the moon",
+        "the red planet",
+        "the smallest asteroid",
+        "the ice ring",
+        "the dusty comet",
+        "the twin moons"
+      ],
+      "trap": [
+        "a deep crater",
+        "a patch of moon goo",
+        "a web of space vines",
+        "a pile of floating rocks",
+        "a frozen pond",
+        "a tangle of old cables"
+      ],
+      "stuckOne": [
+        "a little mail robot",
+        "a young space explorer",
+        "a delivery drone",
+        "a robot gardener",
+        "a sleepy cargo pilot",
+        "a travelling space baker"
+      ],
+      "cargo": [
+        "a crate of birthday presents",
+        "a sack of letters",
+        "a tray of seedlings",
+        "a jar of fireflies",
+        "a box of moon eggs",
+        "a cake for a party"
+      ],
+      "tool": [
+        "the tow rope",
+        "the grabber arm",
+        "the long ladder",
+        "the rescue net",
+        "the big scoop",
+        "the stretchy hose"
+      ]
+    },
+    "beats": [
+      {
+        "role": "hook",
+        "situation": "A red light flashes on your screen: someone is calling for help! The call comes from {location}.",
+        "moves": [
+          {
+            "category": "be-bold",
+            "action": "Fire the boosters and go.",
+            "result": "You get there in record time."
+          },
+          {
+            "category": "talk",
+            "action": "Call back, \"Hold on, I am coming!\"",
+            "result": "A grateful voice answers as you speed over."
+          },
+          {
+            "category": "use-item",
+            "action": "Load the rescue kit first.",
+            "result": "Packed and ready, you speed over."
+          },
+          {
+            "category": "investigate",
+            "action": "Check the map for a safe place to land.",
+            "result": "You find a flat spot right next to the call."
+          }
+        ]
+      },
+      {
+        "role": "complication",
+        "situation": "There, stuck fast in {trap}, is {stuckOne}. The ground is tricky, and you cannot just walk over.",
+        "moves": [
+          {
+            "category": "talk",
+            "action": "Shout across and ask what happened.",
+            "result": "The story comes out in a rush: there is something else to save."
+          },
+          {
+            "category": "investigate",
+            "action": "Test the ground with a long stick.",
+            "result": "You find a safe path, and see that something else is stuck there too."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Stop and study the problem.",
+            "result": "Looking closely, you spot a second thing that needs saving."
+          },
+          {
+            "category": "help-someone",
+            "action": "Throw over a snack and a kind word.",
+            "result": "Cheered up, the stuck traveller points at something close by."
+          }
+        ]
+      },
+      {
+        "role": "discovery",
+        "situation": "The stuck traveller will not leave without {cargo}. It must stay level, and it is already starting to tip.",
+        "moves": [
+          {
+            "category": "be-clever",
+            "action": "Prop it up with your helmet.",
+            "result": "It stops tipping, for now."
+          },
+          {
+            "category": "talk",
+            "action": "Promise that you will save both.",
+            "result": "The stuck traveller nods and holds it steady."
+          },
+          {
+            "category": "use-item",
+            "action": "Slide a flat board underneath it.",
+            "result": "It sits flat again, for now."
+          },
+          {
+            "category": "be-bold",
+            "action": "Lean out and hold it yourself.",
+            "result": "Your arms ache, but it stays level."
+          }
+        ]
+      },
+      {
+        "role": "climax",
+        "situation": "Now for the big pull, and you only get one try. The ground creaks, and everything starts to slide.",
+        "moves": [
+          {
+            "category": "use-item",
+            "action": "Send over {tool}.",
+            "result": "It catches hold, and up they come together."
+          },
+          {
+            "category": "be-clever",
+            "action": "Make a bridge from the ship's ramp.",
+            "result": "They wobble across it, one careful step at a time."
+          },
+          {
+            "category": "be-bold",
+            "action": "Jump over and carry them back.",
+            "result": "You land, grab hold, and leap back with your arms full."
+          },
+          {
+            "category": "help-someone",
+            "action": "Talk them through it, step by step.",
+            "result": "Calm and steady, they make it out with your help."
+          }
+        ]
+      },
+      {
+        "role": "ending",
+        "situation": "Everyone is safe on solid ground, and nothing is broken. The stuck traveller is not stuck any more and cannot stop saying thank you.",
+        "moves": []
+      }
+    ],
+    "endings": [
+      {
+        "id": "lift",
+        "text": "You give your new friend a lift to finish the journey. At the other end, someone is very glad to see you both."
+      },
+      {
+        "id": "badge",
+        "text": "Word of the rescue spreads, and space base sends you a shiny badge. You pin it next to your friend's thank-you note."
+      },
+      {
+        "id": "cocoa",
+        "text": "Your new friend opens a flask of hot cocoa to share. You sit together and watch the stars come out."
+      }
+    ]
+  },
+  {
+    "id": "the-vanishing-prize",
+    "genre": "mystery",
+    "title": "The Vanishing Prize",
+    "pattern": "whodunit with a red herring: a wrong suspect is cleared and a fair clue leads to a harmless culprit",
+    "summary": "A small treasure vanishes, the obvious suspect is innocent, and tiny prints lead to an animal that loves shiny things.",
+    "slots": {
+      "place": [
+        "the town hall",
+        "the bakery",
+        "the school",
+        "the post office",
+        "the library",
+        "the fire station"
+      ],
+      "prize": [
+        "the gold pen",
+        "the lucky spoon",
+        "the silver whistle",
+        "the silver bell",
+        "the tiny brass key",
+        "the shiny medal"
+      ],
+      "suspect": [
+        "the new baker",
+        "the bus driver",
+        "the piano teacher",
+        "the visiting juggler",
+        "the window cleaner",
+        "the ice-cream seller"
+      ],
+      "culprit": [
+        "a magpie",
+        "a pet ferret",
+        "a playful puppy",
+        "a cheeky squirrel",
+        "a curious kitten",
+        "a young crow"
+      ]
+    },
+    "beats": [
+      {
+        "role": "hook",
+        "situation": "There is uproar at {place}, because {prize} has vanished overnight! The door was locked, but one window is open a crack.",
+        "moves": [
+          {
+            "category": "investigate",
+            "action": "Check the window sill for marks.",
+            "result": "You find small scratches, and hear that someone was seen leaving early."
+          },
+          {
+            "category": "talk",
+            "action": "Ask who was here last.",
+            "result": "Everyone gives you the same name."
+          },
+          {
+            "category": "be-clever",
+            "action": "Act out the theft to see how it was done.",
+            "result": "It looks too hard for a grown-up, but one name keeps coming up."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Sit and watch who comes back to look.",
+            "result": "One person walks past three times, looking nervous."
+          }
+        ]
+      },
+      {
+        "role": "complication",
+        "situation": "All eyes turn to {suspect}, who was seen hurrying away with a bulging bag. \"It was not me!\" comes the cry.",
+        "moves": [
+          {
+            "category": "talk",
+            "action": "Ask kindly what is in the bag.",
+            "result": "It is only a birthday present, wrapped in a hurry."
+          },
+          {
+            "category": "investigate",
+            "action": "Look closely at the outside of the bag.",
+            "result": "A corner of wrapping paper is poking out: it is a birthday present."
+          },
+          {
+            "category": "be-bold",
+            "action": "Say out loud that you believe it.",
+            "result": "With a grateful look, your suspect shows you a birthday present."
+          },
+          {
+            "category": "help-someone",
+            "action": "Offer to carry the heavy bag.",
+            "result": "As you lift it, out peeks a birthday present with a bow on top."
+          }
+        ]
+      },
+      {
+        "role": "discovery",
+        "situation": "So the bag was a red herring. But on the window sill you now spot something new: a trail of very small prints, leading out and away.",
+        "moves": [
+          {
+            "category": "investigate",
+            "action": "Follow the prints with your magnifying glass.",
+            "result": "They lead round the back to a snug hiding place."
+          },
+          {
+            "category": "be-clever",
+            "action": "Leave something shiny out as bait.",
+            "result": "Something small darts out and grabs it, and you follow."
+          },
+          {
+            "category": "use-item",
+            "action": "Sprinkle flour to make the prints show up.",
+            "result": "The prints stand out clearly, all the way to a snug hiding place."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Keep very still and watch the window.",
+            "result": "A small shape slips in and out again, and you follow it."
+          }
+        ]
+      },
+      {
+        "role": "climax",
+        "situation": "In the hiding place, on a pile of shiny things, sits {culprit}. And right on top of the pile is the missing treasure!",
+        "moves": [
+          {
+            "category": "help-someone",
+            "action": "Swap it for a shiny bottle top.",
+            "result": "It is a fair trade, and the little thief seems very pleased."
+          },
+          {
+            "category": "talk",
+            "action": "Speak softly and hold out your hand.",
+            "result": "The little thief tilts its head and lets you take it."
+          },
+          {
+            "category": "be-bold",
+            "action": "Reach in slowly and lift it out.",
+            "result": "You get it, and the little thief just blinks at you."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Wait until the little thief nods off.",
+            "result": "Soon there is a tiny snore, and you lift it free."
+          }
+        ]
+      },
+      {
+        "role": "ending",
+        "situation": "You carry the treasure back, and the whole town gathers to hear how you solved it. Nobody is in trouble, least of all the little thief.",
+        "moves": []
+      }
+    ],
+    "endings": [
+      {
+        "id": "put-back",
+        "text": "The treasure goes back where it belongs, behind a closed window this time. Your first suspect shakes your hand."
+      },
+      {
+        "id": "mascot",
+        "text": "The town makes the little thief its official mascot. It gets a shiny bottle top collection of its own."
+      },
+      {
+        "id": "town-detective",
+        "text": "You are given a badge that says \"Town Detective\". Your first case took just one day."
+      }
+    ]
+  },
+  {
+    "id": "the-borrowed-things",
+    "genre": "mystery",
+    "title": "The Borrowed Things",
+    "pattern": "trail of clues to a kind secret: each clue points to the next place, and the \"crime\" is a surprise",
+    "summary": "Things vanish all over town, and a trail of clues leads you to a surprise party in the making.",
+    "slots": {
+      "missing": [
+        "all the balloons",
+        "all the teacups",
+        "all the paper lanterns",
+        "all the garden chairs",
+        "all the picnic blankets",
+        "all the cake tins"
+      ],
+      "trail": [
+        "glitter",
+        "flour",
+        "ribbon scraps",
+        "sticky notes",
+        "flower petals",
+        "paper stars"
+      ],
+      "hideout": [
+        "the old boathouse",
+        "the bandstand hut",
+        "the big barn",
+        "the lighthouse",
+        "the scout hut",
+        "the potting shed"
+      ],
+      "honoree": [
+        "the school cook",
+        "the town gardener",
+        "the oldest neighbour",
+        "the lollipop lady",
+        "the ferry captain",
+        "the night baker"
+      ]
+    },
+    "beats": [
+      {
+        "role": "hook",
+        "situation": "This morning, {missing} have vanished from all over town. The only clue is a trail of {trail} on the pavement.",
+        "moves": [
+          {
+            "category": "investigate",
+            "action": "Follow the trail on your hands and knees.",
+            "result": "It winds through three streets and stops at the post box."
+          },
+          {
+            "category": "talk",
+            "action": "Ask the neighbours along the trail.",
+            "result": "They all hide a smile, and the last one nods towards the post box."
+          },
+          {
+            "category": "use-item",
+            "action": "Take photos of the trail as you go.",
+            "result": "Your last photo shows the post box, where it stops."
+          },
+          {
+            "category": "be-bold",
+            "action": "Run along the trail as fast as you can.",
+            "result": "You nearly crash into the post box, where it stops."
+          }
+        ]
+      },
+      {
+        "role": "complication",
+        "situation": "Stuck to the post box is a folded note. It says, \"Bring string, and tell nobody.\"",
+        "moves": [
+          {
+            "category": "be-clever",
+            "action": "Hold the note up to the light.",
+            "result": "Faint pencil lines show a little drawing of a building."
+          },
+          {
+            "category": "investigate",
+            "action": "Turn the note over and check the back.",
+            "result": "There is a tiny map on the back."
+          },
+          {
+            "category": "talk",
+            "action": "Show the note to the shopkeeper.",
+            "result": "The shopkeeper goes pink and looks towards the edge of town."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Wait nearby to see who comes for it.",
+            "result": "Someone with a ball of string hurries off, and you see where."
+          }
+        ]
+      },
+      {
+        "role": "discovery",
+        "situation": "Every clue points to {hideout}. Through a gap in the door you see the missing things piled high, and you hear whispers and giggles.",
+        "moves": [
+          {
+            "category": "be-bold",
+            "action": "Knock loudly on the door.",
+            "result": "The giggling stops, the door opens a crack, and you are pulled inside."
+          },
+          {
+            "category": "hide-or-escape",
+            "action": "Creep round the back for a better look.",
+            "result": "Someone spots you and waves you in with a finger to their lips."
+          },
+          {
+            "category": "talk",
+            "action": "Whisper, \"I know you are in there.\"",
+            "result": "A voice whispers back, \"Then come in, quick!\""
+          },
+          {
+            "category": "investigate",
+            "action": "Listen at the door.",
+            "result": "You hear the word \"surprise\" just before the door swings open."
+          }
+        ]
+      },
+      {
+        "role": "climax",
+        "situation": "It is a surprise party for {honoree}, and nothing was stolen, only borrowed! But the guest of honour is coming up the path right now, and the room is not ready.",
+        "moves": [
+          {
+            "category": "help-someone",
+            "action": "Help put everything in place at top speed.",
+            "result": "Many hands make quick work, and the last thing is set down just in time."
+          },
+          {
+            "category": "be-clever",
+            "action": "Go out and keep the guest of honour talking.",
+            "result": "Your long story about the weather wins just enough time."
+          },
+          {
+            "category": "use-item",
+            "action": "Grab some string and hang the banner.",
+            "result": "Up it goes, straight and proud, with seconds to spare."
+          },
+          {
+            "category": "hide-or-escape",
+            "action": "Switch off the lights and get everyone to hide.",
+            "result": "In the dark, nobody can see what is not finished."
+          }
+        ]
+      },
+      {
+        "role": "ending",
+        "situation": "The door opens. \"SURPRISE!\" shouts the whole town, and the guest of honour gasps and laughs.",
+        "moves": []
+      }
+    ],
+    "endings": [
+      {
+        "id": "case-closed",
+        "text": "You write in your notebook: nothing stolen, everything borrowed, case closed. Then you help yourself to cake."
+      },
+      {
+        "id": "party-planner",
+        "text": "The guest of honour hears how you tracked the party down. \"Next time,\" comes the laugh, \"you can plan it.\""
+      },
+      {
+        "id": "all-returned",
+        "text": "After the party you help carry everything back where it belongs. By morning the town looks just as it always did."
+      }
+    ]
+  },
+  {
+    "id": "the-great-mix-up",
+    "genre": "mystery",
+    "title": "The Great Mix-Up",
+    "pattern": "comedy of errors: a muddle grows until one clear moment puts everything right",
+    "summary": "A bag holds the wrong things, and you untangle a three-way swap between strangers.",
+    "slots": {
+      "bag": [
+        "the blue suitcase",
+        "the striped shopping bag",
+        "the brown leather satchel",
+        "the green rucksack",
+        "the big wicker basket",
+        "the yellow carrier bag"
+      ],
+      "expected": [
+        "a birthday cake",
+        "a wedding hat",
+        "a school project",
+        "a chess set",
+        "a knitted scarf",
+        "a model boat"
+      ],
+      "wrong": [
+        "a rubber chicken",
+        "a pile of odd socks",
+        "a toy trumpet",
+        "a garden gnome",
+        "a jar of pickles",
+        "a wind-up mouse",
+        "a pair of tap shoes"
+      ],
+      "place": [
+        "the bus stop",
+        "the cafe",
+        "the market",
+        "the train station",
+        "the library",
+        "the swimming pool"
+      ]
+    },
+    "beats": [
+      {
+        "role": "hook",
+        "situation": "Your neighbour opens {bag} to take out {expected}, and finds {wrong} instead. Nothing has been stolen, so what happened?",
+        "moves": [
+          {
+            "category": "talk",
+            "action": "Ask where the bag has been today.",
+            "result": "It was only put down once, on the way home."
+          },
+          {
+            "category": "investigate",
+            "action": "Look inside for a name.",
+            "result": "There is no name, but there is a ticket stub from earlier today."
+          },
+          {
+            "category": "be-clever",
+            "action": "Compare it with a photo of the real one.",
+            "result": "They look the same, right down to the handle, so they were swapped somewhere."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Make tea and go over the day slowly.",
+            "result": "Step by step, you find the one moment it was out of sight."
+          }
+        ]
+      },
+      {
+        "role": "complication",
+        "situation": "The trail leads back to {place}. There you learn that three people set down bags that looked just the same, all at once.",
+        "moves": [
+          {
+            "category": "talk",
+            "action": "Ask who the other two were.",
+            "result": "You get two names and set off to find the first."
+          },
+          {
+            "category": "investigate",
+            "action": "Look for anything they dropped.",
+            "result": "A dropped glove leads you to the first of them."
+          },
+          {
+            "category": "be-clever",
+            "action": "Put up a note saying, \"Got the wrong bag?\"",
+            "result": "Within the hour, someone comes hurrying up."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Wait there in case someone comes back.",
+            "result": "Before long, a worried person arrives with a matching bag."
+          }
+        ]
+      },
+      {
+        "role": "discovery",
+        "situation": "You have found the first person, but the puzzle gets bigger. This bag does not hold what your neighbour lost either: it was a three-way swap!",
+        "moves": [
+          {
+            "category": "be-clever",
+            "action": "Draw a chart of who has what.",
+            "result": "On paper it is simple: everyone must pass one bag to the left."
+          },
+          {
+            "category": "talk",
+            "action": "Phone the third person.",
+            "result": "They are just as puzzled, and agree to meet."
+          },
+          {
+            "category": "help-someone",
+            "action": "Calm everyone down with a kind word.",
+            "result": "With cool heads, a plan to meet is soon made."
+          },
+          {
+            "category": "investigate",
+            "action": "Check what is inside this bag.",
+            "result": "The things inside tell you who the third person must be."
+          }
+        ]
+      },
+      {
+        "role": "climax",
+        "situation": "All three owners meet at last, each holding the wrong bag. But they are all talking at once, and the bags are about to get mixed up again!",
+        "moves": [
+          {
+            "category": "be-bold",
+            "action": "Clap your hands and call for quiet.",
+            "result": "In the hush, each bag goes to its real owner."
+          },
+          {
+            "category": "be-clever",
+            "action": "Tie a different ribbon on each bag.",
+            "result": "With colours to tell them apart, the swap is easy."
+          },
+          {
+            "category": "use-item",
+            "action": "Open all three so everyone can see inside.",
+            "result": "One look, and everyone points to their own."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Let them talk it out, and then speak.",
+            "result": "When they run out of breath, you sort it out in a moment."
+          }
+        ]
+      },
+      {
+        "role": "ending",
+        "situation": "Every bag is back in the right hands. Your neighbour peeks inside and breaks into a huge smile.",
+        "moves": []
+      }
+    ],
+    "endings": [
+      {
+        "id": "three-colours",
+        "text": "All three owners laugh about it over a cup of tea. They decide to buy bags in three different colours."
+      },
+      {
+        "id": "name-labels",
+        "text": "You hand out name labels, just in case. Your neighbour writes one in extra big letters."
+      },
+      {
+        "id": "on-purpose",
+        "text": "The three strangers find they like each other a lot. Next week they meet again, on purpose this time."
+      }
+    ]
+  },
+  {
+    "id": "the-secret-helper",
+    "genre": "mystery",
+    "title": "The Secret Helper",
+    "pattern": "stakeout for a secret do-gooder: the puzzle is who is being kind, and the detective keeps the secret",
+    "summary": "Gifts appear on doorsteps every night, and you find out who leaves them and why.",
+    "slots": {
+      "street": [
+        "Plum Lane",
+        "Kettle Street",
+        "Duck Pond Row",
+        "Lantern Hill",
+        "Button Close",
+        "Windmill Way"
+      ],
+      "gift": [
+        "a jar of fresh jam",
+        "a bunch of wild flowers",
+        "a warm loaf of bread",
+        "a pair of knitted mittens",
+        "a basket of apples",
+        "a tiny painted stone"
+      ],
+      "clue": [
+        "a blue button",
+        "a striped mitten",
+        "a silver thimble",
+        "a red bootlace",
+        "a tiny pencil",
+        "a tartan scarf"
+      ],
+      "helper": [
+        "the quiet new neighbour",
+        "the grumpy-looking shoe mender",
+        "the night nurse",
+        "the old sea captain",
+        "the shy school caretaker",
+        "the town clock winder"
+      ]
+    },
+    "beats": [
+      {
+        "role": "hook",
+        "situation": "Every morning on {street}, someone finds {gift} on the doorstep. Nobody knows who leaves the gifts, and nobody has seen a thing.",
+        "moves": [
+          {
+            "category": "talk",
+            "action": "Ask each house what time they woke up.",
+            "result": "The gifts always come before dawn, so you plan a night watch."
+          },
+          {
+            "category": "investigate",
+            "action": "Look at the doorsteps for marks.",
+            "result": "Faint tracks show the visitor comes before dawn, so you plan a night watch."
+          },
+          {
+            "category": "be-clever",
+            "action": "Mark on a map which houses have had one.",
+            "result": "Only one house is left, so you know where to watch tonight."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Pick a good spot and settle in for the night.",
+            "result": "You have a fine view of the whole street."
+          }
+        ]
+      },
+      {
+        "role": "complication",
+        "situation": "You keep watch all night long. Just before dawn a shape in a long coat tiptoes up the street, and then you sneeze!",
+        "moves": [
+          {
+            "category": "hide-or-escape",
+            "action": "Duck down behind the hedge.",
+            "result": "The figure hurries off, and something falls from a pocket."
+          },
+          {
+            "category": "be-bold",
+            "action": "Call out, \"Wait, please!\"",
+            "result": "The figure runs, and something falls from a pocket."
+          },
+          {
+            "category": "talk",
+            "action": "Whisper, \"Sorry! Bless me!\"",
+            "result": "You hear a tiny laugh, running feet, and something dropping."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Freeze and hold your breath.",
+            "result": "The figure slips away, but leaves something behind on the path."
+          }
+        ]
+      },
+      {
+        "role": "discovery",
+        "situation": "On the path lies {clue}. You have seen one just like it before, and now you know whose it is.",
+        "moves": [
+          {
+            "category": "investigate",
+            "action": "Check it against your notes to be sure.",
+            "result": "It matches, and you walk to the right front door."
+          },
+          {
+            "category": "be-clever",
+            "action": "Leave it on the right doorstep with a note.",
+            "result": "The door opens before you can step away."
+          },
+          {
+            "category": "talk",
+            "action": "Go and knock, holding it in your hand.",
+            "result": "The door opens slowly."
+          },
+          {
+            "category": "help-someone",
+            "action": "Take it back, because it may be missed.",
+            "result": "The door opens, and its owner gasps to see it."
+          }
+        ]
+      },
+      {
+        "role": "climax",
+        "situation": "In the doorway stands {helper}, looking very worried. \"Please do not tell,\" comes the whisper, \"I only wanted to say thank you to this street.\"",
+        "moves": [
+          {
+            "category": "talk",
+            "action": "Promise to keep the secret.",
+            "result": "The worry melts into a huge smile."
+          },
+          {
+            "category": "help-someone",
+            "action": "Offer to help with the deliveries.",
+            "result": "You get a delighted yes, because two helpers are faster than one."
+          },
+          {
+            "category": "be-clever",
+            "action": "Suggest that the street says thank you back.",
+            "result": "A shy nod tells you it is a good idea."
+          },
+          {
+            "category": "be-bold",
+            "action": "Say that the whole street loves the gifts.",
+            "result": "There are tears of joy, and then a laugh."
+          }
+        ]
+      },
+      {
+        "role": "ending",
+        "situation": "The case is solved, but you close your notebook without writing a name. Some secrets are too nice to spoil.",
+        "moves": []
+      }
+    ],
+    "endings": [
+      {
+        "id": "two-helpers",
+        "text": "The next morning there are gifts on two doorsteps at once. Only you and your new friend know how."
+      },
+      {
+        "id": "thank-you-cards",
+        "text": "That night every house leaves a thank-you card on its step. By morning the cards are gone, and you saw nothing at all."
+      },
+      {
+        "id": "street-party",
+        "text": "The street holds a party for its secret helper, whoever that may be. One guest blushes all evening."
+      }
+    ]
+  },
+  {
+    "id": "the-bump-in-the-night",
+    "genre": "spooky",
+    "title": "The Bump in the Night",
+    "pattern": "build-up and release: a scary noise, a scarier shadow, then a funny and harmless cause",
+    "summary": "A strange noise at midnight turns out to be someone practising in secret.",
+    "slots": {
+      "room": [
+        "the attic",
+        "the cellar",
+        "the old pantry",
+        "the dusty library",
+        "the tower room",
+        "the back hallway"
+      ],
+      "sound": [
+        "a slow thump, thump, thump",
+        "a bump and a clatter",
+        "a strange rattling",
+        "a hollow knocking",
+        "a creak and a thud",
+        "a tap-tap-tapping"
+      ],
+      "light": [
+        "the flickering candle",
+        "the old lantern",
+        "the tiny torch",
+        "the glow-worm jar",
+        "the paper moon lamp",
+        "the bedside lamp"
+      ],
+      "culprit": [
+        "a bat doing star jumps",
+        "a skeleton learning to tap dance",
+        "a ghost bouncing on a bed",
+        "a mouse rolling a pumpkin",
+        "a small monster skipping rope",
+        "an owl stacking teacups"
+      ]
+    },
+    "beats": [
+      {
+        "role": "hook",
+        "situation": "It is midnight in the creaky old house. From {room} comes {sound}.",
+        "moves": [
+          {
+            "category": "use-item",
+            "action": "Pick up {light} and go to look.",
+            "result": "Its glow makes long, wobbly shadows on the stairs."
+          },
+          {
+            "category": "hide-or-escape",
+            "action": "Pull the blanket over your head.",
+            "result": "The noise only gets louder, so in the end you creep out to look."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Lie still and count the noises.",
+            "result": "You count to twenty, and then you just have to go and look."
+          },
+          {
+            "category": "be-bold",
+            "action": "Call out, \"Who is there?\"",
+            "result": "The noise stops, then starts again, so you go to see."
+          }
+        ]
+      },
+      {
+        "role": "complication",
+        "situation": "You reach the door of {room}, and a cold draught makes every light flicker and dim. On the wall, a tall, wobbly shadow is moving.",
+        "moves": [
+          {
+            "category": "investigate",
+            "action": "Look closely at the shape of the shadow.",
+            "result": "It has very odd edges, and it seems to be hopping."
+          },
+          {
+            "category": "be-clever",
+            "action": "Make a shadow rabbit with your hands.",
+            "result": "The big shadow stops, and then waves back."
+          },
+          {
+            "category": "talk",
+            "action": "Say, \"Excuse me, is somebody there?\"",
+            "result": "A small voice says, \"Oh, one moment, please.\""
+          },
+          {
+            "category": "hide-or-escape",
+            "action": "Step back behind the door.",
+            "result": "From there you can see that the shadow is far bigger than whatever makes it."
+          }
+        ]
+      },
+      {
+        "role": "discovery",
+        "situation": "You peep round the door, and there is {culprit}! The scary shadow was only a trick of the light.",
+        "moves": [
+          {
+            "category": "wait-or-rest",
+            "action": "Watch quietly for a moment.",
+            "result": "It is rather good, until the noise-maker turns and sees you."
+          },
+          {
+            "category": "talk",
+            "action": "Say a soft hello.",
+            "result": "The noise-maker spins round with a squeak."
+          },
+          {
+            "category": "be-bold",
+            "action": "Step into the room.",
+            "result": "A floorboard creaks, and the noise-maker spins round."
+          },
+          {
+            "category": "be-clever",
+            "action": "Clap along in time.",
+            "result": "The noise-maker joins in, then stops still and stares at you."
+          }
+        ]
+      },
+      {
+        "role": "climax",
+        "situation": "The noise-maker goes as stiff as a broom and looks ready to cry. This was meant to be a secret.",
+        "moves": [
+          {
+            "category": "help-someone",
+            "action": "Say it looked wonderful and ask for more.",
+            "result": "A shy smile spreads, and the show starts again."
+          },
+          {
+            "category": "be-clever",
+            "action": "Join in, and get it badly wrong.",
+            "result": "Your mistakes get a giggle, and then a lesson."
+          },
+          {
+            "category": "talk",
+            "action": "Promise not to tell a soul.",
+            "result": "With a happy sigh, the noise-maker relaxes."
+          },
+          {
+            "category": "use-item",
+            "action": "Offer a biscuit from your pocket.",
+            "result": "Nothing mends a fright like a biscuit, so you share it."
+          }
+        ]
+      },
+      {
+        "role": "ending",
+        "situation": "Soon the two of you are laughing so much that the windows rattle. The house does not feel spooky at all any more.",
+        "moves": []
+      }
+    ],
+    "endings": [
+      {
+        "id": "midnight-show",
+        "text": "You get a front-row seat for a midnight show, just for you. You clap until your hands tingle."
+      },
+      {
+        "id": "two-of-you",
+        "text": "You learn the whole thing yourself before the sun comes up. Tomorrow night there will be two of you making noise."
+      },
+      {
+        "id": "lullaby",
+        "text": "With {light} glowing softly, you go back to bed. The noise starts up again, and now it sounds like a lullaby."
+      }
+    ]
+  },
+  {
+    "id": "the-ghost-who-lost-something",
+    "genre": "spooky",
+    "title": "The Ghost Who Lost Something",
+    "pattern": "the helpful haunting: a ghost cannot rest until a small lost thing is found",
+    "summary": "A sad ghost has lost something small, and you find it and work out how to give it back.",
+    "slots": {
+      "ghost": [
+        "the ghost of the old cook",
+        "the little ghost in the nightcap",
+        "the ghost of the sea captain",
+        "the ghost of the music teacher",
+        "the ghost of the gardener",
+        "the ghost of the clockmaker"
+      ],
+      "lostThing": [
+        "the silver teaspoon",
+        "the fluffy slipper",
+        "the pocket watch",
+        "the lucky button",
+        "the tiny bell",
+        "the reading glasses"
+      ],
+      "nook": [
+        "the grandfather clock",
+        "the old piano",
+        "the chimney nook",
+        "the big wardrobe",
+        "the kitchen dresser",
+        "the window seat"
+      ],
+      "holder": [
+        "a sleepy bat",
+        "a fat spider",
+        "a grumpy toad",
+        "a snoring cat",
+        "a nesting owl",
+        "a dozing mouse"
+      ]
+    },
+    "beats": [
+      {
+        "role": "hook",
+        "situation": "A sad voice drifts through the old house: \"Wooo, where is it?\" Floating by the stairs is {ghost}, looking under every step.",
+        "moves": [
+          {
+            "category": "talk",
+            "action": "Ask what is lost.",
+            "result": "\"Something small and dear to me,\" sighs the ghost."
+          },
+          {
+            "category": "help-someone",
+            "action": "Start looking under the steps too.",
+            "result": "The ghost is so surprised that the wailing stops."
+          },
+          {
+            "category": "hide-or-escape",
+            "action": "Hide behind the coat stand and watch.",
+            "result": "The ghost floats right through the coat stand and finds you."
+          },
+          {
+            "category": "be-bold",
+            "action": "Wave your arms and say \"Wooo\" back.",
+            "result": "The ghost laughs so much that it forgets to be sad for a moment."
+          }
+        ]
+      },
+      {
+        "role": "complication",
+        "situation": "The ghost has lost {lostThing} and cannot rest without it. Worse, ghost hands go through everything, and ghost memory is full of holes.",
+        "moves": [
+          {
+            "category": "be-clever",
+            "action": "Ask the ghost to act out its last day.",
+            "result": "Halfway through, the ghost stops and points across the room."
+          },
+          {
+            "category": "investigate",
+            "action": "Search for a trail of cold spots.",
+            "result": "The coldest spot of all is on the far side of the room."
+          },
+          {
+            "category": "use-item",
+            "action": "Light a candle and look for a glint.",
+            "result": "Something winks back at you from across the room."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Sit and let the ghost think in peace.",
+            "result": "After a long hum, the ghost gasps and points."
+          }
+        ]
+      },
+      {
+        "role": "discovery",
+        "situation": "You look inside {nook}, and there it is! But {holder} is fast asleep on top of it.",
+        "moves": [
+          {
+            "category": "wait-or-rest",
+            "action": "Wait for the sleeper to roll over.",
+            "result": "With a snuffle the sleeper rolls aside, and you lift the prize out."
+          },
+          {
+            "category": "be-clever",
+            "action": "Tickle the sleeper with a feather.",
+            "result": "One sneeze, one shuffle, and the prize is free."
+          },
+          {
+            "category": "help-someone",
+            "action": "Slide a soft sock under the sleeper as a pillow.",
+            "result": "The sleeper snuggles into the sock, and you lift the prize out."
+          },
+          {
+            "category": "talk",
+            "action": "Whisper, \"Excuse me, may I?\"",
+            "result": "One eye opens, there is a sleepy nod, and you lift the prize out."
+          }
+        ]
+      },
+      {
+        "role": "climax",
+        "situation": "You hold it out proudly, but the ghost's hands pass right through it. The ghost's bottom lip begins to wobble.",
+        "moves": [
+          {
+            "category": "be-clever",
+            "action": "Put it back where the ghost always kept it.",
+            "result": "The moment it is in its old place, the ghost glows gold."
+          },
+          {
+            "category": "use-item",
+            "action": "Set it on the windowsill in the moonlight.",
+            "result": "The moonlight makes it shimmer, and the ghost beams at the sight."
+          },
+          {
+            "category": "talk",
+            "action": "Ask the ghost what it would like done.",
+            "result": "\"Just keep it safe for me,\" says the ghost, shining with joy."
+          },
+          {
+            "category": "help-someone",
+            "action": "Promise to look after it every day.",
+            "result": "That is all the ghost wanted to hear, and it glows like a lamp."
+          }
+        ]
+      },
+      {
+        "role": "ending",
+        "situation": "The wailing has stopped, and the house feels warm and still. The ghost does a happy loop around the ceiling lamp.",
+        "moves": []
+      }
+    ],
+    "endings": [
+      {
+        "id": "proper-nap",
+        "text": "\"Now I can have a proper nap,\" yawns the ghost, and fades into the wallpaper. You hear a faint, happy snore."
+      },
+      {
+        "id": "midnight-company",
+        "text": "The ghost decides to stay after all. From now on, you have company for every midnight snack."
+      },
+      {
+        "id": "secret-doors",
+        "text": "To say thank you, the ghost shows you every secret door in the house. There are eleven, and one has biscuits behind it."
+      }
+    ]
+  },
+  {
+    "id": "who-is-scared-of-whom",
+    "genre": "spooky",
+    "title": "Who Is Scared of Whom?",
+    "pattern": "mirror reversal: the \"monster\" is the frightened one, and both sides drop their scary stories",
+    "summary": "The thing hiding in the house turns out to be a little monster who is terrified of humans.",
+    "slots": {
+      "hidingPlace": [
+        "the wardrobe",
+        "the grandfather clock",
+        "the broom cupboard",
+        "the laundry basket",
+        "the big toy chest",
+        "the pantry"
+      ],
+      "monster": [
+        "a young vampire in bunny slippers",
+        "a little werewolf with a teddy",
+        "a baby mummy trailing bandages",
+        "a small yeti in a nightshirt",
+        "a small swamp monster",
+        "a goblin in a dressing gown"
+      ],
+      "humanThing": [
+        "icy cold hands",
+        "very loud sneezes",
+        "scratchy woolly jumpers",
+        "enormous stomping shoes",
+        "terrible singing",
+        "bright flashing torches",
+        "endless bath times"
+      ],
+      "snack": [
+        "the last jam sandwich",
+        "the plate of ginger biscuits",
+        "the bowl of popcorn",
+        "the cold pizza",
+        "the chocolate cake",
+        "the cheese on toast"
+      ]
+    },
+    "beats": [
+      {
+        "role": "hook",
+        "situation": "You creep downstairs for a midnight snack and hear a tiny \"eek!\" from {hidingPlace}. Something in there is trembling.",
+        "moves": [
+          {
+            "category": "be-bold",
+            "action": "Fling it open.",
+            "result": "Something small shoots past your legs and under the table."
+          },
+          {
+            "category": "talk",
+            "action": "Knock and say, \"Hello?\"",
+            "result": "There is a squeak and a crash, and something scurries under the table."
+          },
+          {
+            "category": "hide-or-escape",
+            "action": "Back away to the stairs.",
+            "result": "From there you watch something small dash under the table."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Stand still and listen.",
+            "result": "After a minute, something small tiptoes out and dives under the table."
+          }
+        ]
+      },
+      {
+        "role": "complication",
+        "situation": "Under the table sits {monster}, shaking from head to toe. It points at you and squeaks, \"A h-h-human!\"",
+        "moves": [
+          {
+            "category": "talk",
+            "action": "Say, \"I will not hurt you.\"",
+            "result": "The little monster peeps out between its fingers."
+          },
+          {
+            "category": "be-clever",
+            "action": "Pull a silly face.",
+            "result": "A tiny giggle escapes before the little monster can stop it."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Sit on the floor, far away, and wait.",
+            "result": "Bit by bit, the shaking slows down."
+          },
+          {
+            "category": "help-someone",
+            "action": "Slide a cushion under the table.",
+            "result": "The little monster hugs the cushion and looks at you over the top."
+          }
+        ]
+      },
+      {
+        "role": "discovery",
+        "situation": "At last the little monster explains. All its life it has been told scary stories about humans and their {humanThing}.",
+        "moves": [
+          {
+            "category": "be-clever",
+            "action": "Tell it the scary stories you were told about monsters.",
+            "result": "Its mouth falls open, because monsters never do any of that."
+          },
+          {
+            "category": "talk",
+            "action": "Ask what else it has heard.",
+            "result": "The list is long and very silly, and you both start to laugh."
+          },
+          {
+            "category": "investigate",
+            "action": "Ask to see its book of human stories.",
+            "result": "The pictures look nothing like you, and it checks twice."
+          },
+          {
+            "category": "be-bold",
+            "action": "Hold out your hand to show you are safe.",
+            "result": "It pokes your hand gently and looks amazed."
+          }
+        ]
+      },
+      {
+        "role": "climax",
+        "situation": "Just then your tummy rumbles like thunder. The little monster jumps a foot in the air, and then stares at {snack} on the table.",
+        "moves": [
+          {
+            "category": "help-someone",
+            "action": "Share it out and offer the bigger half.",
+            "result": "The little monster takes the smaller half, to be polite."
+          },
+          {
+            "category": "use-item",
+            "action": "Fetch two plates and two forks.",
+            "result": "The little monster has never used a fork and thinks it is great fun."
+          },
+          {
+            "category": "talk",
+            "action": "Ask what monsters eat at midnight.",
+            "result": "\"This, if you are sharing,\" it says hopefully."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Sit back and let it choose first.",
+            "result": "It takes a crumb, then a bigger crumb, and then it grins."
+          }
+        ]
+      },
+      {
+        "role": "ending",
+        "situation": "Soon you are both sitting at the table with crumbs on your chins. Neither of you can remember what was so scary.",
+        "moves": []
+      }
+    ],
+    "endings": [
+      {
+        "id": "silly-stories",
+        "text": "You swap silly stories until the sun comes up. The little monster yawns and promises to come back tomorrow."
+      },
+      {
+        "id": "new-book",
+        "text": "Together you write a new book called \"The Truth About Humans\". Chapter one says that they share their snacks."
+      },
+      {
+        "id": "whole-family",
+        "text": "The next night the little monster brings its whole family to meet you. They are all a bit nervous, so you put the kettle on."
+      }
+    ]
+  },
+  {
+    "id": "one-more-at-the-door",
+    "genre": "spooky",
+    "title": "One More at the Door",
+    "pattern": "cumulative tale with the rule of three: each knock is louder, and the last one has the smallest cause",
+    "summary": "On a stormy night, spooky-looking visitors keep knocking, and every one of them only wants to get warm.",
+    "slots": {
+      "supper": [
+        "a big pot of soup",
+        "a pan of pumpkin stew",
+        "a jug of hot chocolate",
+        "a warm apple pie",
+        "a plate of toast and honey",
+        "a pan of hot milk"
+      ],
+      "firstGuest": [
+        "a dripping wet scarecrow",
+        "a skeleton with an umbrella",
+        "a ghost in wellies",
+        "a bat with a cold",
+        "a pumpkin-headed traveller",
+        "a soggy black cat"
+      ],
+      "secondGuest": [
+        "a shivering vampire",
+        "a witch with a broken broom",
+        "a mummy with a hot water bottle",
+        "a werewolf in a woolly hat",
+        "a very damp goblin",
+        "a spider in six tiny scarves"
+      ],
+      "finalGuest": [
+        "a tiny mouse in a raincoat",
+        "a baby hedgehog",
+        "a snail with a lantern",
+        "a shivering little frog",
+        "a ladybird with a leaf umbrella",
+        "a very small owl"
+      ]
+    },
+    "beats": [
+      {
+        "role": "hook",
+        "situation": "A storm howls around the old house, and you are warm by the fire with {supper}. Then you hear it: knock, knock, knock at the door.",
+        "moves": [
+          {
+            "category": "be-bold",
+            "action": "Open the door wide.",
+            "result": "The wind blows a strange guest right in."
+          },
+          {
+            "category": "investigate",
+            "action": "Peep through the letter box.",
+            "result": "Two round eyes peep back, so you open up."
+          },
+          {
+            "category": "talk",
+            "action": "Call, \"Who is it?\"",
+            "result": "\"Somebody very wet,\" says a voice, so you open up."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Wait to see if the knock comes again.",
+            "result": "It does, very politely, so you open up."
+          }
+        ]
+      },
+      {
+        "role": "complication",
+        "situation": "On the mat stands {firstGuest}, who only wants to get dry. You have barely shut the door when there is another knock, louder this time.",
+        "moves": [
+          {
+            "category": "help-someone",
+            "action": "Hand your guest a towel, then open the door.",
+            "result": "Your guest dries off as the next one steps in."
+          },
+          {
+            "category": "talk",
+            "action": "Ask your guest who that might be.",
+            "result": "Your guest has no idea, and hides behind you as you open up."
+          },
+          {
+            "category": "be-clever",
+            "action": "Open the door with a broom, from far away.",
+            "result": "The door swings, and in steps another visitor."
+          },
+          {
+            "category": "hide-or-escape",
+            "action": "Hide behind the sofa together.",
+            "result": "The door creaks open by itself, and in steps another visitor."
+          }
+        ]
+      },
+      {
+        "role": "discovery",
+        "situation": "It is {secondGuest}, also soaked and also very polite. Now three of you sit by the fire, and you can see that nobody here is scary at all.",
+        "moves": [
+          {
+            "category": "use-item",
+            "action": "Fetch blankets for everyone.",
+            "result": "Everyone is wrapped up snug when the house begins to shake."
+          },
+          {
+            "category": "help-someone",
+            "action": "Share out supper with your guests.",
+            "result": "Everyone has a mouthful when the house begins to shake."
+          },
+          {
+            "category": "be-clever",
+            "action": "Start a round of spooky jokes.",
+            "result": "You are all giggling when the house begins to shake."
+          },
+          {
+            "category": "wait-or-rest",
+            "action": "Sit back and enjoy the fire.",
+            "result": "You are nearly asleep when the house begins to shake."
+          }
+        ]
+      },
+      {
+        "role": "climax",
+        "situation": "BOOM, BOOM, BOOM! This knock rattles the windows, and your two guests grab your arms.",
+        "moves": [
+          {
+            "category": "be-bold",
+            "action": "March to the door and open it.",
+            "result": "You look out, then up, then all the way down."
+          },
+          {
+            "category": "investigate",
+            "action": "Look through the keyhole.",
+            "result": "You see nothing at all, until you look down."
+          },
+          {
+            "category": "talk",
+            "action": "Shout, \"Come in, it is open!\"",
+            "result": "The door creaks, and something very small walks in."
+          },
+          {
+            "category": "hide-or-escape",
+            "action": "Dive under one blanket, all three of you.",
+            "result": "Small wet footsteps patter in and stop beside you."
+          }
+        ]
+      },
+      {
+        "role": "ending",
+        "situation": "It is only {finalGuest}, who had to knock with a big stick to be heard. Everybody laughs, and you make room by the fire.",
+        "moves": []
+      }
+    ],
+    "endings": [
+      {
+        "id": "enough-for-all",
+        "text": "There is just enough supper for everyone. The storm howls outside, and inside nobody minds a bit."
+      },
+      {
+        "id": "loudest-voice",
+        "text": "Your smallest guest turns out to have the loudest singing voice. You all sing until the storm gives up and goes home."
+      },
+      {
+        "id": "thank-you-notes",
+        "text": "In the morning the sun is out and your guests have gone. On the mat is a row of thank-you notes, and one of them is very, very small."
+      }
+    ]
+  },
+  {
+    "id": "the-wrong-order",
+    "genre": "everyday",
+    "title": "The Wrong Order",
+    "pattern": "service script with a hitch: order, wrong item, polite fix, and a good turn for a stranger",
+    "summary": "You order at the station cafe, sort out a mix-up politely, and help a traveller in a hurry.",
+    "slots": {
+      "drink": [
+        "a coffee",
+        "a cup of tea",
+        "a hot chocolate",
+        "an orange juice",
+        "a glass of water",
+        "a lemonade"
+      ],
+      "server": [
+        "the barista",
+        "the waiter",
+        "the cafe owner",
+        "the new trainee",
+        "the cashier",
+        "the server"
+      ],
+      "wrongItem": [
+        "a plate of chips",
+        "a bowl of soup",
+        "a huge slice of cake",
+        "a cheese sandwich",
+        "a fruit salad",
+        "a toasted bagel"
+      ]
+    },
+    "beats": [
+      {
+        "role": "hook",
+        "situation": "You are in the queue at the station cafe, and you would love {drink}. Now it is your turn, and {server} smiles at you.",
+        "moves": [
+          {
+            "category": "greet",
+            "action": "Hello! How are you today?",
+            "result": "You get a warm hello back, and then you order."
+          },
+          {
+            "category": "request-item",
+            "action": "Could I order a drink, please?",
+            "result": "Your order is taken with a nod."
+          },
+          {
+            "category": "ask-information",
+            "action": "What do you have today?",
+            "result": "You hear the whole menu, and then you order."
+          },
+          {
+            "category": "express-feeling",
+            "action": "I am so thirsty!",
+            "result": "That gets a laugh, and your order is taken quickly."
+          }
+        ]
+      },
+      {
+        "role": "complication",
+        "situation": "You sit down, and a tray arrives. But it is not what you asked for: it is {wrongItem}!",
+        "moves": [
+          {
+            "category": "ask-information",
+            "action": "Excuse me, is this mine?",
+            "result": "A quick check of the ticket shows the mix-up."
+          },
+          {
+            "category": "express-feeling",
+            "action": "Oh! I am a bit confused.",
+            "result": "A look at the ticket clears it up: wrong table."
+          },
+          {
+            "category": "decline-or-leave",
+            "action": "No thank you, this is not what I ordered.",
+            "result": "The tray is taken back at once, with a quick sorry."
+          },
+          {
+            "category": "thank-or-compliment",
+            "action": "Thank you, it looks lovely, but it is not mine.",
+            "result": "Your kindness gets a grateful smile, and the tray goes back."
+          }
+        ]
+      },
+      {
+        "role": "discovery",
+        "situation": "The right order is on its way. Then you see who the other tray was meant for: a traveller at the next table, looking around hungrily.",
+        "moves": [
+          {
+            "category": "offer-help",
+            "action": "I think your order came to me. Shall I call someone?",
+            "result": "The traveller thanks you, and help comes over."
+          },
+          {
+            "category": "greet",
+            "action": "Hello! Are you waiting for food too?",
+            "result": "You get a tired smile, and you start to chat."
+          },
+          {
+            "category": "ask-information",
+            "action": "Excuse me, did you order something?",
+            "result": "The traveller did, twenty minutes ago."
+          },
+          {
+            "category": "express-feeling",
+            "action": "I feel bad. I think I got your order.",
+            "result": "The traveller laughs and says it is no problem."
+          }
+        ]
+      },
+      {
+        "role": "climax",
+        "situation": "Both orders arrive at last, and yours is just right. Then the traveller looks at the clock and jumps up: the train leaves in two minutes, and the bill is not paid.",
+        "moves": [
+          {
+            "category": "offer-help",
+            "action": "Go! I can take your money to the till.",
+            "result": "The traveller presses coins into your hand and gets ready to run."
+          },
+          {
+            "category": "make-plan",
+            "action": "You pay now, and I will pack your food to go.",
+            "result": "You wrap the food while the traveller pays."
+          },
+          {
+            "category": "ask-information",
+            "action": "Which platform? I can show you the quick way.",
+            "result": "You point the way, and the traveller pays in a flash."
+          },
+          {
+            "category": "thank-or-compliment",
+            "action": "It was nice to meet you. Now run!",
+            "result": "The traveller grins, pays, and grabs a bag."
+          }
+        ]
+      },
+      {
+        "role": "ending",
+        "situation": "The traveller makes the train with seconds to spare and waves through the window. You sit back down, and your drink tastes even better now.",
+        "moves": []
+      }
+    ],
+    "endings": [
+      {
+        "id": "on-the-house",
+        "text": "For your help, {server} says your drink is on the house. You say thank you and leave a tip anyway."
+      },
+      {
+        "id": "see-you-tomorrow",
+        "text": "When you leave, you get a wave and a \"See you tomorrow!\" You think you will come back."
+      },
+      {
+        "id": "kind-stranger",
+        "text": "Under the traveller's cup you find a note that says, \"Thank you, kind stranger.\" You keep it in your pocket."
+      }
+    ]
+  },
+  {
+    "id": "the-right-bus",
+    "genre": "everyday",
+    "title": "The Right Bus",
+    "pattern": "finding the way: ask, hit a change of plan, check, and confirm (information-gap task)",
+    "summary": "You find the right bus across a busy station by asking the right people the right questions.",
+    "slots": {
+      "destination": [
+        "the museum",
+        "the swimming pool",
+        "the city park",
+        "the hospital",
+        "the library",
+        "the football ground"
+      ],
+      "helper": [
+        "a student with headphones",
+        "a guard in a bright jacket",
+        "a cleaner with a trolley",
+        "a traveller with a huge rucksack",
+        "a parent with a pushchair",
+        "a ticket inspector"
+      ],
+      "bus": [
+        "the number 7 bus",
+        "the number 12 bus",
+        "the number 30 bus",
+        "the green bus",
+        "the blue bus",
+        "the express bus"
+      ],
+      "landmark": [
+        "the north exit",
+        "the clock tower",
+        "the taxi rank",
+        "the main gate",
+        "the flower stall",
+        "the ticket office"
+      ]
+    },
+    "beats": [
+      {
+        "role": "hook",
+        "situation": "You need to get to {destination}, but the station is big and busy. Nearby stands {helper}, who looks as if they know the way.",
+        "moves": [
+          {
+            "category": "greet",
+            "action": "Excuse me, hello! Do you have a moment?",
+            "result": "The stranger stops and smiles, and you ask your question."
+          },
+          {
+            "category": "ask-information",
+            "action": "Which bus goes to {destination}, please?",
+            "result": "The stranger starts to explain."
+          },
+          {
+            "category": "express-feeling",
+            "action": "I am a bit lost, to be honest.",
+            "result": "The stranger nods kindly and asks where you are going."
+          },
+          {
+            "category": "thank-or-compliment",
+            "action": "You look like you know this place well!",
+            "result": "The stranger laughs and asks where you are going."
+          }
+        ]
+      },
+      {
+        "role": "complication",
+        "situation": "The stranger says you need {bus}, and that it leaves from the stop by {landmark}. You get there, but a sign says the stop has moved today.",
+        "moves": [
+          {
+            "category": "ask-information",
+            "action": "Excuse me, where is the stop today?",
+            "result": "A worker points you round the corner."
+          },
+          {
+            "category": "express-feeling",
+            "action": "Oh no, I am worried I will miss it.",
+            "result": "A worker hears you and points round the corner."
+          },
+          {
+            "category": "request-item",
+            "action": "Could I have a map of the station, please?",
+            "result": "With the map, you find the new stop round the corner."
+          },
+          {
+            "category": "make-plan",
+            "action": "Shall we look for the new stop together?",
+            "result": "You and another lost traveller find it round the corner."
+          }
+        ]
+      },
+      {
+        "role": "discovery",
+        "situation": "Round the corner, two buses are waiting with their doors open. They look just the same, and only one is yours.",
+        "moves": [
+          {
+            "category": "ask-information",
+            "action": "Is this {bus}?",
+            "result": "\"No, yours is the one behind,\" says the driver, pointing."
+          },
+          {
+            "category": "greet",
+            "action": "Good morning, driver! Can you help me?",
+            "result": "The driver asks where you are going, and points to the one behind."
+          },
+          {
+            "category": "offer-help",
+            "action": "After you! Do you need a hand with that bag?",
+            "result": "The grateful passenger tells you that yours is the one behind."
+          },
+          {
+            "category": "decline-or-leave",
+            "action": "Sorry, I think this is the wrong one. Goodbye!",
+            "result": "You step back and see that yours is the one behind."
+          }
+        ]
+      },
+      {
+        "role": "climax",
+        "situation": "You are on the right bus at last. The driver needs to know where you are going, and you need to know when to get off.",
+        "moves": [
+          {
+            "category": "request-item",
+            "action": "One ticket to {destination}, please.",
+            "result": "You get your ticket, and the driver promises to call your stop."
+          },
+          {
+            "category": "ask-information",
+            "action": "How many stops is it?",
+            "result": "\"Five,\" says the driver, \"and I will call it out.\""
+          },
+          {
+            "category": "make-plan",
+            "action": "Could you tell me when we get there?",
+            "result": "\"Of course,\" says the driver, \"sit near the front.\""
+          },
+          {
+            "category": "express-feeling",
+            "action": "I am nervous. It is my first time on this bus.",
+            "result": "The driver smiles and promises to call your stop."
+          }
+        ]
+      },
+      {
+        "role": "ending",
+        "situation": "The bus rolls through town, and then the driver calls out your stop. There it is, right outside the window.",
+        "moves": []
+      }
+    ],
+    "endings": [
+      {
+        "id": "time-to-spare",
+        "text": "You step off right outside {destination}, with time to spare. Next time, you will know the way."
+      },
+      {
+        "id": "thumbs-up",
+        "text": "You thank the driver and get a thumbs up. Finding your way was easier than you thought."
+      },
+      {
+        "id": "your-turn-to-help",
+        "text": "At the stop, someone asks you which bus goes back to the station. You smile, because now you know."
+      }
+    ]
+  },
+  {
+    "id": "lost-and-found",
+    "genre": "everyday",
+    "title": "Lost and Found",
+    "pattern": "problem and solution: report a loss, describe it, follow a lead, and prove it is yours",
+    "summary": "You lose something at the station and get it back by asking, describing and thanking.",
+    "slots": {
+      "item": [
+        "a red umbrella",
+        "a blue water bottle",
+        "a green woolly hat",
+        "a yellow lunch box",
+        "a striped scarf",
+        "a small black rucksack"
+      ],
+      "lastPlace": [
+        "the cafe",
+        "the waiting room",
+        "the ticket hall",
+        "the platform bench",
+        "the bus shelter",
+        "the bookshop"
+      ],
+      "officer": [
+        "the clerk",
+        "the station guard",
+        "the ticket seller",
+        "the information helper",
+        "the security officer",
+        "the station manager"
+      ],
+      "finder": [
+        "a small child",
+        "an elderly traveller",
+        "a teenager with a skateboard",
+        "a cyclist",
+        "a tourist with a camera",
+        "a railway worker"
+      ]
+    },
+    "beats": [
+      {
+        "role": "hook",
+        "situation": "Oh no: you had {item} a minute ago, and now it is gone. You last had it near {lastPlace}.",
+        "moves": [
+          {
+            "category": "express-feeling",
+            "action": "Oh dear, I am really worried.",
+            "result": "A passer-by hears you and points to the lost property desk."
+          },
+          {
+            "category": "ask-information",
+            "action": "Excuse me, where is lost property?",
+            "result": "You are pointed to a desk by the stairs."
+          },
+          {
+            "category": "make-plan",
+            "action": "I will go back and check, then ask at the desk.",
+            "result": "It is not where you left it, so you go to the desk."
+          },
+          {
+            "category": "greet",
+            "action": "Hello, can I ask you something?",
+            "result": "A passer-by stops, listens, and walks you to the lost property desk."
+          }
+        ]
+      },
+      {
+        "role": "complication",
+        "situation": "At the lost property desk, {officer} waves at a shelf full of lost things. \"What does yours look like?\"",
+        "moves": [
+          {
+            "category": "request-item",
+            "action": "Could I have a pen to draw it?",
+            "result": "Your drawing is good, but nothing on the shelf matches."
+          },
+          {
+            "category": "ask-information",
+            "action": "May I look at the shelf myself?",
+            "result": "You look at every single thing, but yours is not there."
+          },
+          {
+            "category": "express-feeling",
+            "action": "It is very special to me. It was a present.",
+            "result": "You describe it with care, but nothing on the shelf matches."
+          },
+          {
+            "category": "thank-or-compliment",
+            "action": "Thank you for helping. You have so many!",
+            "result": "You search the shelf together, but yours is not there."
+          }
+        ]
+      },
+      {
+        "role": "discovery",
+        "situation": "It is not on the shelf. Then the desk phone rings: someone has just found one like it at the far end of the station.",
+        "moves": [
+          {
+            "category": "ask-information",
+            "action": "Where exactly is it now?",
+            "result": "\"At the north gate,\" you are told, and you hurry there."
+          },
+          {
+            "category": "make-plan",
+            "action": "I will go there now. Can you say I am coming?",
+            "result": "A call is made, and you hurry to the north gate."
+          },
+          {
+            "category": "thank-or-compliment",
+            "action": "That is great news, thank you!",
+            "result": "You get directions and hurry to the north gate."
+          },
+          {
+            "category": "offer-help",
+            "action": "Shall I fetch it, so you can stay at the desk?",
+            "result": "The answer is yes, please, and you hurry to the north gate."
+          }
+        ]
+      },
+      {
+        "role": "climax",
+        "situation": "At the north gate stands {finder}, holding it up. It looks like yours, but the finder wants to be sure before handing it over.",
+        "moves": [
+          {
+            "category": "ask-information",
+            "action": "What can I tell you to show it is mine?",
+            "result": "You answer one question about it, and the finder beams."
+          },
+          {
+            "category": "express-feeling",
+            "action": "I am so happy to see it!",
+            "result": "Your face says it all, and the finder beams."
+          },
+          {
+            "category": "greet",
+            "action": "Hello! I think you found my lost thing.",
+            "result": "You say where you lost it, and the story matches."
+          },
+          {
+            "category": "make-plan",
+            "action": "Let us check it together.",
+            "result": "You show the finder a mark only you would know."
+          }
+        ]
+      },
+      {
+        "role": "ending",
+        "situation": "It is back in your hands, safe and sound. The finder looks just as pleased as you are.",
+        "moves": []
+      }
+    ],
+    "endings": [
+      {
+        "id": "name-on-it",
+        "text": "You say thank you three times, and mean it every time. Then you write your name on it, just in case."
+      },
+      {
+        "id": "hot-drink",
+        "text": "You offer to buy the finder a hot drink, and the answer is yes. You have found your lost thing and made a friend."
+      },
+      {
+        "id": "lost-glove",
+        "text": "On the way out you spot a lost glove on the floor. You know just where to take it."
+      }
+    ]
+  },
+  {
+    "id": "a-new-friend",
+    "genre": "everyday",
+    "title": "A New Friend",
+    "pattern": "small talk to friendship: break the ice, find common ground, and make a plan before time runs out",
+    "summary": "A late train leaves you sharing a table with a stranger, and you end up making a friend.",
+    "slots": {
+      "person": [
+        "a traveller with a sketchbook",
+        "a hiker with muddy boots",
+        "a student with a pile of books",
+        "a musician with a guitar case",
+        "a grandparent with a knitting bag",
+        "a cyclist with a bright helmet"
+      ],
+      "hobby": [
+        "birdwatching",
+        "baking",
+        "chess",
+        "football",
+        "gardening",
+        "old films",
+        "swimming"
+      ],
+      "meetingPlace": [
+        "the park cafe",
+        "the library",
+        "the covered market",
+        "the sports centre",
+        "the riverside path",
+        "the community hall"
+      ],
+      "day": [
+        "Saturday",
+        "Sunday",
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday"
+      ]
+    },
+    "beats": [
+      {
+        "role": "hook",
+        "situation": "Your train is late, and the station cafe is full. The only free seat is next to {person}.",
+        "moves": [
+          {
+            "category": "greet",
+            "action": "Hello! Is this seat free?",
+            "result": "A bag is moved for you, and you sit down."
+          },
+          {
+            "category": "ask-information",
+            "action": "Excuse me, is anyone sitting here?",
+            "result": "Nobody is, and you are waved into the seat."
+          },
+          {
+            "category": "express-feeling",
+            "action": "I am so tired of standing. May I sit?",
+            "result": "You get a kind laugh and a seat."
+          },
+          {
+            "category": "thank-or-compliment",
+            "action": "What a nice table by the window! May I join you?",
+            "result": "\"Please do,\" comes the reply."
+          }
+        ]
+      },
+      {
+        "role": "complication",
+        "situation": "You sit down, and then it goes quiet. The delay is forty minutes, and your table mate keeps glancing at you over a cup.",
+        "moves": [
+          {
+            "category": "ask-information",
+            "action": "Where are you travelling today?",
+            "result": "The answer comes with a smile, and the quiet is broken."
+          },
+          {
+            "category": "express-feeling",
+            "action": "I am always shy with new people.",
+            "result": "\"Me too!\" says your table mate, and you both relax."
+          },
+          {
+            "category": "offer-help",
+            "action": "Would you like me to watch your bag?",
+            "result": "\"How kind,\" says your table mate, and the quiet is broken."
+          },
+          {
+            "category": "thank-or-compliment",
+            "action": "I like your bag. Where did you get it?",
+            "result": "Your table mate lights up and starts to talk."
+          }
+        ]
+      },
+      {
+        "role": "discovery",
+        "situation": "You get chatting, and then comes a surprise: you both love {hobby}! Your table mate knows a lot about it.",
+        "moves": [
+          {
+            "category": "ask-information",
+            "action": "How did you get into it?",
+            "result": "The story is a good one, and you swap tips."
+          },
+          {
+            "category": "express-feeling",
+            "action": "Me too! I am so glad I sat here.",
+            "result": "You are both grinning now, and you swap tips."
+          },
+          {
+            "category": "thank-or-compliment",
+            "action": "You know so much! I could listen all day.",
+            "result": "Your table mate blushes and shares a best tip."
+          },
+          {
+            "category": "request-item",
+            "action": "Could you write that tip down for me?",
+            "result": "A napkin and a pen appear, and the tip is yours."
+          }
+        ]
+      },
+      {
+        "role": "climax",
+        "situation": "The speaker crackles: your train is here, and it leaves in three minutes. You do not want this chat to be the last one.",
+        "moves": [
+          {
+            "category": "make-plan",
+            "action": "Shall we meet at {meetingPlace} on {day}?",
+            "result": "\"Yes, at ten o'clock!\" says your table mate, and you swap numbers."
+          },
+          {
+            "category": "request-item",
+            "action": "Could I have your phone number?",
+            "result": "Numbers are swapped at top speed."
+          },
+          {
+            "category": "ask-information",
+            "action": "Are you free on {day}?",
+            "result": "\"Yes, how about {meetingPlace}?\" says your table mate, and you swap numbers."
+          },
+          {
+            "category": "decline-or-leave",
+            "action": "I have to run, but I would love to talk again. Goodbye!",
+            "result": "Your table mate calls \"Wait!\" and hands you a phone number."
+          }
+        ]
+      },
+      {
+        "role": "ending",
+        "situation": "You jump on the train just as the doors beep. Through the window, your table mate waves until you are out of sight.",
+        "moves": []
+      }
+    ],
+    "endings": [
+      {
+        "id": "meet-up",
+        "text": "When {day} comes, you meet at {meetingPlace}, and it is even more fun than the cafe. The late train turned out to be good luck."
+      },
+      {
+        "id": "message",
+        "text": "Before the next station, your phone buzzes with a message that says, \"Nice to meet you!\" You send back a smiley face."
+      },
+      {
+        "id": "club",
+        "text": "Your new friend invites you to a club for people who love {hobby}. You go along, and soon you know everyone."
+      }
+    ]
+  }
+]
